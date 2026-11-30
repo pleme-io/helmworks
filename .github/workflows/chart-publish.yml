@@ -43,6 +43,9 @@ jobs:
     name: Publish
     needs: changes
     if: needs.changes.outputs.names != ''
+    permissions:
+      contents: read
+      packages: write
     uses: pleme-io/flows/.github/workflows/helm-publish.yml@main
     with:
       # This repository is PUBLIC, and an org runner group answering
