@@ -63,10 +63,25 @@ tests:
       - equal: { path: "spec.policies[0].match.actions", value: [delete, replace] }
       - equal: { path: spec.defaultDecision, value: requireApproval }
 
+  - it: carries secretVariables as Secret key references
+    set:
+      it:
+        name: r1
+        pangeaNamespace: roteador
+        inline: "{}"
+        secretVariables:
+          - name: wireless_key_home
+            valueFrom: { secretKeyRef: { name: roteador-r1-secrets, key: wireless_key_home } }
+    asserts:
+      - equal: { path: "spec.secretVariables[0].name", value: wireless_key_home }
+      - equal: { path: "spec.secretVariables[0].valueFrom.secretKeyRef.name", value: roteador-r1-secrets }
+      - equal: { path: "spec.secretVariables[0].valueFrom.secretKeyRef.key", value: wireless_key_home }
+
   - it: omits every optional field when none is given
     set:
       it: { name: r1, pangeaNamespace: roteador, inline: "{}" }
     asserts:
+      - notExists: { path: spec.secretVariables }
       - notExists: { path: spec.providerCredentials }
       - notExists: { path: spec.policies }
       - notExists: { path: spec.defaultDecision }

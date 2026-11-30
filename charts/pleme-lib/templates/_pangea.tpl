@@ -115,6 +115,10 @@ spec:
   variables:
     {{- toYaml . | nindent 4 }}
   {{- end }}
+  {{- with .secretVariables }}
+  secretVariables:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   {{- /* ── ★★ ADOPTION IDENTITIES, DECLARED ───────────────────────────────
          `importHints` is a map of terraform ADDRESS -> existing resource ID.
          It is what lets a template adopt infrastructure that already exists

@@ -23,6 +23,7 @@ and still gets the refusal.
       "suspend"         (.Values.it).suspend
       "labels"          (.Values.it).labels
       "importHints"     (.Values.it).importHints
+      "secretVariables" (.Values.it).secretVariables
       "refreshInterval" (.Values.it).refreshInterval
       "importPolicy"    (.Values.it).importPolicy
       "providerCredentials" (.Values.it).providerCredentials
