@@ -327,6 +327,38 @@ tests:
             exp_annotations:
               summary: pangea-operator restarted 3 times in an hour
               remedy: 'page: repeated restarts mean the liveness remedy is not curing the cause; read the previous container''s log'
+  - name: a lagging template not awaiting approval still pages
+    interval: 1m
+    input_series:
+      - series: pangea_template_generations_behind{template="t",namespace="ns"}
+        values: 1x45
+      - series: pangea_template_awaiting_approval{template="t",namespace="ns"}
+        values: 0x45
+    alert_rule_test:
+      - eval_time: 35m
+        groupname: pangea-operator-truth
+        alertname: PangeaGenerationLagUnremedied
+        exp_alerts:
+          - exp_labels:
+              template: t
+              namespace: ns
+              severity: critical
+              remedy_mode: page
+            exp_annotations:
+              summary: ns/t has trailed its spec by 1 generation(s) for 30m
+              remedy: 'page: the automatic re-dispatch did not converge; read status.pass and status.reactions, then the operator log for the template'
+  - name: a template parked awaiting approval does not page
+    interval: 1m
+    input_series:
+      - series: pangea_template_generations_behind{template="t",namespace="ns"}
+        values: 1x45
+      - series: pangea_template_awaiting_approval{template="t",namespace="ns"}
+        values: 1x45
+    alert_rule_test:
+      - eval_time: 35m
+        groupname: pangea-operator-truth
+        alertname: PangeaGenerationLagUnremedied
+        exp_alerts: []
   - name: a False condition is not Ready-behind
     interval: 1m
     input_series:

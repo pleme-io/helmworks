@@ -12,7 +12,7 @@ groups:
           summary: "{{ $labels.namespace }}/{{ $labels.template }} reports {{ $labels.type }}=True for a generation {{ $value }} behind spec"
           remedy: "auto: the pass watchdog re-dispatches a generation not started within its deadline (stall pendingNotStarted); PangeaGenerationLagUnremedied pages if it does not converge"
       - alert: PangeaGenerationLagUnremedied
-        expr: pangea_template_generations_behind > 0
+        expr: pangea_template_generations_behind > 0 unless on (template, namespace) pangea_template_awaiting_approval == 1
         for: 30m
         labels:
           severity: critical
