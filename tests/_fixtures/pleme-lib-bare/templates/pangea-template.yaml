@@ -21,6 +21,7 @@ and still gets the refusal.
       "executor"        (.Values.it).executor
       "autoApprove"     (.Values.it).autoApprove
       "suspend"         (.Values.it).suspend
+      "planPosture"     (.Values.it).planPosture
       "labels"          (.Values.it).labels
       "importHints"     (.Values.it).importHints
       "secretVariables" (.Values.it).secretVariables

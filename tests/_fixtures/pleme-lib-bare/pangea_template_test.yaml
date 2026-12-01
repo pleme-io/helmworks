@@ -38,6 +38,24 @@ tests:
     asserts:
       - equal: { path: spec.suspend, value: true }
 
+  - it: carries planPosture proof
+    set:
+      it: { name: r1, pangeaNamespace: roteador, planPosture: proof, inline: "{}" }
+    asserts:
+      - equal: { path: spec.planPosture, value: proof }
+
+  - it: omits planPosture apply, the operator default
+    set:
+      it: { name: r1, pangeaNamespace: roteador, planPosture: apply, inline: "{}" }
+    asserts:
+      - notExists: { path: spec.planPosture }
+
+  - it: refuses a planPosture the operator does not know
+    set:
+      it: { name: r1, pangeaNamespace: roteador, planPosture: dryrun, inline: "{}" }
+    asserts:
+      - failedTemplate: { errorPattern: 'planPosture' }
+
   - it: carries credentials, policies, import policy and default decision
     set:
       it:
@@ -82,6 +100,7 @@ tests:
       it: { name: r1, pangeaNamespace: roteador, inline: "{}" }
     asserts:
       - notExists: { path: spec.secretVariables }
+      - notExists: { path: spec.planPosture }
       - notExists: { path: spec.providerCredentials }
       - notExists: { path: spec.policies }
       - notExists: { path: spec.defaultDecision }

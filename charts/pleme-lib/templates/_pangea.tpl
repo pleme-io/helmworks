@@ -105,6 +105,14 @@ spec:
   {{- with .suspend }}
   suspend: {{ . }}
   {{- end }}
+  {{- with .planPosture }}
+  {{- if not (has . (list "apply" "proof")) }}
+  {{- fail (printf "pleme-lib.pangea.infrastructureTemplate: planPosture %q is neither apply nor proof" .) }}
+  {{- end }}
+  {{- if ne . "apply" }}
+  planPosture: {{ . | quote }}
+  {{- end }}
+  {{- end }}
   {{- with .driftDetectionInterval }}
   driftDetectionInterval: {{ . | quote }}
   {{- end }}
