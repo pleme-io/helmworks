@@ -60,7 +60,7 @@ groups:
           summary: "{{ $labels.namespace }}/{{ $labels.template }} provider RPC {{ $labels.rpc }} outstanding for {{ $value }}s"
           remedy: "auto: no progress past the phase deadline names the stall noProgress and re-dispatches, which restarts the provider process"
       - alert: PangeaPhaseTooLong
-        expr: pangea_template_phase_age_seconds > 3600 and on (template, namespace) pangea_template_phase{phase=~"Compiling|Planning|Applying"} == 1
+        expr: pangea_template_phase_age_seconds > 3600 and on (template, namespace) pangea_template_phase{phase=~"Compiling|Planning|Applying"} == 1 unless on (template, namespace) pangea_template_awaiting_approval == 1
         for: 5m
         labels:
           severity: warning

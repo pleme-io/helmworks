@@ -359,6 +359,20 @@ tests:
         groupname: pangea-operator-truth
         alertname: PangeaGenerationLagUnremedied
         exp_alerts: []
+  - name: a template parked awaiting approval is not a long phase
+    interval: 1m
+    input_series:
+      - series: pangea_template_phase_age_seconds{template="t",namespace="ns"}
+        values: 3660+60x20
+      - series: pangea_template_phase{template="t",namespace="ns",phase="Planning"}
+        values: 1x20
+      - series: pangea_template_awaiting_approval{template="t",namespace="ns"}
+        values: 1x20
+    alert_rule_test:
+      - eval_time: 8m
+        groupname: pangea-operator-progress
+        alertname: PangeaPhaseTooLong
+        exp_alerts: []
   - name: a False condition is not Ready-behind
     interval: 1m
     input_series:
