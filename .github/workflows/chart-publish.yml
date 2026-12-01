@@ -42,7 +42,7 @@ jobs:
   publish:
     name: Publish
     needs: changes
-    if: needs.changes.outputs.names != ''
+    if: needs.changes.outputs.names != '' && vars.IMAGE_PUSH_ENABLED == 'true'
     permissions:
       contents: read
       packages: write
