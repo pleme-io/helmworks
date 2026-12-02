@@ -113,6 +113,9 @@ spec:
   planPosture: {{ . | quote }}
   {{- end }}
   {{- end }}
+  {{- if kindIs "bool" .cleanProofApplies }}
+  cleanProofApplies: {{ .cleanProofApplies }}
+  {{- end }}
   {{- with .driftDetectionInterval }}
   driftDetectionInterval: {{ . | quote }}
   {{- end }}
@@ -154,6 +157,9 @@ spec:
   {{- end }}
   {{- if kindIs "bool" .destroyProtection }}
   destroyProtection: {{ .destroyProtection }}
+  {{- end }}
+  {{- if kindIs "bool" .destroyProtectionPolicyConsent }}
+  destroyProtectionPolicyConsent: {{ .destroyProtectionPolicyConsent }}
   {{- end }}
   {{- with .importPolicy }}
   importPolicy:

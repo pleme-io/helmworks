@@ -50,6 +50,31 @@ tests:
     asserts:
       - notExists: { path: spec.planPosture }
 
+  - it: carries cleanProofApplies false
+    set:
+      it: { name: r1, pangeaNamespace: roteador, planPosture: proof, cleanProofApplies: false, inline: "{}" }
+    asserts:
+      - equal: { path: spec.cleanProofApplies, value: false }
+
+  - it: carries cleanProofApplies true
+    set:
+      it: { name: r1, pangeaNamespace: roteador, planPosture: proof, cleanProofApplies: true, inline: "{}" }
+    asserts:
+      - equal: { path: spec.cleanProofApplies, value: true }
+
+  - it: carries destroyProtectionPolicyConsent false and true
+    set:
+      it: { name: r1, pangeaNamespace: kensa, destroyProtection: true, destroyProtectionPolicyConsent: false, inline: "{}" }
+    asserts:
+      - equal: { path: spec.destroyProtectionPolicyConsent, value: false }
+      - equal: { path: spec.destroyProtection, value: true }
+
+  - it: carries destroyProtectionPolicyConsent true
+    set:
+      it: { name: r1, pangeaNamespace: kensa, destroyProtectionPolicyConsent: true, inline: "{}" }
+    asserts:
+      - equal: { path: spec.destroyProtectionPolicyConsent, value: true }
+
   - it: refuses a planPosture the operator does not know
     set:
       it: { name: r1, pangeaNamespace: roteador, planPosture: dryrun, inline: "{}" }
@@ -101,6 +126,8 @@ tests:
     asserts:
       - notExists: { path: spec.secretVariables }
       - notExists: { path: spec.planPosture }
+      - notExists: { path: spec.cleanProofApplies }
+      - notExists: { path: spec.destroyProtectionPolicyConsent }
       - notExists: { path: spec.providerCredentials }
       - notExists: { path: spec.policies }
       - notExists: { path: spec.defaultDecision }

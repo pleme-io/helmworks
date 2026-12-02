@@ -22,6 +22,9 @@ and still gets the refusal.
       "autoApprove"     (.Values.it).autoApprove
       "suspend"         (.Values.it).suspend
       "planPosture"     (.Values.it).planPosture
+      "cleanProofApplies" (.Values.it).cleanProofApplies
+      "destroyProtection" (.Values.it).destroyProtection
+      "destroyProtectionPolicyConsent" (.Values.it).destroyProtectionPolicyConsent
       "labels"          (.Values.it).labels
       "importHints"     (.Values.it).importHints
       "secretVariables" (.Values.it).secretVariables
