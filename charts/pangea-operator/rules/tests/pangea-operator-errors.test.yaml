@@ -187,6 +187,57 @@ tests:
             exp_annotations:
               summary: pleme/leaf-j pass has not beaten for 600s and the watchdog has not named a stall
               remedy: "page: the pass watchdog is blind to this pass; read status.pass and the operator log, then restart the pass by bumping spec"
+  - name: receipt 2026-12-03 the watchdog never ticked while the operator served metrics
+    interval: 1m
+    input_series:
+      - series: pangea_operator_progress{job="pangea-operator",instance="plo:9090",reading="projection_timestamp_seconds"}
+        values: 1796300000+60x30
+    alert_rule_test:
+      - eval_time: 15m
+        groupname: pangea-operator-errors
+        alertname: PangeaPassWatchdogSilent
+        exp_alerts:
+          - exp_labels:
+              job: pangea-operator
+              instance: plo:9090
+              reading: projection_timestamp_seconds
+              severity: critical
+              remedy_mode: page
+            exp_annotations:
+              summary: "the template pass watchdog on plo:9090 has not finished a tick; no stall can be named and every PangeaPassHeartbeatUnwatched is its symptom"
+              remedy: "page: read the operator log for 'template pass watchdog running' and the per-tick work; an operator before the watchdog tick metric never reports it"
+  - name: a watchdog whose last tick is old pages
+    interval: 1m
+    input_series:
+      - series: pangea_operator_progress{job="pangea-operator",instance="plo:9090",reading="projection_timestamp_seconds"}
+        values: 60+60x30
+      - series: pangea_pass_watchdog_last_tick_timestamp_seconds{job="pangea-operator",instance="plo:9090"}
+        values: 0x30
+    alert_rule_test:
+      - eval_time: 20m
+        groupname: pangea-operator-errors
+        alertname: PangeaPassWatchdogSilent
+        exp_alerts:
+          - exp_labels:
+              job: pangea-operator
+              instance: plo:9090
+              severity: critical
+              remedy_mode: page
+            exp_annotations:
+              summary: "the template pass watchdog on plo:9090 has not finished a tick; no stall can be named and every PangeaPassHeartbeatUnwatched is its symptom"
+              remedy: "page: read the operator log for 'template pass watchdog running' and the per-tick work; an operator before the watchdog tick metric never reports it"
+  - name: a ticking watchdog is quiet
+    interval: 1m
+    input_series:
+      - series: pangea_operator_progress{job="pangea-operator",instance="plo:9090",reading="projection_timestamp_seconds"}
+        values: 60+60x30
+      - series: pangea_pass_watchdog_last_tick_timestamp_seconds{job="pangea-operator",instance="plo:9090"}
+        values: 0+60x30
+    alert_rule_test:
+      - eval_time: 20m
+        groupname: pangea-operator-errors
+        alertname: PangeaPassWatchdogSilent
+        exp_alerts: []
   - name: PangeaLeafPlanRegressed
     interval: 5m
     input_series:

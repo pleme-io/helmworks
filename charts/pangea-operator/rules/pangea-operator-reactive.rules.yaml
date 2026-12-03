@@ -329,6 +329,15 @@ groups:
         annotations:
           summary: "{{ $labels.namespace }}/{{ $labels.template }} pass has not beaten for {{ $value }}s and the watchdog has not named a stall"
           remedy: "page: the pass watchdog is blind to this pass; read status.pass and the operator log, then restart the pass by bumping spec"
+      - alert: PangeaPassWatchdogSilent
+        expr: (time() - pangea_pass_watchdog_last_tick_timestamp_seconds > 300) or (pangea_operator_progress{reading="projection_timestamp_seconds"} unless on (job, instance) pangea_pass_watchdog_last_tick_timestamp_seconds)
+        for: 10m
+        labels:
+          severity: critical
+          remedy_mode: page
+        annotations:
+          summary: "the template pass watchdog on {{ $labels.instance }} has not finished a tick; no stall can be named and every PangeaPassHeartbeatUnwatched is its symptom"
+          remedy: "page: read the operator log for 'template pass watchdog running' and the per-tick work; an operator before the watchdog tick metric never reports it"
   - name: pangea-operator-latency
     interval: 5m
     rules:
