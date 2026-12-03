@@ -294,41 +294,7 @@ Selecting an overlay set mechanically:
 
 ### Files (where to look for what)
 
-```
-charts/pleme-lib/templates/
-  _overlay_dispatch.tpl          # registry, list resolver, closure expansion, dispatchers
-  _overlay_fedramp.tpl           # fedramp-{low,moderate,high} overlays
-  _overlay_airgap.tpl            # airgap-{consumer,registry-mirror} overlays
-  _overlay_mirror.tpl            # mirror overlay (scheduled-sync)
-  _overlay_supplychain.tpl       # supplychain overlay (SBOM/SLSA/cosign/scan)
-  _overlay_fips.tpl              # fips overlay
-  _overlay_dod.tpl               # dod-il2/4/5/6 overlays
-  _overlay_hipaa.tpl             # hipaa overlay
-  _overlay_cmmc.tpl              # cmmc-l3 overlay
-
-  _compliance.tpl                # baseline / enabled / atLeast / controls / validate (entry points)
-  _compliance_admission.tpl      # admissionPolicies aggregator
-  _compliance_security.tpl       # pod / container securityContext (legacy helpers; overlays delegate)
-  _compliance_image.tpl          # digest enforcement, pullPolicy
-  _compliance_network.tpl        # default-deny + DNS + TLS egress
-  _compliance_audit.tpl          # ServiceMonitor + audit annotations
-  _compliance_availability.tpl   # PDB + topology spread + resources
-  _compliance_attestation.tpl    # sekiban requirement at high
-  _compliance_rbac.tpl           # dedicated ServiceAccount required
-  _compliance_secrets.tpl        # secret-shaped env vars must use secretKeyRef
-  _compliance_storage.tpl        # encrypted storage class allowlist
-  _compliance_ingress.tpl        # ingress.tls required
-  _compliance_egress.tpl         # generic egress.toService / egress.toUpstream primitives
-  _compliance_authz.tpl          # RBAC Role/RoleBinding + no-wildcards validators
-  _compliance_authn.tpl          # OIDC + mTLS + projected SA token primitives
-  _compliance_airgap.tpl         # air-gap consumer + registry-mirror primitives
-  _compliance_mirror.tpl         # generic scheduled-sync primitives
-  _compliance_supplychain.tpl    # SBOM/SLSA/cosign/scan primitives
-  _compliance_fips.tpl           # FIPS 140-3 primitives
-  _compliance_il.tpl             # DoD CC SRG impact-level primitives
-  _compliance_namespace.tpl      # PSS labels, namespace deny-all, ResourceQuota, LimitRange
-  _compliance_manifest.tpl       # compliance-manifest ConfigMap
-```
+The `_overlay_<name>.tpl` and `_compliance_<surface>.tpl` map under `charts/pleme-lib/templates/`: [docs/OVERLAY-AUTHORING.md](docs/OVERLAY-AUTHORING.md#files-where-to-look-for-what).
 
 **The overlay layer is canonical**; the `_compliance_*.tpl` helpers are
 implementation details that overlays delegate to. New compliance work
