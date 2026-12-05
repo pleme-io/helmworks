@@ -70,8 +70,12 @@ jobs:
       # lint_failed 7 -> 0. A ceiling of 0 means any lint break fails the gate.
       lintFailureCeiling: 0
 
+  resolve:
+    uses: pleme-io/substrate/.github/workflows/runner-resolve.yml@main
+
   release-policy:
-    runs-on: ubuntu-latest
+    needs: resolve
+    runs-on: ${{ needs.resolve.outputs.runner }}
     outputs:
       oci: ${{ steps.release.outputs.oci }}
     steps:
@@ -103,7 +107,8 @@ jobs:
   # violations, so the only way to get a green here is to actually have none.
   bump-drift:
     if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
-    runs-on: ubuntu-latest
+    needs: resolve
+    runs-on: ${{ needs.resolve.outputs.runner }}
     steps:
       - uses: actions/checkout@v4
         with:

@@ -25,9 +25,13 @@ on:
   workflow_dispatch: {}
 
 jobs:
+  resolve:
+    uses: pleme-io/substrate/.github/workflows/runner-resolve.yml@main
+
   changes:
     name: Changed charts
-    runs-on: ubuntu-latest
+    needs: resolve
+    runs-on: ${{ needs.resolve.outputs.runner }}
     outputs:
       names: ${{ steps.set.outputs.names }}
     steps:
