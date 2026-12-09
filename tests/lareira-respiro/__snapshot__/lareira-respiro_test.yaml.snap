@@ -506,37 +506,66 @@ full-on spine renders the complete document set (snapshot):
                 - /bin/sh
                 - -ec
                 - |
+                  fail() { echo "pleme-lib.jetstream: $*" >&2; exit 1; }
                   echo "Waiting up to ${SERVER_WAIT_SECONDS}s for NATS at ${NATS_URL}..."
                   i=0
                   until nats --server "${NATS_URL}" account info >/dev/null 2>&1; do
                     i=$((i+1))
                     if [ "$i" -ge "${SERVER_WAIT_SECONDS}" ]; then
-                      echo "Gave up waiting for NATS"
-                      exit 1
+                      fail "gave up waiting for NATS at ${NATS_URL}"
                     fi
                     sleep 1
                   done
                   echo "NATS reachable. Declaring streams..."
+                  streams=$(nats --server "${NATS_URL}" stream ls --names) || fail "could not list streams"
                   for f in /configs/stream-*.json; do
                     [ -f "$f" ] || continue
-                    name=$(basename "$f" .json | sed 's/^stream-//')
-                    echo "  → stream: $name"
-                    # `--force` skips interactive confirmation when the
-                    # stream already exists with a different configuration.
-                    # Idempotent upsert: try add first, fall through to
-                    # update if it already exists.
-                    nats --server "${NATS_URL}" stream add --config "$f" "$name" 2>/dev/null \
-                      || nats --server "${NATS_URL}" stream update --force --config "$f" "$name"
+                    name=$(jq -er .name "$f") || fail "$f carries no stream name"
+                    if printf '%s\n' "$streams" | grep -qxF -- "$name"; then
+                      current=$(nats --server "${NATS_URL}" stream info "$name" --json) || fail "stream $name: could not read its configuration"
+                      immutable=$(printf '%s' "$current" | jq -r --slurpfile want "$f" '.config as $c | $want[0] as $w | [
+                        (if $w.storage != $c.storage then "storage (\($c.storage) -> \($w.storage))" else empty end),
+                        (if $w.retention != $c.retention then "retention (\($c.retention) -> \($w.retention))" else empty end),
+                        (if ($w.max_consumers // -1) != ($c.max_consumers // -1) then "max_consumers (\($c.max_consumers // -1) -> \($w.max_consumers // -1))" else empty end),
+                        (if ($c.deny_delete // false) and (($w.deny_delete // false) | not) then "deny_delete (true -> false)" else empty end),
+                        (if ($c.deny_purge // false) and (($w.deny_purge // false) | not) then "deny_purge (true -> false)" else empty end)
+                      ] | join(", ")') || fail "stream $name: could not compare its configuration"
+                      if [ -n "$immutable" ]; then
+                        fail "stream $name: refusing to change immutable field(s): $immutable. The stream keeps its configuration; recreate it deliberately or revert the value."
+                      fi
+                      echo "  stream: $name (update)"
+                      nats --server "${NATS_URL}" stream edit "$name" --config "$f" --force || fail "stream $name: the server rejected the update"
+                    else
+                      echo "  stream: $name (create)"
+                      nats --server "${NATS_URL}" stream add "$name" --config "$f" || fail "stream $name: the server rejected the create"
+                    fi
                   done
                   echo "Declaring consumers..."
                   for f in /configs/consumer-*.json; do
                     [ -f "$f" ] || continue
-                    base=$(basename "$f" .json | sed 's/^consumer-//')
-                    stream=$(echo "$base" | cut -d- -f1)
-                    consumer=$(echo "$base" | cut -d- -f2-)
-                    echo "  → consumer: $stream/$consumer"
-                    nats --server "${NATS_URL}" consumer add --config "$f" "$stream" "$consumer" 2>/dev/null \
-                      || nats --server "${NATS_URL}" consumer update --force --config "$f" "$stream" "$consumer"
+                    stream=$(jq -er .stream_name "$f") || fail "$f carries no stream_name"
+                    consumer=$(jq -er .config.durable_name "$f") || fail "$f carries no durable_name"
+                    config=/tmp/consumer-config.json
+                    jq -e .config "$f" > "$config" || fail "consumer $stream/$consumer: $f carries no config"
+                    consumers=$(nats --server "${NATS_URL}" consumer ls "$stream" --names) || fail "consumer $stream/$consumer: could not list the consumers of $stream"
+                    if printf '%s\n' "$consumers" | grep -qxF -- "$consumer"; then
+                      current=$(nats --server "${NATS_URL}" consumer info "$stream" "$consumer" --json) || fail "consumer $stream/$consumer: could not read its configuration"
+                      immutable=$(printf '%s' "$current" | jq -r --slurpfile want "$f" '.config as $c | $want[0].config as $w | [
+                        (if ($w.deliver_policy // "all") != ($c.deliver_policy // "all") then "deliver_policy (\($c.deliver_policy // "all") -> \($w.deliver_policy // "all"))" else empty end),
+                        (if $w.ack_policy != $c.ack_policy then "ack_policy (\($c.ack_policy) -> \($w.ack_policy))" else empty end),
+                        (if $w.replay_policy != $c.replay_policy then "replay_policy (\($c.replay_policy) -> \($w.replay_policy))" else empty end),
+                        (if ($w | has("max_waiting")) and $w.max_waiting != $c.max_waiting then "max_waiting (\($c.max_waiting) -> \($w.max_waiting))" else empty end),
+                        (if ($w.deliver_subject // "") == "" and ($c.deliver_subject // "") != "" then "push consumer to pull" else empty end)
+                      ] | join(", ")') || fail "consumer $stream/$consumer: could not compare its configuration"
+                      if [ -n "$immutable" ]; then
+                        fail "consumer $stream/$consumer: refusing to change immutable field(s): $immutable. The consumer keeps its configuration; recreate it deliberately or revert the value."
+                      fi
+                      echo "  consumer: $stream/$consumer (update)"
+                      nats --server "${NATS_URL}" consumer edit "$stream" "$consumer" --config "$config" --force || fail "consumer $stream/$consumer: the server rejected the update"
+                    else
+                      echo "  consumer: $stream/$consumer (create)"
+                      nats --server "${NATS_URL}" consumer add "$stream" "$consumer" --config "$config" || fail "consumer $stream/$consumer: the server rejected the create"
+                    fi
                   done
                   echo "Done."
               env:

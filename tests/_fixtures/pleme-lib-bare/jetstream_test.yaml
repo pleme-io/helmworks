@@ -137,3 +137,340 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].name
           value: jetstream-init
+
+  - it: an unset stream renders exactly the pre-existing JSON (new fields are opt-in)
+    documentIndex: 0
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        streams:
+          JOBS:
+            subjects: ["jobs.*"]
+            retention: workqueue
+            storage: file
+    asserts:
+      - equal:
+          path: data["stream-JOBS.json"]
+          value: |
+            {
+              "name": "JOBS",
+              "subjects": ["jobs.*"],
+              "retention": "workqueue",
+              "storage": "file",
+              "num_replicas": 1,
+              "max_consumers": -1,
+              "max_msgs": -1,
+              "max_msgs_per_subject": -1,
+              "max_bytes": -1,
+              "max_msg_size": -1,
+              "max_age": 0,
+              "duplicate_window": 0,
+              "discard": "old"
+            }
+
+  - it: the opt-in stream fields reach the stream JSON
+    documentIndex: 0
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        clusterSize: 3
+        streams:
+          AUDIT-EVENTS:
+            subjects: ["audit.*"]
+            retention: limits
+            storage: file
+            replicas: 3
+            denyDelete: true
+            denyPurge: true
+            allowDirect: true
+            discard: new
+            discardNewPerSubject: true
+            maxMsgsPerSubject: 100
+            compression: s2
+            placement:
+              cluster: spine
+              tags: ["ssd"]
+    asserts:
+      - equal:
+          path: data["stream-AUDIT-EVENTS.json"]
+          value: |
+            {
+              "name": "AUDIT-EVENTS",
+              "subjects": ["audit.*"],
+              "retention": "limits",
+              "storage": "file",
+              "num_replicas": 3,
+              "max_consumers": -1,
+              "max_msgs": -1,
+              "max_msgs_per_subject": 100,
+              "max_bytes": -1,
+              "max_msg_size": -1,
+              "max_age": 0,
+              "duplicate_window": 0,
+              "discard": "new",
+              "allow_direct": true,
+              "deny_delete": true,
+              "deny_purge": true,
+              "discard_new_per_subject": true,
+              "compression": "s2",
+              "placement": {"cluster":"spine","tags":["ssd"]}
+            }
+
+  - it: an unset maxAckPending stays unset, so the server default applies
+    documentIndex: 0
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        consumers:
+          JOBS:
+            worker: {}
+    asserts:
+      - notMatchRegex:
+          path: data["consumer-JOBS-worker.json"]
+          pattern: "max_ack_pending"
+
+  - it: the opt-in consumer fields reach the consumer JSON, with dashed stream and consumer names
+    documentIndex: 0
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        consumers:
+          AUDIT-EVENTS:
+            audit-writer:
+              maxAckPending: 64
+              maxBatch: 100
+              maxWaiting: 32
+              maxExpires: "30s"
+              inactiveThreshold: "1h"
+              deliverPolicy: new
+              filterSubjects: ["audit.a.*", "audit.b.*"]
+    asserts:
+      - equal:
+          path: data["consumer-AUDIT-EVENTS-audit-writer.json"]
+          value: |
+            {
+              "stream_name": "AUDIT-EVENTS",
+              "config": {
+                "durable_name": "audit-writer",
+                "ack_policy": "explicit",
+                "ack_wait": 30000000000,
+                "max_ack_pending": 64,
+                "max_deliver": 5,
+                "filter_subjects": ["audit.a.*","audit.b.*"],
+                "replay_policy": "instant",
+                "deliver_policy": "new",
+                "max_batch": 100,
+                "max_waiting": 32,
+                "max_expires": 30000000000,
+                "inactive_threshold": 3600000000000
+              }
+            }
+
+  - it: the init script reads names from the JSON, never by splitting the file name
+    documentIndex: 1
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        streams:
+          AUDIT-EVENTS:
+            subjects: ["audit.>"]
+            retention: limits
+            storage: file
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: 'stream=\$\(jq -er \.stream_name "\$f"\)'
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: 'consumer=\$\(jq -er \.config\.durable_name "\$f"\)'
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: "cut -d"
+
+  - it: the init script creates when absent, edits when present and refuses immutable changes, never forcing past an error
+    documentIndex: 1
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        streams:
+          JOBS:
+            subjects: ["jobs.>"]
+            retention: workqueue
+            storage: file
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].command[1]
+          value: -ec
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: 'if \[ -n "\$immutable" \]; then\n\s+fail "stream \$name: refusing to change immutable field\(s\)'
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: 'if \[ -n "\$immutable" \]; then\n\s+fail "consumer \$stream/\$consumer: refusing to change immutable field\(s\)'
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: 'stream add "\$name" --config "\$f" \|\| fail'
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: 'consumer edit "\$stream" "\$consumer" --config "\$config" --force \|\| fail'
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: '(?m)^\s*\|\| nats'
+
+  - it: creds, nkey and TLS reach the init Job from Secrets
+    documentIndex: 1
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        serverUrl: tls://nats.nats.svc:4222
+        credsSecret: { name: js-creds, key: app.creds }
+        nkeySecret: { name: js-nkey }
+        tls: { secretName: js-tls, ca: ca.crt, cert: tls.crt, key: tls.key }
+        streams:
+          JOBS:
+            subjects: ["jobs.>"]
+            retention: workqueue
+            storage: file
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: NATS_CREDS, value: /etc/nats-creds/app.creds }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: NATS_NKEY, value: /etc/nats-nkey/nkey.seed }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: NATS_CA, value: /etc/nats-tls/ca.crt }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: NATS_CERT, value: /etc/nats-tls/tls.crt }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: NATS_KEY, value: /etc/nats-tls/tls.key }
+      - contains:
+          path: spec.template.spec.volumes
+          content: { name: nats-creds, secret: { secretName: js-creds } }
+      - contains:
+          path: spec.template.spec.volumes
+          content: { name: nats-nkey, secret: { secretName: js-nkey } }
+      - contains:
+          path: spec.template.spec.volumes
+          content: { name: nats-tls, secret: { secretName: js-tls } }
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: { name: nats-tls, mountPath: /etc/nats-tls, readOnly: true }
+
+  - it: without creds, nkey or TLS the init Job mounts only configs and tmp
+    documentIndex: 1
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        streams:
+          JOBS:
+            subjects: ["jobs.>"]
+            retention: workqueue
+            storage: file
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.volumes
+          count: 2
+
+  - it: replicas above the declared cluster size are refused
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        clusterSize: 3
+        streams:
+          JOBS: { subjects: ["jobs.>"], retention: workqueue, storage: file, replicas: 5 }
+    asserts:
+      - failedTemplate:
+          errorPattern: "stream JOBS replicas 5 exceeds jetstream.clusterSize 3"
+
+  - it: replicas outside 1..5 are refused
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        streams:
+          JOBS: { subjects: ["jobs.>"], retention: workqueue, storage: file, replicas: 7 }
+    asserts:
+      - failedTemplate:
+          errorPattern: "stream JOBS replicas 7 is outside 1..5"
+
+  - it: an unknown compression is refused
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        streams:
+          JOBS: { subjects: ["jobs.>"], retention: workqueue, storage: file, compression: zstd }
+    asserts:
+      - failedTemplate:
+          errorPattern: "compression \"zstd\" is not one of s2\\|none"
+
+  - it: discardNewPerSubject without discard new and a per-subject limit is refused
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        streams:
+          JOBS: { subjects: ["jobs.>"], retention: limits, storage: file, discardNewPerSubject: true }
+    asserts:
+      - failedTemplate:
+          errorPattern: "discardNewPerSubject needs discard new and maxMsgsPerSubject > 0"
+
+  - it: a stream name the server cannot accept is refused
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        streams:
+          "JOBS.V2": { subjects: ["jobs.>"], retention: workqueue, storage: file }
+    asserts:
+      - failedTemplate:
+          errorPattern: "stream name \"JOBS.V2\" may not contain"
+
+  - it: filterSubject and filterSubjects together are refused
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        consumers:
+          JOBS:
+            worker: { filterSubject: "jobs.a", filterSubjects: ["jobs.b"] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "sets both filterSubject and filterSubjects"
+
+  - it: an unknown deliverPolicy is refused
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        consumers:
+          JOBS:
+            worker: { deliverPolicy: by_start_time }
+    asserts:
+      - failedTemplate:
+          errorPattern: "deliverPolicy \"by_start_time\" is not one of"
+
+  - it: a TLS block without a Secret is refused
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        tls: { ca: ca.crt }
+        streams:
+          JOBS: { subjects: ["jobs.>"], retention: workqueue, storage: file }
+    asserts:
+      - failedTemplate:
+          errorPattern: "jetstream.tls needs secretName"

@@ -58,8 +58,12 @@ That single include emits:
 DESIGN NOTES
 ────────────────────────────────────────────────────────────────────
 
-• Idempotent: each stream/consumer is `add ... || update ...` — runs
-  on every chart upgrade so values changes propagate.
+• Idempotent: each stream/consumer is created when absent and edited
+  when present, on every chart upgrade so values changes propagate. A
+  change to an immutable field (storage, retention, max_consumers,
+  lifting deny_delete/deny_purge; deliver_policy, ack_policy,
+  replay_policy, max_waiting, push to pull) fails the Job by name
+  instead of being forced or hidden.
 • Hook-weight tuned so the broker is up before stream init runs.
 • ConfigMap contents are content-addressed via checksum annotation
   on the Job, so a values change that affects the JSON triggers a
@@ -125,8 +129,92 @@ makes the config robust across CLI versions.
 {{- end -}}
 {{- end -}}
 
+{{- define "pleme-lib.jetstream.streamExtras" -}}
+{{- $out := list -}}
+{{- range $key, $field := dict "denyDelete" "deny_delete" "denyPurge" "deny_purge" "allowDirect" "allow_direct" "discardNewPerSubject" "discard_new_per_subject" -}}
+{{- if hasKey $ $key -}}
+{{- $out = append $out (printf "%q: %t" $field (index $ $key)) -}}
+{{- end -}}
+{{- end -}}
+{{- with .compression -}}
+{{- $out = append $out (printf "\"compression\": %q" .) -}}
+{{- end -}}
+{{- with .placement -}}
+{{- $placement := dict -}}
+{{- with .cluster }}{{- $_ := set $placement "cluster" . -}}{{- end -}}
+{{- with .tags }}{{- $_ := set $placement "tags" . -}}{{- end -}}
+{{- $out = append $out (printf "\"placement\": %s" (toJson $placement)) -}}
+{{- end -}}
+{{- toJson $out -}}
+{{- end -}}
+
+{{- define "pleme-lib.jetstream.consumerExtras" -}}
+{{- $out := list -}}
+{{- with .deliverPolicy -}}
+{{- $out = append $out (printf "\"deliver_policy\": %q" .) -}}
+{{- end -}}
+{{- if hasKey . "maxBatch" -}}
+{{- $out = append $out (printf "\"max_batch\": %d" (int .maxBatch)) -}}
+{{- end -}}
+{{- if hasKey . "maxWaiting" -}}
+{{- $out = append $out (printf "\"max_waiting\": %d" (int .maxWaiting)) -}}
+{{- end -}}
+{{- with .maxExpires -}}
+{{- $out = append $out (printf "\"max_expires\": %s" (include "pleme-lib.duration-ns" .)) -}}
+{{- end -}}
+{{- with .inactiveThreshold -}}
+{{- $out = append $out (printf "\"inactive_threshold\": %s" (include "pleme-lib.duration-ns" .)) -}}
+{{- end -}}
+{{- toJson $out -}}
+{{- end -}}
+
+{{- define "pleme-lib.jetstream.validate" -}}
+{{- $js := .Values.jetstream -}}
+{{- $clusterSize := int ($js.clusterSize | default 0) -}}
+{{- if and $js.credsSecret (not ($js.credsSecret).name) }}
+{{- fail "pleme-lib.jetstream: jetstream.credsSecret needs name, the Secret holding the .creds file" }}
+{{- end }}
+{{- if and $js.nkeySecret (not ($js.nkeySecret).name) }}
+{{- fail "pleme-lib.jetstream: jetstream.nkeySecret needs name, the Secret holding the nkey seed file" }}
+{{- end }}
+{{- if and $js.tls (not ($js.tls).secretName) }}
+{{- fail "pleme-lib.jetstream: jetstream.tls needs secretName, the Secret holding ca, cert and key" }}
+{{- end }}
+{{- range $name, $cfg := $js.streams }}
+{{- if not (regexMatch "^[^.*>/\\\\\\s]+$" (toString $name)) }}
+{{- fail (printf "pleme-lib.jetstream: stream name %q may not contain '.', '*', '>', '/', '\\' or whitespace" $name) }}
+{{- end }}
+{{- $replicas := int (default 1 $cfg.replicas) }}
+{{- if or (lt $replicas 1) (gt $replicas 5) }}
+{{- fail (printf "pleme-lib.jetstream: stream %s replicas %d is outside 1..5" $name $replicas) }}
+{{- end }}
+{{- if and (gt $clusterSize 0) (gt $replicas $clusterSize) }}
+{{- fail (printf "pleme-lib.jetstream: stream %s replicas %d exceeds jetstream.clusterSize %d" $name $replicas $clusterSize) }}
+{{- end }}
+{{- if and $cfg.compression (not (has (toString $cfg.compression) (list "s2" "none"))) }}
+{{- fail (printf "pleme-lib.jetstream: stream %s compression %q is not one of s2|none" $name (toString $cfg.compression)) }}
+{{- end }}
+{{- if $cfg.discardNewPerSubject }}
+{{- if or (ne (toString (default "old" $cfg.discard)) "new") (le (int (default -1 $cfg.maxMsgsPerSubject)) 0) }}
+{{- fail (printf "pleme-lib.jetstream: stream %s discardNewPerSubject needs discard new and maxMsgsPerSubject > 0" $name) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range $stream, $consumers := $js.consumers }}
+{{- range $cname, $cfg := $consumers }}
+{{- if and $cfg.filterSubject $cfg.filterSubjects }}
+{{- fail (printf "pleme-lib.jetstream: consumer %s/%s sets both filterSubject and filterSubjects" $stream $cname) }}
+{{- end }}
+{{- if and $cfg.deliverPolicy (not (has (toString $cfg.deliverPolicy) (list "all" "last" "new" "last_per_subject"))) }}
+{{- fail (printf "pleme-lib.jetstream: consumer %s/%s deliverPolicy %q is not one of all|last|new|last_per_subject" $stream $cname (toString $cfg.deliverPolicy)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end -}}
+
 {{- define "pleme-lib.jetstream" -}}
 {{- if (.Values.jetstream).enabled -}}
+{{- include "pleme-lib.jetstream.validate" . -}}
 {{- $hasContent := false -}}
 {{- range $name, $cfg := (.Values.jetstream).streams }}{{- $hasContent = true -}}{{- end }}
 {{- range $stream, $consumers := (.Values.jetstream).consumers }}
@@ -159,12 +247,15 @@ data:
       "num_replicas": {{ default 1 $cfg.replicas }},
       "max_consumers": -1,
       "max_msgs": {{ default -1 $cfg.maxMsgs }},
-      "max_msgs_per_subject": -1,
+      "max_msgs_per_subject": {{ default -1 $cfg.maxMsgsPerSubject }},
       "max_bytes": {{ include "pleme-lib.bytes" (default "-1" $cfg.maxBytes) }},
       "max_msg_size": -1,
       "max_age": {{ include "pleme-lib.duration-ns" (default "0s" $cfg.maxAge) }},
       "duplicate_window": {{ include "pleme-lib.duration-ns" (default "0s" $cfg.duplicateWindow) }},
       "discard": {{ default "old" $cfg.discard | quote }}
+      {{- range $field := (include "pleme-lib.jetstream.streamExtras" $cfg | fromJsonArray) }},
+      {{ $field }}
+      {{- end }}
     }
   {{- end }}
   {{- range $stream, $consumers := (.Values.jetstream).consumers }}
@@ -176,10 +267,19 @@ data:
         "durable_name": {{ $cname | quote }},
         "ack_policy": {{ default "explicit" $cfg.ackPolicy | quote }},
         "ack_wait": {{ include "pleme-lib.duration-ns" (default "30s" $cfg.ackWait) }},
-        "max_ack_pending": {{ default 1 $cfg.maxAckPending }},
+        {{- if hasKey $cfg "maxAckPending" }}
+        "max_ack_pending": {{ $cfg.maxAckPending }},
+        {{- end }}
         "max_deliver": {{ default 5 $cfg.maxDeliver }},
+        {{- if $cfg.filterSubjects }}
+        "filter_subjects": {{ $cfg.filterSubjects | toJson }},
+        {{- else }}
         "filter_subject": {{ default "" $cfg.filterSubject | quote }},
+        {{- end }}
         "replay_policy": {{ default "instant" $cfg.replayPolicy | quote }}
+        {{- range $field := (include "pleme-lib.jetstream.consumerExtras" $cfg | fromJsonArray) }},
+        {{ $field }}
+        {{- end }}
       }
     }
   {{- end }}
@@ -207,6 +307,9 @@ Args (passed via `dict`):
 {{- $jobImage := default "natsio/nats-box" ((($ctx.Values.jetstreamInit).image).repository) }}
 {{- $jobTag := default "0.14.5" ((($ctx.Values.jetstreamInit).image).tag) }}
 {{- $waitSeconds := default 120 (($ctx.Values.jetstreamInit).serverWaitSeconds) }}
+{{- $creds := (($ctx.Values.jetstream).credsSecret) }}
+{{- $nkey := (($ctx.Values.jetstream).nkeySecret) }}
+{{- $tls := (($ctx.Values.jetstream).tls) }}
 ---
 apiVersion: batch/v1
 kind: Job
@@ -283,51 +386,52 @@ spec:
                   name: {{ . }}
                   key: {{ default "password" (($ctx.Values.jetstream).authPasswordKey) }}
             {{- end }}
-          # Idempotent upsert loop. add → update fallback handles both
-          # first-install and re-runs after values changes.
+            {{- with $creds }}
+            - name: NATS_CREDS
+              value: {{ printf "/etc/nats-creds/%s" (.key | default "nats.creds") | quote }}
+            {{- end }}
+            {{- with $nkey }}
+            - name: NATS_NKEY
+              value: {{ printf "/etc/nats-nkey/%s" (.key | default "nkey.seed") | quote }}
+            {{- end }}
+            {{- with $tls }}
+            {{- if .ca }}
+            - name: NATS_CA
+              value: {{ printf "/etc/nats-tls/%s" .ca | quote }}
+            {{- end }}
+            {{- if .cert }}
+            - name: NATS_CERT
+              value: {{ printf "/etc/nats-tls/%s" .cert | quote }}
+            - name: NATS_KEY
+              value: {{ printf "/etc/nats-tls/%s" (.key | default "tls.key") | quote }}
+            {{- end }}
+            {{- end }}
           command:
             - /bin/sh
             - -ec
             - |
-              echo "Waiting up to ${SERVER_WAIT_SECONDS}s for NATS at ${NATS_URL}..."
-              i=0
-              until nats --server "${NATS_URL}" account info >/dev/null 2>&1; do
-                i=$((i+1))
-                if [ "$i" -ge "${SERVER_WAIT_SECONDS}" ]; then
-                  echo "Gave up waiting for NATS"
-                  exit 1
-                fi
-                sleep 1
-              done
-              echo "NATS reachable. Declaring streams..."
-              for f in /configs/stream-*.json; do
-                [ -f "$f" ] || continue
-                name=$(basename "$f" .json | sed 's/^stream-//')
-                echo "  → stream: $name"
-                # `--force` skips interactive confirmation when the
-                # stream already exists with a different configuration.
-                # Idempotent upsert: try add first, fall through to
-                # update if it already exists.
-                nats --server "${NATS_URL}" stream add --config "$f" "$name" 2>/dev/null \
-                  || nats --server "${NATS_URL}" stream update --force --config "$f" "$name"
-              done
-              echo "Declaring consumers..."
-              for f in /configs/consumer-*.json; do
-                [ -f "$f" ] || continue
-                base=$(basename "$f" .json | sed 's/^consumer-//')
-                stream=$(echo "$base" | cut -d- -f1)
-                consumer=$(echo "$base" | cut -d- -f2-)
-                echo "  → consumer: $stream/$consumer"
-                nats --server "${NATS_URL}" consumer add --config "$f" "$stream" "$consumer" 2>/dev/null \
-                  || nats --server "${NATS_URL}" consumer update --force --config "$f" "$stream" "$consumer"
-              done
-              echo "Done."
+              {{- include "pleme-lib.jetstream-init-script" . | nindent 14 }}
           volumeMounts:
             - name: configs
               mountPath: /configs
               readOnly: true
             - name: tmp
               mountPath: /tmp
+            {{- if $creds }}
+            - name: nats-creds
+              mountPath: /etc/nats-creds
+              readOnly: true
+            {{- end }}
+            {{- if $nkey }}
+            - name: nats-nkey
+              mountPath: /etc/nats-nkey
+              readOnly: true
+            {{- end }}
+            {{- if $tls }}
+            - name: nats-tls
+              mountPath: /etc/nats-tls
+              readOnly: true
+            {{- end }}
       volumes:
         - name: configs
           configMap:
@@ -335,4 +439,84 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 32Mi
+        {{- with $creds }}
+        - name: nats-creds
+          secret:
+            secretName: {{ .name }}
+        {{- end }}
+        {{- with $nkey }}
+        - name: nats-nkey
+          secret:
+            secretName: {{ .name }}
+        {{- end }}
+        {{- with $tls }}
+        - name: nats-tls
+          secret:
+            secretName: {{ .secretName }}
+        {{- end }}
 {{- end }}
+
+{{- define "pleme-lib.jetstream-init-script" -}}
+fail() { echo "pleme-lib.jetstream: $*" >&2; exit 1; }
+echo "Waiting up to ${SERVER_WAIT_SECONDS}s for NATS at ${NATS_URL}..."
+i=0
+until nats --server "${NATS_URL}" account info >/dev/null 2>&1; do
+  i=$((i+1))
+  if [ "$i" -ge "${SERVER_WAIT_SECONDS}" ]; then
+    fail "gave up waiting for NATS at ${NATS_URL}"
+  fi
+  sleep 1
+done
+echo "NATS reachable. Declaring streams..."
+streams=$(nats --server "${NATS_URL}" stream ls --names) || fail "could not list streams"
+for f in /configs/stream-*.json; do
+  [ -f "$f" ] || continue
+  name=$(jq -er .name "$f") || fail "$f carries no stream name"
+  if printf '%s\n' "$streams" | grep -qxF -- "$name"; then
+    current=$(nats --server "${NATS_URL}" stream info "$name" --json) || fail "stream $name: could not read its configuration"
+    immutable=$(printf '%s' "$current" | jq -r --slurpfile want "$f" '.config as $c | $want[0] as $w | [
+      (if $w.storage != $c.storage then "storage (\($c.storage) -> \($w.storage))" else empty end),
+      (if $w.retention != $c.retention then "retention (\($c.retention) -> \($w.retention))" else empty end),
+      (if ($w.max_consumers // -1) != ($c.max_consumers // -1) then "max_consumers (\($c.max_consumers // -1) -> \($w.max_consumers // -1))" else empty end),
+      (if ($c.deny_delete // false) and (($w.deny_delete // false) | not) then "deny_delete (true -> false)" else empty end),
+      (if ($c.deny_purge // false) and (($w.deny_purge // false) | not) then "deny_purge (true -> false)" else empty end)
+    ] | join(", ")') || fail "stream $name: could not compare its configuration"
+    if [ -n "$immutable" ]; then
+      fail "stream $name: refusing to change immutable field(s): $immutable. The stream keeps its configuration; recreate it deliberately or revert the value."
+    fi
+    echo "  stream: $name (update)"
+    nats --server "${NATS_URL}" stream edit "$name" --config "$f" --force || fail "stream $name: the server rejected the update"
+  else
+    echo "  stream: $name (create)"
+    nats --server "${NATS_URL}" stream add "$name" --config "$f" || fail "stream $name: the server rejected the create"
+  fi
+done
+echo "Declaring consumers..."
+for f in /configs/consumer-*.json; do
+  [ -f "$f" ] || continue
+  stream=$(jq -er .stream_name "$f") || fail "$f carries no stream_name"
+  consumer=$(jq -er .config.durable_name "$f") || fail "$f carries no durable_name"
+  config=/tmp/consumer-config.json
+  jq -e .config "$f" > "$config" || fail "consumer $stream/$consumer: $f carries no config"
+  consumers=$(nats --server "${NATS_URL}" consumer ls "$stream" --names) || fail "consumer $stream/$consumer: could not list the consumers of $stream"
+  if printf '%s\n' "$consumers" | grep -qxF -- "$consumer"; then
+    current=$(nats --server "${NATS_URL}" consumer info "$stream" "$consumer" --json) || fail "consumer $stream/$consumer: could not read its configuration"
+    immutable=$(printf '%s' "$current" | jq -r --slurpfile want "$f" '.config as $c | $want[0].config as $w | [
+      (if ($w.deliver_policy // "all") != ($c.deliver_policy // "all") then "deliver_policy (\($c.deliver_policy // "all") -> \($w.deliver_policy // "all"))" else empty end),
+      (if $w.ack_policy != $c.ack_policy then "ack_policy (\($c.ack_policy) -> \($w.ack_policy))" else empty end),
+      (if $w.replay_policy != $c.replay_policy then "replay_policy (\($c.replay_policy) -> \($w.replay_policy))" else empty end),
+      (if ($w | has("max_waiting")) and $w.max_waiting != $c.max_waiting then "max_waiting (\($c.max_waiting) -> \($w.max_waiting))" else empty end),
+      (if ($w.deliver_subject // "") == "" and ($c.deliver_subject // "") != "" then "push consumer to pull" else empty end)
+    ] | join(", ")') || fail "consumer $stream/$consumer: could not compare its configuration"
+    if [ -n "$immutable" ]; then
+      fail "consumer $stream/$consumer: refusing to change immutable field(s): $immutable. The consumer keeps its configuration; recreate it deliberately or revert the value."
+    fi
+    echo "  consumer: $stream/$consumer (update)"
+    nats --server "${NATS_URL}" consumer edit "$stream" "$consumer" --config "$config" --force || fail "consumer $stream/$consumer: the server rejected the update"
+  else
+    echo "  consumer: $stream/$consumer (create)"
+    nats --server "${NATS_URL}" consumer add "$stream" "$consumer" --config "$config" || fail "consumer $stream/$consumer: the server rejected the create"
+  fi
+done
+echo "Done."
+{{- end -}}
