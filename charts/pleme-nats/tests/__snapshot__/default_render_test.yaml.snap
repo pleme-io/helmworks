@@ -1,0 +1,662 @@
+the default values render the locked single-node manifests:
+  1: |
+    apiVersion: v1
+    data:
+      nats.conf: |
+        # Server identity
+        server_name: $POD_NAME
+
+        # Network
+        listen: 0.0.0.0:4222
+        http: 0.0.0.0:8222
+
+        # Operational tuning
+        max_connections: 1000
+        max_payload: 8MB
+        max_pending: 256MB
+        ping_interval: 30s
+        write_deadline: 10s
+        # JetStream durable queue layer
+        jetstream {
+          store_dir: /data/jetstream
+          max_memory_store: 256MB
+          max_file_store: 4GB
+        }
+    kind: ConfigMap
+    metadata:
+      labels:
+        app: nats-pleme-nats
+        app.kubernetes.io/instance: nats
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pleme-nats
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 2.10.20-alpine
+        helm.sh/chart: pleme-nats-0.0.0-lock
+      name: nats-pleme-nats-config
+      namespace: nats
+  2: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app: nats-pleme-nats
+        app.kubernetes.io/instance: nats
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pleme-nats
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 2.10.20-alpine
+        helm.sh/chart: pleme-nats-0.0.0-lock
+      name: nats-pleme-nats-deny-all
+      namespace: nats
+    spec:
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/instance: nats
+          app.kubernetes.io/name: pleme-nats
+      policyTypes:
+        - Ingress
+        - Egress
+  3: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app: nats-pleme-nats
+        app.kubernetes.io/instance: nats
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pleme-nats
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 2.10.20-alpine
+        helm.sh/chart: pleme-nats-0.0.0-lock
+      name: nats-pleme-nats-allow-dns
+      namespace: nats
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+          to:
+            - namespaceSelector: {}
+              podSelector:
+                matchLabels:
+                  k8s-app: kube-dns
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/instance: nats
+          app.kubernetes.io/name: pleme-nats
+      policyTypes:
+        - Egress
+  4: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app: nats-pleme-nats
+        app.kubernetes.io/instance: nats
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pleme-nats
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 2.10.20-alpine
+        helm.sh/chart: pleme-nats-0.0.0-lock
+      name: nats-pleme-nats-allow-scrape
+      namespace: nats
+    spec:
+      ingress:
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: monitoring
+          ports:
+            - port: metrics
+              protocol: TCP
+            - port: monitoring
+              protocol: TCP
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/instance: nats
+          app.kubernetes.io/name: pleme-nats
+      policyTypes:
+        - Ingress
+  5: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app: nats-pleme-nats
+        app.kubernetes.io/instance: nats
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pleme-nats
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 2.10.20-alpine
+        helm.sh/chart: pleme-nats-0.0.0-lock
+      name: nats-pleme-nats-allow-clients
+      namespace: nats
+    spec:
+      ingress:
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: tend-system
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: monitoring
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: observability
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: flux-system
+          ports:
+            - port: client
+              protocol: TCP
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/instance: nats
+          app.kubernetes.io/name: pleme-nats
+      policyTypes:
+        - Ingress
+  6: |
+    apiVersion: v1
+    kind: Service
+    metadata:
+      labels:
+        app: nats-pleme-nats
+        app.kubernetes.io/instance: nats
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pleme-nats
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 2.10.20-alpine
+        helm.sh/chart: pleme-nats-0.0.0-lock
+      name: nats-pleme-nats
+      namespace: nats
+    spec:
+      clusterIP: None
+      ports:
+        - name: client
+          port: 4222
+          protocol: TCP
+          targetPort: client
+        - name: monitoring
+          port: 8222
+          protocol: TCP
+          targetPort: monitoring
+        - name: metrics
+          port: 7777
+          protocol: TCP
+          targetPort: metrics
+      selector:
+        app.kubernetes.io/instance: nats
+        app.kubernetes.io/name: pleme-nats
+      type: ClusterIP
+  7: |
+    apiVersion: v1
+    kind: ServiceAccount
+    metadata:
+      labels:
+        app: nats-pleme-nats
+        app.kubernetes.io/instance: nats
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pleme-nats
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 2.10.20-alpine
+        helm.sh/chart: pleme-nats-0.0.0-lock
+      name: nats-pleme-nats
+      namespace: nats
+  8: |
+    apiVersion: apps/v1
+    kind: StatefulSet
+    metadata:
+      labels:
+        app: nats-pleme-nats
+        app.kubernetes.io/instance: nats
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pleme-nats
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 2.10.20-alpine
+        helm.sh/chart: pleme-nats-0.0.0-lock
+      name: nats-pleme-nats
+      namespace: nats
+    spec:
+      replicas: 1
+      selector:
+        matchLabels:
+          app.kubernetes.io/instance: nats
+          app.kubernetes.io/name: pleme-nats
+      serviceName: nats-pleme-nats
+      template:
+        metadata:
+          annotations:
+            checksum/config: 7e5ff5ff5b9f943d30164afede31feb20eac86113086af545b482310b431b4e8
+          labels:
+            app.kubernetes.io/instance: nats
+            app.kubernetes.io/name: pleme-nats
+        spec:
+          containers:
+            - args:
+                - -c
+                - /etc/nats/nats.conf
+              env:
+                - name: POD_NAME
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.name
+              image: nats:2.10.20-alpine
+              imagePullPolicy: IfNotPresent
+              livenessProbe:
+                failureThreshold: 3
+                httpGet:
+                  path: /healthz?js-enabled-only=true
+                  port: monitoring
+                initialDelaySeconds: 10
+                periodSeconds: 30
+                timeoutSeconds: 5
+              name: nats
+              ports:
+                - containerPort: 4222
+                  name: client
+                  protocol: TCP
+                - containerPort: 8222
+                  name: monitoring
+                  protocol: TCP
+              readinessProbe:
+                failureThreshold: 2
+                httpGet:
+                  path: /healthz?js-server-only=true
+                  port: monitoring
+                initialDelaySeconds: 5
+                periodSeconds: 10
+                timeoutSeconds: 3
+              resources:
+                limits:
+                  cpu: 500m
+                  memory: 512Mi
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 1000
+                seccompProfile:
+                  type: RuntimeDefault
+              volumeMounts:
+                - mountPath: /etc/nats
+                  name: config
+                  readOnly: true
+                - mountPath: /data/jetstream
+                  name: jetstream
+            - args:
+                - -varz
+                - -jsz=all
+                - -connz
+                - -channelz
+                - -subz
+                - -port=7777
+                - http://localhost:8222
+              image: natsio/prometheus-nats-exporter:0.15.0
+              imagePullPolicy: IfNotPresent
+              name: exporter
+              ports:
+                - containerPort: 7777
+                  name: metrics
+                  protocol: TCP
+              resources:
+                limits:
+                  cpu: 50m
+                  memory: 64Mi
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 1000
+                seccompProfile:
+                  type: RuntimeDefault
+          securityContext:
+            fsGroup: 1000
+            runAsNonRoot: true
+            runAsUser: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          serviceAccountName: nats-pleme-nats
+          terminationGracePeriodSeconds: 30
+          volumes:
+            - configMap:
+                name: nats-pleme-nats-config
+              name: config
+      volumeClaimTemplates:
+        - metadata:
+            labels:
+              app.kubernetes.io/instance: nats
+              app.kubernetes.io/name: pleme-nats
+            name: jetstream
+          spec:
+            accessModes:
+              - ReadWriteOnce
+            resources:
+              requests:
+                storage: 5Gi
+            storageClassName: local-path
+the native runtime renders the locked manifests:
+  1: |
+    apiVersion: v1
+    data:
+      nats.conf: |
+        # Server identity
+        server_name: $POD_NAME
+
+        # Network
+        listen: 0.0.0.0:4222
+        http: 0.0.0.0:8222
+
+        # Operational tuning
+        max_connections: 1000
+        max_payload: 8MB
+        max_pending: 256MB
+        ping_interval: 30s
+        write_deadline: 10s
+        # JetStream durable queue layer
+        jetstream {
+          store_dir: /var/lib/nats
+          max_memory_store: 256MB
+          max_file_store: 4GB
+        }
+    kind: ConfigMap
+    metadata:
+      labels:
+        app: nats-pleme-nats
+        app.kubernetes.io/instance: nats
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pleme-nats
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 2.10.20-alpine
+        helm.sh/chart: pleme-nats-0.0.0-lock
+      name: nats-pleme-nats-config
+      namespace: nats
+  2: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app: nats-pleme-nats
+        app.kubernetes.io/instance: nats
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pleme-nats
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 2.10.20-alpine
+        helm.sh/chart: pleme-nats-0.0.0-lock
+      name: nats-pleme-nats-deny-all
+      namespace: nats
+    spec:
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/instance: nats
+          app.kubernetes.io/name: pleme-nats
+      policyTypes:
+        - Ingress
+        - Egress
+  3: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app: nats-pleme-nats
+        app.kubernetes.io/instance: nats
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pleme-nats
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 2.10.20-alpine
+        helm.sh/chart: pleme-nats-0.0.0-lock
+      name: nats-pleme-nats-allow-dns
+      namespace: nats
+    spec:
+      egress:
+        - ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+          to:
+            - namespaceSelector: {}
+              podSelector:
+                matchLabels:
+                  k8s-app: kube-dns
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/instance: nats
+          app.kubernetes.io/name: pleme-nats
+      policyTypes:
+        - Egress
+  4: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app: nats-pleme-nats
+        app.kubernetes.io/instance: nats
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pleme-nats
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 2.10.20-alpine
+        helm.sh/chart: pleme-nats-0.0.0-lock
+      name: nats-pleme-nats-allow-scrape
+      namespace: nats
+    spec:
+      ingress:
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: monitoring
+          ports:
+            - port: metrics
+              protocol: TCP
+            - port: monitoring
+              protocol: TCP
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/instance: nats
+          app.kubernetes.io/name: pleme-nats
+      policyTypes:
+        - Ingress
+  5: |
+    apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      labels:
+        app: nats-pleme-nats
+        app.kubernetes.io/instance: nats
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pleme-nats
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 2.10.20-alpine
+        helm.sh/chart: pleme-nats-0.0.0-lock
+      name: nats-pleme-nats-allow-clients
+      namespace: nats
+    spec:
+      ingress:
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: tend-system
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: monitoring
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: observability
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: flux-system
+          ports:
+            - port: client
+              protocol: TCP
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/instance: nats
+          app.kubernetes.io/name: pleme-nats
+      policyTypes:
+        - Ingress
+  6: |
+    apiVersion: v1
+    kind: Service
+    metadata:
+      labels:
+        app: nats-pleme-nats
+        app.kubernetes.io/instance: nats
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pleme-nats
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 2.10.20-alpine
+        helm.sh/chart: pleme-nats-0.0.0-lock
+      name: nats-pleme-nats
+      namespace: nats
+    spec:
+      clusterIP: None
+      ports:
+        - name: client
+          port: 4222
+          protocol: TCP
+          targetPort: client
+        - name: monitoring
+          port: 8222
+          protocol: TCP
+          targetPort: monitoring
+        - name: metrics
+          port: 7777
+          protocol: TCP
+          targetPort: metrics
+      selector:
+        app.kubernetes.io/instance: nats
+        app.kubernetes.io/name: pleme-nats
+      type: ClusterIP
+  7: |
+    apiVersion: v1
+    kind: ServiceAccount
+    metadata:
+      labels:
+        app: nats-pleme-nats
+        app.kubernetes.io/instance: nats
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pleme-nats
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 2.10.20-alpine
+        helm.sh/chart: pleme-nats-0.0.0-lock
+      name: nats-pleme-nats
+      namespace: nats
+  8: |
+    apiVersion: apps/v1
+    kind: StatefulSet
+    metadata:
+      labels:
+        app: nats-pleme-nats
+        app.kubernetes.io/instance: nats
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pleme-nats
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 2.10.20-alpine
+        helm.sh/chart: pleme-nats-0.0.0-lock
+      name: nats-pleme-nats
+      namespace: nats
+    spec:
+      replicas: 1
+      selector:
+        matchLabels:
+          app.kubernetes.io/instance: nats
+          app.kubernetes.io/name: pleme-nats
+      serviceName: nats-pleme-nats
+      template:
+        metadata:
+          annotations:
+            checksum/config: e2502cae63e4d00b68dc4c92d3f62c39c647ebf09d52a0ef3b5be6a3a078fc33
+          labels:
+            app.kubernetes.io/instance: nats
+            app.kubernetes.io/name: pleme-nats
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - args:
+                - -c
+                - /var/lib/engenho/volumes/nats_nats-pleme-nats-0/config/nats.conf
+              command:
+                - /nix/store/abc-nats/bin/nats-server
+              env:
+                - name: POD_NAME
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.name
+              image: nix:/nix/store/abc-nats:2.10.20-alpine
+              imagePullPolicy: IfNotPresent
+              livenessProbe:
+                failureThreshold: 3
+                httpGet:
+                  path: /healthz?js-enabled-only=true
+                  port: monitoring
+                initialDelaySeconds: 10
+                periodSeconds: 30
+                timeoutSeconds: 5
+              name: nats
+              ports:
+                - containerPort: 4222
+                  name: client
+                  protocol: TCP
+                - containerPort: 8222
+                  name: monitoring
+                  protocol: TCP
+              readinessProbe:
+                failureThreshold: 2
+                httpGet:
+                  path: /healthz?js-server-only=true
+                  port: monitoring
+                initialDelaySeconds: 5
+                periodSeconds: 10
+                timeoutSeconds: 3
+              resources:
+                limits:
+                  cpu: 500m
+                  memory: 512Mi
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 1000
+                seccompProfile:
+                  type: RuntimeDefault
+              volumeMounts:
+                - mountPath: /var/lib/engenho/volumes/nats_nats-pleme-nats-0/config
+                  name: config
+                  readOnly: true
+                - mountPath: /var/lib/nats
+                  name: jetstream
+          securityContext:
+            fsGroup: 1000
+            runAsNonRoot: true
+            runAsUser: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          serviceAccountName: nats-pleme-nats
+          terminationGracePeriodSeconds: 30
+          volumes:
+            - configMap:
+                name: nats-pleme-nats-config
+              name: config
+            - hostPath:
+                path: /var/lib/nats
+                type: DirectoryOrCreate
+              name: jetstream

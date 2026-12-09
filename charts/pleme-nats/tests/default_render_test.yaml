@@ -1,0 +1,30 @@
+suite: pleme-nats default single-node render is locked
+templates:
+  - templates/configmap.yaml
+  - templates/statefulset.yaml
+  - templates/service.yaml
+  - templates/networkpolicy.yaml
+  - templates/pdb.yaml
+  - templates/prometheusrule.yaml
+  - templates/serviceaccount.yaml
+  - templates/servicemonitor.yaml
+  - templates/vmservicescrape.yaml
+chart:
+  version: 0.0.0-lock
+  appVersion: 0.0.0-lock
+release:
+  name: nats
+  namespace: nats
+tests:
+  - it: the default values render the locked single-node manifests
+    asserts:
+      - matchSnapshot: {}
+  - it: the native runtime renders the locked manifests
+    set:
+      runtime: native
+      native.volumeRoot: /var/lib/engenho/volumes
+      image.repository: nix:/nix/store/abc-nats
+      exporter.enabled: false
+      server.jetstream.storeDir: /var/lib/nats
+    asserts:
+      - matchSnapshot: {}
