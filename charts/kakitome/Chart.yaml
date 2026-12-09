@@ -1,0 +1,18 @@
+apiVersion: v2
+name: kakitome
+description: |
+  kakitome (registered mail): delivery-proof test tooling. A numbered load
+  Job writes a receipt ledger, a receiver Deployment records what arrives,
+  and a verifier beside the load proves count-in == count-out per sink.
+  Test tooling only; never in a production data path.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords: [testing, delivery, ledger, load]
+home: https://github.com/pleme-io/kakitome
+dependencies:
+  - name: pleme-lib
+    version: ">=0.18.0"
+    repository: "file://../pleme-lib"
+annotations:
+  org.opencontainers.image.source: https://github.com/pleme-io/helmworks

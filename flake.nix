@@ -107,6 +107,7 @@
             { name = "hanabi"; chartDir = ./charts/hanabi; }
             { name = "shinka"; chartDir = ./charts/shinka; }
             { name = "kenshi"; chartDir = ./charts/kenshi; }
+            { name = "kakitome"; chartDir = ./charts/kakitome; }
             { name = "arachne"; chartDir = ./charts/arachne; }
             { name = "sekiban"; chartDir = ./charts/sekiban; }
             { name = "pleme-gpu-workload"; chartDir = ./charts/pleme-gpu-workload; }

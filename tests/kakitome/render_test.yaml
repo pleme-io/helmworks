@@ -1,0 +1,129 @@
+suite: kakitome render
+templates:
+  - templates/configmap.yaml
+  - templates/receive.yaml
+  - templates/load.yaml
+release:
+  name: run
+tests:
+  - it: renders the receiver as one Recreate replica with a Service
+    template: templates/receive.yaml
+    asserts:
+      - hasDocuments:
+          count: 2
+      - isKind:
+          of: Deployment
+        documentIndex: 0
+      - equal:
+          path: spec.replicas
+          value: 1
+        documentIndex: 0
+      - equal:
+          path: spec.strategy.type
+          value: Recreate
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/pleme-io/kakitome-receive:0.1.0
+        documentIndex: 0
+      - equal:
+          path: spec.template.metadata.annotations["prometheus.io/port"]
+          value: "8080"
+        documentIndex: 0
+      - isKind:
+          of: Service
+        documentIndex: 1
+      - equal:
+          path: metadata.name
+          value: run-kakitome-receive
+        documentIndex: 1
+
+  - it: runs load as a Job with the verifier standing by beside it on the same ledger volume
+    template: templates/load.yaml
+    asserts:
+      - isKind:
+          of: Job
+      - equal:
+          path: spec.backoffLimit
+          value: 0
+      - equal:
+          path: spec.template.spec.restartPolicy
+          value: Never
+      - equal:
+          path: spec.template.spec.containers[0].name
+          value: load
+      - equal:
+          path: spec.template.spec.containers[1].name
+          value: verify
+      - equal:
+          path: spec.template.spec.containers[1].args
+          value: ["--config", "/etc/kakitome/verify.yaml", "--standby", "--standby-for-s", "3600"]
+      - equal:
+          path: spec.template.spec.containers[1].volumeMounts[1].readOnly
+          value: true
+      - equal:
+          path: spec.template.spec.volumes[1].emptyDir
+          value: {}
+
+  - it: points load and verify at the receiver service by default
+    template: templates/configmap.yaml
+    asserts:
+      - matchRegex:
+          path: data["load.yaml"]
+          pattern: "url: http://run-kakitome-receive:8080/ingest"
+      - matchRegex:
+          path: data["verify.yaml"]
+          pattern: "url: http://run-kakitome-receive:8080"
+      - matchRegex:
+          path: data["verify.yaml"]
+          pattern: "positive_control: 1/0/10-19"
+
+  - it: refuses a verifier with no positive control
+    template: templates/receive.yaml
+    set:
+      verify.config.positive_control: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "verify.config.positive_control is required: a verifier that cannot show a planted gap proves nothing by reporting zero"
+
+  - it: mounts declared secrets read-only into the verifier only
+    template: templates/load.yaml
+    set:
+      verify.secretMounts:
+        - secretName: sink-token
+          mountPath: /secrets/sink
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[1].volumeMounts
+          content:
+            name: secret-sink-token
+            mountPath: /secrets/sink
+            readOnly: true
+      - notContains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: secret-sink-token
+            mountPath: /secrets/sink
+            readOnly: true
+
+  - it: exposes the line port only when tcp is configured
+    template: templates/receive.yaml
+    set:
+      receive.config.tcp:
+        listen: "0.0.0.0:5514"
+    asserts:
+      - contains:
+          path: spec.ports
+          content:
+            name: lines
+            port: 5514
+            targetPort: lines
+        documentIndex: 1
+
+  - it: renders nothing for a disabled component
+    template: templates/load.yaml
+    set:
+      load.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

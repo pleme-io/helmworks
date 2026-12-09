@@ -1,0 +1,98 @@
+{{- if .Values.receive.enabled }}
+{{- $sel := dict "root" . "component" "receive" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "kakitome.receiveHost" . }}
+  labels:
+    {{- include "kakitome.labels" $sel | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "kakitome.selectorLabels" $sel | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kakitome.selectorLabels" $sel | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- if .Values.receive.metrics.scrapeAnnotations }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ .Values.receive.service.httpPort | quote }}
+        prometheus.io/path: /metrics
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: receive
+          image: {{ include "kakitome.image" $sel }}
+          imagePullPolicy: {{ .Values.images.receive.pullPolicy }}
+          args: ["--config", "/etc/kakitome/receive.yaml"]
+          ports:
+            - name: http
+              containerPort: {{ .Values.receive.service.httpPort }}
+            {{- if .Values.receive.config.tcp }}
+            - name: lines
+              containerPort: {{ .Values.receive.service.tcpPort }}
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.receive.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/kakitome
+              readOnly: true
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "pleme-lib.fullname" . }}
+        - name: data
+          {{- toYaml .Values.receive.storage | nindent 10 }}
+      {{- with .Values.receive.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.receive.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "kakitome.receiveHost" . }}
+  labels:
+    {{- include "kakitome.labels" $sel | nindent 4 }}
+spec:
+  type: {{ .Values.receive.service.type }}
+  selector:
+    {{- include "kakitome.selectorLabels" $sel | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.receive.service.httpPort }}
+      targetPort: http
+    {{- if .Values.receive.config.tcp }}
+    - name: lines
+      port: {{ .Values.receive.service.tcpPort }}
+      targetPort: lines
+    {{- end }}
+{{- end }}

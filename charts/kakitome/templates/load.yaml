@@ -1,0 +1,90 @@
+{{- if .Values.load.enabled }}
+{{- $sel := dict "root" . "component" "load" }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "pleme-lib.fullname" . }}-load
+  labels:
+    {{- include "kakitome.labels" $sel | nindent 4 }}
+spec:
+  backoffLimit: {{ .Values.load.backoffLimit }}
+  {{- with .Values.load.activeDeadlineSeconds }}
+  activeDeadlineSeconds: {{ . }}
+  {{- end }}
+  {{- with .Values.load.ttlSecondsAfterFinished }}
+  ttlSecondsAfterFinished: {{ . }}
+  {{- end }}
+  template:
+    metadata:
+      labels:
+        {{- include "kakitome.selectorLabels" $sel | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      restartPolicy: Never
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: load
+          image: {{ include "kakitome.image" $sel }}
+          imagePullPolicy: {{ .Values.images.load.pullPolicy }}
+          args: ["--config", "/etc/kakitome/load.yaml"]
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.load.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/kakitome
+              readOnly: true
+            - name: data
+              mountPath: /data
+        - name: verify
+          image: {{ include "kakitome.image" (dict "root" . "component" "verify") }}
+          imagePullPolicy: {{ .Values.images.verify.pullPolicy }}
+          args:
+            - --config
+            - /etc/kakitome/verify.yaml
+            - --standby
+            - --standby-for-s
+            - {{ .Values.verify.standbyForSeconds | quote }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.verify.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/kakitome
+              readOnly: true
+            - name: data
+              mountPath: /data
+              readOnly: true
+            {{- range .Values.verify.secretMounts }}
+            - name: secret-{{ .secretName }}
+              mountPath: {{ .mountPath }}
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "pleme-lib.fullname" . }}
+        - name: data
+          {{- toYaml .Values.load.storage | nindent 10 }}
+        {{- range .Values.verify.secretMounts }}
+        - name: secret-{{ .secretName }}
+          secret:
+            secretName: {{ .secretName }}
+        {{- end }}
+      {{- with .Values.load.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.load.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

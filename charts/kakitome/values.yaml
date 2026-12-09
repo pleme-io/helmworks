@@ -1,0 +1,86 @@
+images:
+  load:
+    repository: ghcr.io/pleme-io/kakitome-load
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  receive:
+    repository: ghcr.io/pleme-io/kakitome-receive
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  verify:
+    repository: ghcr.io/pleme-io/kakitome-verify
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+receive:
+  enabled: true
+  config:
+    http:
+      listen: "0.0.0.0:8080"
+    tcp: null
+    output: /data/received.jsonl
+  service:
+    type: ClusterIP
+    httpPort: 8080
+    tcpPort: 5514
+  storage:
+    emptyDir: {}
+  metrics:
+    scrapeAnnotations: true
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+
+load:
+  enabled: true
+  config:
+    producer: 1
+    incarnation: next
+    rate_per_s: 100
+    burst: 10
+    stop:
+      count: 10000
+    payload_bytes: 256
+    max_in_flight: 64
+    ledger: /data/ledger.jsonl
+    output:
+      http:
+        url: 'http://{{ include "kakitome.receiveHost" . }}:{{ .Values.receive.service.httpPort }}/ingest'
+  storage:
+    emptyDir: {}
+  backoffLimit: 0
+  activeDeadlineSeconds: null
+  ttlSecondsAfterFinished: null
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+
+verify:
+  standbyForSeconds: 3600
+  config:
+    ledgers:
+      - /data/ledger.jsonl
+    positive_control: "1/0/10-19"
+    sinks:
+      - name: receiver
+        source:
+          receiver_http:
+            url: 'http://{{ include "kakitome.receiveHost" . }}:{{ .Values.receive.service.httpPort }}'
+  secretMounts: []
+  resources: {}

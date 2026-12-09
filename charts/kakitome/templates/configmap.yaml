@@ -1,0 +1,14 @@
+{{- include "kakitome.validate" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "pleme-lib.fullname" . }}
+  labels:
+    {{- include "kakitome.labels" (dict "root" . "component" "config") | nindent 4 }}
+data:
+  load.yaml: |
+    {{- tpl (toYaml .Values.load.config) . | nindent 4 }}
+  receive.yaml: |
+    {{- tpl (toYaml .Values.receive.config) . | nindent 4 }}
+  verify.yaml: |
+    {{- tpl (toYaml .Values.verify.config) . | nindent 4 }}
