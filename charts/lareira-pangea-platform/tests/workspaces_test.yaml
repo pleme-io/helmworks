@@ -171,3 +171,75 @@ tests:
           count: 1
       - isKind:
           of: WorkspaceCatalog
+
+  - it: passes the proof posture, plan approval, dialect and leaf annotation through
+    set:
+      workspaces:
+        - name: estate
+          source: {}
+          templates:
+            - name: root
+              pangeaNamespace: estate
+              annotations:
+                pangea.pleme.io/skip-leaf: atomic-bootstrap
+              source:
+                inline: "{}"
+              dialect: json
+              planPosture: proof
+              approvedPlanHash: abc123
+              cleanProofApplies: false
+              importHints: {}
+              secretVariables:
+                - name: token
+                  valueFrom:
+                    secretKeyRef:
+                      name: t
+                      key: token
+    documentIndex: 1
+    asserts:
+      - isKind:
+          of: InfrastructureTemplate
+      - equal:
+          path: metadata.annotations["pangea.pleme.io/skip-leaf"]
+          value: atomic-bootstrap
+      - equal:
+          path: spec.dialect
+          value: json
+      - equal:
+          path: spec.planPosture
+          value: proof
+      - equal:
+          path: spec.approvedPlanHash
+          value: abc123
+      - equal:
+          path: spec.cleanProofApplies
+          value: false
+      - equal:
+          path: spec.importHints
+          value: {}
+      - equal:
+          path: spec.secretVariables[0].valueFrom.secretKeyRef.key
+          value: token
+
+  - it: omits the posture fields when a template does not set them
+    set:
+      workspaces:
+        - name: estate
+          source: {}
+          templates:
+            - name: root
+              pangeaNamespace: estate
+              source:
+                inline: "{}"
+    documentIndex: 1
+    asserts:
+      - notExists:
+          path: spec.planPosture
+      - notExists:
+          path: spec.approvedPlanHash
+      - notExists:
+          path: spec.dialect
+      - notExists:
+          path: spec.importHints
+      - notExists:
+          path: metadata.annotations

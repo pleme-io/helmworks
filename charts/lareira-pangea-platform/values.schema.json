@@ -167,6 +167,18 @@
                   "type": "array",
                   "items": { "type": "object", "additionalProperties": true }
                 },
+                "annotations": {
+                  "type": "object",
+                  "additionalProperties": { "type": "string" }
+                },
+                "dialect": { "type": "string", "enum": ["auto", "ruby", "lava", "json"] },
+                "planPosture": { "type": "string", "enum": ["apply", "proof"] },
+                "approvedPlanHash": { "type": "string" },
+                "cleanProofApplies": { "type": "boolean" },
+                "secretVariables": {
+                  "type": "array",
+                  "items": { "type": "object", "additionalProperties": true }
+                },
                 "suspend": { "type": "boolean" },
                 "labels": {
                   "type": "object",

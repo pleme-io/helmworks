@@ -13,7 +13,7 @@ InfrastructureTemplateSpec → crd/infrastructure_template.rs
 {{- $root := . -}}
 {{- range $ws := .Values.workspaces }}
 {{- if not $ws.name }}{{ fail "lareira-pangea-platform: every workspaces[] entry requires a `name`" }}{{ end }}
-{{- if not $ws.source }}{{ fail (printf "lareira-pangea-platform: workspaces[%s] requires a `source`" $ws.name) }}{{ end }}
+{{- if not (hasKey $ws "source") }}{{ fail (printf "lareira-pangea-platform: workspaces[%s] requires a `source`" $ws.name) }}{{ end }}
 {{- $wsNamespace := default (default $root.Release.Namespace $root.Values.namespace) $ws.namespace }}
 ---
 apiVersion: pangea.pleme.io/v1alpha1
@@ -56,10 +56,30 @@ metadata:
     {{- with $tpl.labels }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
+  {{- with $tpl.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   source:
     {{- toYaml $tpl.source | nindent 4 }}
   pangeaNamespace: {{ $tpl.pangeaNamespace | quote }}
+  {{- with $tpl.dialect }}
+  dialect: {{ . | quote }}
+  {{- end }}
+  {{- with $tpl.planPosture }}
+  planPosture: {{ . | quote }}
+  {{- end }}
+  {{- with $tpl.approvedPlanHash }}
+  approvedPlanHash: {{ . | quote }}
+  {{- end }}
+  {{- if hasKey $tpl "cleanProofApplies" }}
+  cleanProofApplies: {{ $tpl.cleanProofApplies }}
+  {{- end }}
+  {{- with $tpl.secretVariables }}
+  secretVariables:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   {{- with $tpl.templateName }}
   templateName: {{ . | quote }}
   {{- end }}
@@ -110,9 +130,9 @@ spec:
   importPolicy:
     {{- toYaml . | nindent 4 }}
   {{- end }}
-  {{- with $tpl.importHints }}
+  {{- if hasKey $tpl "importHints" }}
   importHints:
-    {{- toYaml . | nindent 4 }}
+    {{- toYaml $tpl.importHints | nindent 4 }}
   {{- end }}
   {{- with $tpl.outputBindings }}
   outputBindings:
