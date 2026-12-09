@@ -82,7 +82,7 @@ spec:
         - port: monitoring
           protocol: TCP
 {{- end }}
-{{- if .Values.networkPolicy.allowedClientNamespaces }}
+{{- if or .Values.networkPolicy.allowedClientNamespaces .Values.networkPolicy.clientSelectors }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -104,8 +104,44 @@ spec:
             matchLabels:
               kubernetes.io/metadata.name: {{ . }}
         {{- end }}
+        {{- with .Values.networkPolicy.clientSelectors }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       ports:
         - port: client
+          protocol: TCP
+{{- end }}
+{{- if include "pleme-nats.clustered" . }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pleme-nats.fullname" . }}-allow-routes
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pleme-nats.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pleme-nats.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "pleme-nats.selectorLabels" . | nindent 14 }}
+      ports:
+        - port: {{ .Values.cluster.port }}
+          protocol: TCP
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "pleme-nats.selectorLabels" . | nindent 14 }}
+      ports:
+        - port: {{ .Values.cluster.port }}
           protocol: TCP
 {{- end }}
 {{- end }}

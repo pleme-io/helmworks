@@ -1,0 +1,136 @@
+suite: pleme-nats accounts, nkey users and a mounted auth fragment
+templates:
+  - templates/statefulset.yaml
+  - templates/configmap.yaml
+release:
+  name: nats
+  namespace: nats
+tests:
+  - it: accounts render with per-account JetStream limits, nkey and Secret-backed users
+    template: templates/configmap.yaml
+    set:
+      server.systemAccount: SYS
+      server.accounts:
+        SYS:
+          users:
+            - nkey: UA4JBYLQWCGIVXQLRVZ2DWS2L5FFRVP3ORWJCACVJZ6XHUF4FTABS2RJ
+        APP:
+          jetstream:
+            maxMemory: 64MB
+            maxFile: 512MB
+            maxStreams: 10
+            maxConsumers: 100
+          users:
+            - nkey: UA6KIIVVUNEJWA4JD77LM7ECLHOBPAP7VCNM5L5SCAHSZPGWD6JI63PX
+            - user: app
+              passwordSecret:
+                name: nats-app
+                key: password
+    asserts:
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: "APP: \\{\\n    jetstream: \\{\\n      max_consumers: 100\\n      max_file: 512MB\\n      max_mem: 64MB\\n      max_streams: 10\\n    \\}"
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: "\\{ nkey: UA6KIIVVUNEJWA4JD77LM7ECLHOBPAP7VCNM5L5SCAHSZPGWD6JI63PX \\}\\n      \\{ user: \"app\", password: \\$NATS_ACCOUNT_APP_1 \\}"
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: "system_account: SYS"
+
+  - it: a Secret-backed account password reaches the container env, never the values
+    template: templates/statefulset.yaml
+    set:
+      server.accounts:
+        APP:
+          users:
+            - user: app
+              passwordSecret:
+                name: nats-app
+                key: password
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NATS_ACCOUNT_APP_0
+            valueFrom:
+              secretKeyRef:
+                name: nats-app
+                key: password
+
+  - it: an account with an empty jetstream map gets JetStream enabled without limits
+    template: templates/configmap.yaml
+    set:
+      server.accounts:
+        OPEN:
+          jetstream: {}
+    asserts:
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: "OPEN: \\{\\n    jetstream: enabled\\n"
+
+  - it: a seed in place of a public nkey is refused
+    template: templates/statefulset.yaml
+    set:
+      server.accounts:
+        APP:
+          users:
+            - nkey: SUACSSL3UAHUDXKFSNVUZRF5UHPMWZ6BFDTJ7M6USDXIEDNPPQYYYCU3VY
+    asserts:
+      - failedTemplate:
+          errorPattern: "nkey"
+
+  - it: a systemAccount that names no account is refused
+    template: templates/statefulset.yaml
+    set:
+      server.systemAccount: SYS
+    asserts:
+      - failedTemplate:
+          errorPattern: "server.systemAccount \"SYS\" is not a key of server.accounts"
+
+  - it: auth source include includes the fragment from the mounted Secret
+    template: templates/configmap.yaml
+    set:
+      server.auth.enabled: true
+      server.auth.source: include
+      server.auth.secretName: nats-auth
+      server.auth.includeKey: accounts.conf
+    asserts:
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: "include \"../nats-auth/accounts.conf\""
+      - notMatchRegex:
+          path: data["nats.conf"]
+          pattern: "authorization"
+
+  - it: auth source include mounts the Secret read-only beside the config
+    template: templates/statefulset.yaml
+    set:
+      server.auth.enabled: true
+      server.auth.source: include
+      server.auth.secretName: nats-auth
+      server.auth.includeKey: accounts.conf
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: auth
+            mountPath: /etc/nats-auth
+            readOnly: true
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: auth
+            secret:
+              secretName: nats-auth
+              items:
+                - key: accounts.conf
+                  path: accounts.conf
+
+  - it: auth source include without a Secret is refused
+    template: templates/statefulset.yaml
+    set:
+      server.auth.enabled: true
+      server.auth.source: include
+    asserts:
+      - failedTemplate:
+          errorPattern: "secretName"

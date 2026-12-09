@@ -1,0 +1,360 @@
+suite: pleme-nats JetStream cluster mode
+templates:
+  - templates/configmap.yaml
+  - templates/statefulset.yaml
+  - templates/service.yaml
+  - templates/service-cluster.yaml
+  - templates/pdb.yaml
+  - templates/networkpolicy.yaml
+release:
+  name: nats
+  namespace: nats
+tests:
+  - it: replicaCount above 1 without cluster mode is refused
+    template: templates/configmap.yaml
+    set:
+      replicaCount: 3
+    asserts:
+      - failedTemplate:
+          errorPattern: "/cluster/enabled.: value must be true"
+
+  - it: cluster mode with one replica is refused
+    template: templates/configmap.yaml
+    set:
+      cluster.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "/replicaCount.: minimum: got 1, want 3"
+
+  - it: cluster mode with an even replica count is refused
+    template: templates/configmap.yaml
+    set:
+      cluster.enabled: true
+      replicaCount: 4
+    asserts:
+      - failedTemplate:
+          errorPattern: "/replicaCount.: .not. failed"
+
+  - it: cluster mode on the native runtime is refused
+    template: templates/configmap.yaml
+    set:
+      cluster.enabled: true
+      replicaCount: 3
+      runtime: native
+      native.volumeRoot: /var/lib/engenho/volumes
+      image.repository: nix:/nix/store/abc-nats
+      exporter.enabled: false
+      server.jetstream.storeDir: /var/lib/nats
+    asserts:
+      - failedTemplate:
+          errorPattern: "/runtime.: value must be .oci."
+
+  - it: the superseded server.clusterEnabled is refused
+    template: templates/statefulset.yaml
+    set:
+      server.clusterEnabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "server.clusterEnabled is superseded"
+
+  - it: single-node renders no cluster block, no pid file and no sync_interval
+    template: templates/configmap.yaml
+    asserts:
+      - notMatchRegex:
+          path: data["nats.conf"]
+          pattern: "cluster \\{|pid_file|lame_duck|sync_interval|accounts \\{"
+
+  - it: three members render a cluster block with a route to every ordinal
+    template: templates/configmap.yaml
+    set:
+      cluster.enabled: true
+      replicaCount: 3
+    asserts:
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: "cluster \\{\\n  name: nats-pleme-nats\\n  listen: 0.0.0.0:6222\\n  connect_retries: 120\\n  routes: \\[\\n    nats://nats-pleme-nats-0.nats-pleme-nats-cluster.nats.svc:6222\\n    nats://nats-pleme-nats-1.nats-pleme-nats-cluster.nats.svc:6222\\n    nats://nats-pleme-nats-2.nats-pleme-nats-cluster.nats.svc:6222\\n  \\]\\n\\}"
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: "pid_file: /var/run/nats/nats.pid\\nlame_duck_duration: 30s\\nlame_duck_grace_period: 10s"
+
+  - it: five members render five routes and a named cluster
+    template: templates/configmap.yaml
+    set:
+      cluster.enabled: true
+      cluster.name: spine
+      replicaCount: 5
+    asserts:
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: "name: spine"
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: "nats-pleme-nats-4.nats-pleme-nats-cluster.nats.svc:6222\\n  \\]"
+      - notMatchRegex:
+          path: data["nats.conf"]
+          pattern: "nats-pleme-nats-5\\."
+
+  - it: syncInterval always and the store limits reach the jetstream block
+    template: templates/configmap.yaml
+    set:
+      server.jetstream.syncInterval: always
+      server.jetstream.maxFileStore: 20GB
+      server.jetstream.maxMemoryStore: 1GB
+    asserts:
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: "max_memory_store: 1GB\\n  max_file_store: 20GB\\n  sync_interval: always\\n\\}"
+
+  - it: the clustered StatefulSet is Parallel, governed by the route Service, with the cluster port and lame-duck preStop
+    template: templates/statefulset.yaml
+    set:
+      cluster.enabled: true
+      replicaCount: 3
+    asserts:
+      - equal:
+          path: spec.serviceName
+          value: nats-pleme-nats-cluster
+      - equal:
+          path: spec.podManagementPolicy
+          value: Parallel
+      - equal:
+          path: spec.replicas
+          value: 3
+      - contains:
+          path: spec.template.spec.containers[0].ports
+          content:
+            name: cluster
+            containerPort: 6222
+            protocol: TCP
+      - equal:
+          path: spec.template.spec.containers[0].lifecycle.preStop.exec.command
+          value: ["nats-server", "--signal", "ldm=/var/run/nats/nats.pid"]
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: pid
+            mountPath: /var/run/nats
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: pid
+            emptyDir:
+              sizeLimit: 1Mi
+
+  - it: clustered readiness is the full /healthz, single-node keeps js-server-only
+    template: templates/statefulset.yaml
+    set:
+      cluster.enabled: true
+      replicaCount: 3
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /healthz
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.path
+          value: /healthz?js-enabled-only=true
+
+  - it: single-node keeps its governing Service, default pod management and no cluster port
+    template: templates/statefulset.yaml
+    asserts:
+      - equal:
+          path: spec.serviceName
+          value: nats-pleme-nats
+      - notExists:
+          path: spec.podManagementPolicy
+      - notExists:
+          path: spec.template.spec.containers[0].lifecycle
+      - notExists:
+          path: spec.template.spec.affinity
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /healthz?js-server-only=true
+
+  - it: clustered members carry required hostname anti-affinity
+    template: templates/statefulset.yaml
+    set:
+      cluster.enabled: true
+      replicaCount: 3
+    asserts:
+      - equal:
+          path: spec.template.spec.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution
+          value:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: pleme-nats
+                  app.kubernetes.io/instance: nats
+      - notExists:
+          path: spec.template.spec.topologySpreadConstraints
+
+  - it: zone spread, node pool selection and tolerations come from values and keep anti-affinity
+    template: templates/statefulset.yaml
+    set:
+      cluster.enabled: true
+      replicaCount: 3
+      cluster.topologySpread.enabled: true
+      nodeSelector:
+        pool: spine
+      tolerations:
+        - key: dedicated
+          operator: Equal
+          value: spine
+          effect: NoSchedule
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: pool
+                    operator: In
+                    values: [spine]
+      terminationGracePeriodSeconds: 90
+      persistence.storageClass: fast
+      persistence.size: 50Gi
+    asserts:
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints[0]
+          value:
+            maxSkew: 1
+            topologyKey: topology.kubernetes.io/zone
+            whenUnsatisfiable: DoNotSchedule
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: pleme-nats
+                app.kubernetes.io/instance: nats
+      - exists:
+          path: spec.template.spec.affinity.podAntiAffinity
+      - exists:
+          path: spec.template.spec.affinity.nodeAffinity
+      - equal:
+          path: spec.template.spec.nodeSelector.pool
+          value: spine
+      - equal:
+          path: spec.template.spec.tolerations[0].key
+          value: dedicated
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 90
+      - equal:
+          path: spec.volumeClaimTemplates[0].spec.storageClassName
+          value: fast
+      - equal:
+          path: spec.volumeClaimTemplates[0].spec.resources.requests.storage
+          value: 50Gi
+
+  - it: the route Service is headless and publishes not-ready members
+    template: templates/service-cluster.yaml
+    set:
+      cluster.enabled: true
+      replicaCount: 3
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: nats-pleme-nats-cluster
+      - equal:
+          path: spec.clusterIP
+          value: None
+      - equal:
+          path: spec.publishNotReadyAddresses
+          value: true
+      - contains:
+          path: spec.ports
+          content:
+            name: cluster
+            port: 6222
+            targetPort: cluster
+            protocol: TCP
+
+  - it: single-node renders no route Service
+    template: templates/service-cluster.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: clustered PDB allows one member down
+    template: templates/pdb.yaml
+    set:
+      cluster.enabled: true
+      replicaCount: 3
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+      - notExists:
+          path: spec.minAvailable
+
+  - it: single-node renders no PDB by default
+    template: templates/pdb.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: clustered NetworkPolicy allows the cluster port between members both ways
+    template: templates/networkpolicy.yaml
+    set:
+      cluster.enabled: true
+      replicaCount: 3
+    documentSelector:
+      path: metadata.name
+      value: nats-pleme-nats-allow-routes
+    asserts:
+      - equal:
+          path: spec.ingress[0].ports
+          value:
+            - port: 6222
+              protocol: TCP
+      - equal:
+          path: spec.egress[0].ports
+          value:
+            - port: 6222
+              protocol: TCP
+      - equal:
+          path: spec.ingress[0].from[0].podSelector.matchLabels
+          value:
+            app.kubernetes.io/name: pleme-nats
+            app.kubernetes.io/instance: nats
+      - equal:
+          path: spec.egress[0].to[0].podSelector.matchLabels
+          value:
+            app.kubernetes.io/name: pleme-nats
+            app.kubernetes.io/instance: nats
+
+  - it: single-node renders no route NetworkPolicy
+    template: templates/networkpolicy.yaml
+    asserts:
+      - hasDocuments:
+          count: 4
+
+  - it: client selectors open the client port only to the configured peers
+    template: templates/networkpolicy.yaml
+    set:
+      networkPolicy.allowedClientNamespaces: []
+      networkPolicy.clientSelectors:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: audit
+          podSelector:
+            matchLabels:
+              app: writer
+    documentSelector:
+      path: metadata.name
+      value: nats-pleme-nats-allow-clients
+    asserts:
+      - equal:
+          path: spec.ingress[0].from
+          value:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: audit
+              podSelector:
+                matchLabels:
+                  app: writer
+      - equal:
+          path: spec.ingress[0].ports
+          value:
+            - port: client
+              protocol: TCP

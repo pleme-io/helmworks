@@ -1,0 +1,54 @@
+suite: pleme-nats optional JetStream cluster alerts
+templates:
+  - templates/prometheusrule.yaml
+capabilities:
+  apiVersions:
+    - monitoring.coreos.com/v1
+release:
+  name: nats
+  namespace: nats
+tests:
+  - it: the cluster rule group is off by default
+    set:
+      cluster.enabled: true
+      replicaCount: 3
+    asserts:
+      - lengthEqual:
+          path: spec.groups
+          count: 2
+
+  - it: the cluster rule group renders the three cluster alerts when enabled on a cluster
+    set:
+      cluster.enabled: true
+      replicaCount: 3
+      prometheusRules.cluster.enabled: true
+    asserts:
+      - equal:
+          path: spec.groups[2].name
+          value: pleme-nats-cluster
+      - equal:
+          path: spec.groups[2].rules[0].alert
+          value: PlemeNatsJetStreamMetaLeaderMissing
+      - matchRegex:
+          path: spec.groups[2].rules[0].expr
+          pattern: 'jetstream_server_total_streams\{cluster="nats-pleme-nats", meta_leader=""\}'
+      - equal:
+          path: spec.groups[2].rules[1].alert
+          value: PlemeNatsJetStreamReplicasLagging
+      - matchRegex:
+          path: spec.groups[2].rules[1].expr
+          pattern: '\) > 1000'
+      - equal:
+          path: spec.groups[2].rules[2].alert
+          value: PlemeNatsJetStreamStorageNearLimit
+      - matchRegex:
+          path: spec.groups[2].rules[2].expr
+          pattern: 'jetstream_server_max_storage\{cluster="nats-pleme-nats"\}\) > 0.8'
+
+  - it: the cluster rule group needs cluster mode
+    set:
+      prometheusRules.cluster.enabled: true
+    asserts:
+      - lengthEqual:
+          path: spec.groups
+          count: 2

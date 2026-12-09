@@ -3,6 +3,8 @@
 {{- $native := eq .Values.runtime "native" }}
 {{- $file := eq (include "pleme-nats.nativeConfigMode" .) "file" }}
 {{- $configDir := include "pleme-nats.configDir" . }}
+{{- $clustered := include "pleme-nats.clustered" . }}
+{{- $authInclude := and .Values.server.auth.enabled (eq (toString .Values.server.auth.source) "include") }}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -11,7 +13,12 @@ metadata:
   labels:
     {{- include "pleme-nats.labels" . | nindent 4 }}
 spec:
+  {{- if $clustered }}
+  serviceName: {{ include "pleme-nats.clusterServiceName" . }}
+  podManagementPolicy: Parallel
+  {{- else }}
   serviceName: {{ include "pleme-nats.fullname" . }}
+  {{- end }}
   replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
@@ -63,6 +70,9 @@ spec:
             {{- if .Values.server.auth.enabled }}
             {{- include "pleme-nats.authEnv" . | trim | nindent 12 }}
             {{- end }}
+            {{- with (include "pleme-nats.accountsEnv" . | trim) }}
+            {{- . | nindent 12 }}
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -73,6 +83,17 @@ spec:
             - name: monitoring
               containerPort: {{ .Values.server.monitoringPort }}
               protocol: TCP
+            {{- if $clustered }}
+            - name: cluster
+              containerPort: {{ .Values.cluster.port }}
+              protocol: TCP
+            {{- end }}
+          {{- if $clustered }}
+          lifecycle:
+            preStop:
+              exec:
+                command: ["nats-server", "--signal", "ldm=/var/run/nats/nats.pid"]
+          {{- end }}
           {{- with .Values.securityContext }}
           securityContext:
             {{- toYaml . | nindent 12 }}
@@ -92,7 +113,7 @@ spec:
             failureThreshold: 3
           readinessProbe:
             httpGet:
-              path: /healthz?js-server-only=true
+              path: {{ ternary "/healthz" "/healthz?js-server-only=true" (not (empty $clustered)) }}
               port: monitoring
             initialDelaySeconds: 5
             periodSeconds: 10
@@ -114,6 +135,15 @@ spec:
             {{- if .Values.persistence.enabled }}
             - name: jetstream
               mountPath: {{ .Values.persistence.mountPath }}
+            {{- end }}
+            {{- if $clustered }}
+            - name: pid
+              mountPath: /var/run/nats
+            {{- end }}
+            {{- if $authInclude }}
+            - name: auth
+              mountPath: /etc/nats-auth
+              readOnly: true
             {{- end }}
             {{- end }}
 
@@ -167,6 +197,19 @@ spec:
           emptyDir:
             sizeLimit: 1Gi
         {{- end }}
+        {{- if $clustered }}
+        - name: pid
+          emptyDir:
+            sizeLimit: 1Mi
+        {{- end }}
+        {{- if $authInclude }}
+        - name: auth
+          secret:
+            secretName: {{ .Values.server.auth.secretName }}
+            items:
+              - key: {{ .Values.server.auth.includeKey }}
+                path: {{ .Values.server.auth.includeKey }}
+        {{- end }}
 
       {{- with .Values.nodeSelector }}
       nodeSelector:
@@ -176,9 +219,26 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- if $clustered }}
+      {{- $antiAffinity := dict "podAntiAffinity" (dict "requiredDuringSchedulingIgnoredDuringExecution" (list (dict "topologyKey" .Values.cluster.antiAffinity.topologyKey "labelSelector" (dict "matchLabels" (include "pleme-nats.selectorLabels" . | fromYaml))))) }}
+      affinity:
+        {{- toYaml (mergeOverwrite $antiAffinity (deepCopy (.Values.affinity | default dict))) | nindent 8 }}
+      {{- with .Values.cluster.topologySpread }}
+      {{- if .enabled }}
+      topologySpreadConstraints:
+        - maxSkew: {{ .maxSkew }}
+          topologyKey: {{ .topologyKey }}
+          whenUnsatisfiable: {{ .whenUnsatisfiable }}
+          labelSelector:
+            matchLabels:
+              {{- include "pleme-nats.selectorLabels" $ | nindent 14 }}
+      {{- end }}
+      {{- end }}
+      {{- else }}
       {{- with .Values.affinity }}
       affinity:
         {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- end }}
 
   {{- if and (not $native) .Values.persistence.enabled }}

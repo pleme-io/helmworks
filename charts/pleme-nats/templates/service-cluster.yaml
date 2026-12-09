@@ -1,0 +1,28 @@
+{{- if and .Values.enabled (include "pleme-nats.clustered" .) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pleme-nats.clusterServiceName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pleme-nats.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "pleme-nats.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: cluster
+      port: {{ .Values.cluster.port }}
+      targetPort: cluster
+      protocol: TCP
+    - name: client
+      port: {{ .Values.service.ports.client }}
+      targetPort: client
+      protocol: TCP
+    - name: monitoring
+      port: {{ .Values.service.ports.monitoring }}
+      targetPort: monitoring
+      protocol: TCP
+{{- end }}

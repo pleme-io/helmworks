@@ -23,9 +23,9 @@ enabled: true
 #   • pleme-vector       declares VECTOR_DELIVERY     + vector-delivery
 #   • pleme-tend-operator declares FLEET_EVENTS       + fleet-events-vector
 #
-# Single-replica StatefulSet (rio is single-node K3s). Multi-replica
-# requires gnatsd cluster mode + raft for JetStream — deferred to
-# multi-node clusters. File-store JetStream sized to fit ~24h of
+# Single-replica StatefulSet by default. Multi-replica is cluster mode:
+# cluster.enabled true with an odd replicaCount >= 3 (route mesh on the
+# cluster port, JetStream raft). File-store JetStream sized to fit ~24h of
 # typical fleet backlog.
 
 runtime: oci
@@ -67,12 +67,28 @@ imagePullSecrets: []
 nameOverride: ""
 fullnameOverride: ""
 
-# Single replica. JetStream cluster mode (R≥3) only matters once we
-# have multi-node clusters — defer the lift.
+# 1 = standalone. More than 1 needs cluster.enabled and an odd count >= 3.
 replicaCount: 1
 
-# Pod runs only one StatefulSet across the cluster — KEDA can scale to
-# zero, but anything > 1 needs cluster mode (server.cluster.routes).
+cluster:
+  enabled: false
+  name: ""
+  port: 6222
+  connectRetries: 120
+  antiAffinity:
+    topologyKey: kubernetes.io/hostname
+  topologySpread:
+    enabled: false
+    topologyKey: topology.kubernetes.io/zone
+    maxSkew: 1
+    whenUnsatisfiable: DoNotSchedule
+  lameDuck:
+    duration: 30s
+    gracePeriod: 10s
+  pdb:
+    enabled: true
+    maxUnavailable: 1
+
 serviceAccount:
   create: true
   annotations: {}
@@ -89,7 +105,7 @@ server:
   # HTTP monitoring port — used by the exporter sidecar AND by KEDA's
   # nats-jetstream trigger to read consumer lag.
   monitoringPort: 8222
-  # Cluster mode is intentionally OFF — single-replica only.
+  # Superseded by cluster.enabled; true is refused.
   clusterEnabled: false
 
   # Operational tuning. ping_interval kept short so K8s readiness
@@ -110,6 +126,10 @@ server:
     userKey: user
     passwordKey: password
     file: ""
+    includeKey: auth.conf
+
+  accounts: {}
+  systemAccount: ""
 
   # JetStream — the durable queue layer.
   jetstream:
@@ -123,6 +143,7 @@ server:
     # Disk store ceiling. 4 GiB fits months of tend traffic; bump for
     # shinryu delivery streams (which see real volume).
     maxFileStore: "4GB"
+    syncInterval: ""
 
   # Free-form extra config appended to nats.conf. Use for auth blocks,
   # leafnode connections, additional TLS, etc.
@@ -251,6 +272,7 @@ networkPolicy:
     - monitoring
     - observability
     - flux-system
+  clientSelectors: []
 
 # ─── PodDisruptionBudget ────────────────────────────────────────────
 # Single-replica means PDB with maxUnavailable=0 would prevent any
@@ -266,6 +288,13 @@ pdb:
 # rio-critical ntfy topic.
 prometheusRules:
   enabled: true
+  cluster:
+    enabled: false
+    metaLeaderMissingFor: 2m
+    replicaLagFor: 10m
+    replicaLagMessages: 1000
+    storageRatio: 0.8
+    storageFor: 15m
   groups:
     - name: pleme-nats-availability
       interval: 30s

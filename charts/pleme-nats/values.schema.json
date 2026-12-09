@@ -148,6 +148,118 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "replicaCount": {
+            "minimum": 2
+          }
+        },
+        "required": [
+          "replicaCount"
+        ]
+      },
+      "then": {
+        "properties": {
+          "cluster": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            },
+            "required": [
+              "enabled"
+            ]
+          }
+        },
+        "required": [
+          "cluster"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cluster": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            },
+            "required": [
+              "enabled"
+            ]
+          }
+        },
+        "required": [
+          "cluster"
+        ]
+      },
+      "then": {
+        "properties": {
+          "replicaCount": {
+            "minimum": 3,
+            "not": {
+              "multipleOf": 2
+            }
+          },
+          "runtime": {
+            "const": "oci"
+          }
+        },
+        "required": [
+          "replicaCount"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "server": {
+            "properties": {
+              "auth": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  },
+                  "source": {
+                    "const": "include"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "source"
+                ]
+              }
+            },
+            "required": [
+              "auth"
+            ]
+          }
+        },
+        "required": [
+          "server"
+        ]
+      },
+      "then": {
+        "properties": {
+          "runtime": {
+            "const": "oci"
+          },
+          "server": {
+            "properties": {
+              "auth": {
+                "properties": {
+                  "secretName": {
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "definitions": {
@@ -158,6 +270,102 @@
       ],
       "type": "string"
     },
+    "Account": {
+      "additionalProperties": false,
+      "properties": {
+        "jetstream": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/AccountJetStream"
+            }
+          ],
+          "default": null
+        },
+        "users": {
+          "default": [],
+          "items": {
+            "$ref": "#/definitions/AccountUser"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "AccountJetStream": {
+      "additionalProperties": false,
+      "properties": {
+        "maxAckPending": {
+          "default": null,
+          "format": "int64",
+          "minimum": -1.0,
+          "type": "integer"
+        },
+        "maxBytesRequired": {
+          "default": null,
+          "type": "boolean"
+        },
+        "maxConsumers": {
+          "default": null,
+          "format": "int64",
+          "minimum": -1.0,
+          "type": "integer"
+        },
+        "maxFile": {
+          "default": null,
+          "pattern": "^-1$|^[0-9]+(B|KB|MB|GB|TB|K|M|G|T)?$",
+          "type": "string"
+        },
+        "maxMemory": {
+          "default": null,
+          "pattern": "^-1$|^[0-9]+(B|KB|MB|GB|TB|K|M|G|T)?$",
+          "type": "string"
+        },
+        "maxStreams": {
+          "default": null,
+          "format": "int64",
+          "minimum": -1.0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "AccountUser": {
+      "additionalProperties": false,
+      "properties": {
+        "nkey": {
+          "default": null,
+          "description": "A public user nkey. A seed never belongs in values.",
+          "pattern": "^U[A-Z2-7]{55}$",
+          "type": "string"
+        },
+        "passwordSecret": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/SecretKey"
+            }
+          ],
+          "default": null
+        },
+        "user": {
+          "default": null,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "AntiAffinity": {
+      "additionalProperties": false,
+      "properties": {
+        "topologyKey": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "topologyKey"
+      ],
+      "type": "object"
+    },
     "Auth": {
       "additionalProperties": false,
       "properties": {
@@ -165,6 +373,11 @@
           "type": "boolean"
         },
         "file": {
+          "type": "string"
+        },
+        "includeKey": {
+          "default": "auth.conf",
+          "minLength": 1,
           "type": "string"
         },
         "passwordKey": {
@@ -180,7 +393,7 @@
               "$ref": "#/definitions/AuthSource"
             }
           ],
-          "description": "secret: user and password from secretName, an authorization block on $NATS_USER and $NATS_PASSWORD. file: nats.conf includes the authorization fragment at the absolute host path file (runtime native, native.config file)."
+          "description": "secret: user and password from secretName, an authorization block on $NATS_USER and $NATS_PASSWORD. file: nats.conf includes the authorization fragment at the absolute host path file (runtime native, native.config file). include: nats.conf includes the fragment under includeKey of the Secret secretName, mounted read-only (runtime oci): accounts, nkey users, operator and resolver."
         },
         "userKey": {
           "minLength": 1,
@@ -200,9 +413,117 @@
     "AuthSource": {
       "enum": [
         "secret",
-        "file"
+        "file",
+        "include"
       ],
       "type": "string"
+    },
+    "Cluster": {
+      "additionalProperties": false,
+      "properties": {
+        "antiAffinity": {
+          "$ref": "#/definitions/AntiAffinity"
+        },
+        "connectRetries": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "enabled": {
+          "description": "JetStream cluster mode: a cluster block with routes to every ordinal through the <fullname>-cluster headless Service, Parallel pod management, required pod anti-affinity, lame-duck preStop, /healthz readiness and a maxUnavailable PodDisruptionBudget.",
+          "type": "boolean"
+        },
+        "lameDuck": {
+          "$ref": "#/definitions/LameDuck"
+        },
+        "name": {
+          "default": "",
+          "type": "string"
+        },
+        "pdb": {
+          "$ref": "#/definitions/ClusterPdb"
+        },
+        "port": {
+          "format": "uint16",
+          "maximum": 65535.0,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "topologySpread": {
+          "$ref": "#/definitions/TopologySpread"
+        }
+      },
+      "required": [
+        "antiAffinity",
+        "connectRetries",
+        "enabled",
+        "lameDuck",
+        "pdb",
+        "port",
+        "topologySpread"
+      ],
+      "type": "object"
+    },
+    "ClusterPdb": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "maxUnavailable": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1.0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "enabled",
+        "maxUnavailable"
+      ],
+      "type": "object"
+    },
+    "ClusterRules": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "description": "Adds the pleme-nats-cluster group: JetStream meta leader missing, stream replicas lagging, JetStream storage near its limit.",
+          "type": "boolean"
+        },
+        "metaLeaderMissingFor": {
+          "pattern": "^[0-9]+(s|m|h)$",
+          "type": "string"
+        },
+        "replicaLagFor": {
+          "pattern": "^[0-9]+(s|m|h)$",
+          "type": "string"
+        },
+        "replicaLagMessages": {
+          "format": "uint64",
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "storageFor": {
+          "pattern": "^[0-9]+(s|m|h)$",
+          "type": "string"
+        },
+        "storageRatio": {
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "enabled",
+        "metaLeaderMissingFor",
+        "replicaLagFor",
+        "replicaLagMessages",
+        "storageFor",
+        "storageRatio"
+      ],
+      "type": "object"
     },
     "Exporter": {
       "additionalProperties": false,
@@ -287,6 +608,12 @@
         "storeDir": {
           "minLength": 1,
           "type": "string"
+        },
+        "syncInterval": {
+          "default": "",
+          "description": "JetStream file-store fsync interval. always fsyncs every write. Empty leaves the server default.",
+          "pattern": "^$|^always$|^[0-9]+(ms|s|m|h)$",
+          "type": "string"
         }
       },
       "required": [
@@ -294,6 +621,24 @@
         "maxFileStore",
         "maxMemoryStore",
         "storeDir"
+      ],
+      "type": "object"
+    },
+    "LameDuck": {
+      "additionalProperties": false,
+      "properties": {
+        "duration": {
+          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "type": "string"
+        },
+        "gracePeriod": {
+          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "duration",
+        "gracePeriod"
       ],
       "type": "object"
     },
@@ -340,6 +685,12 @@
           "items": {
             "type": "string"
           },
+          "type": "array"
+        },
+        "clientSelectors": {
+          "default": [],
+          "description": "NetworkPolicy peers (namespaceSelector and or podSelector) allowed to the client port, beside allowedClientNamespaces.",
+          "items": true,
           "type": "array"
         },
         "enabled": {
@@ -412,6 +763,9 @@
     "PrometheusRules": {
       "additionalProperties": false,
       "properties": {
+        "cluster": {
+          "$ref": "#/definitions/ClusterRules"
+        },
         "enabled": {
           "type": "boolean"
         },
@@ -422,6 +776,7 @@
         }
       },
       "required": [
+        "cluster",
         "enabled"
       ],
       "type": "object"
@@ -457,9 +812,35 @@
       ],
       "type": "string"
     },
+    "SecretKey": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "name"
+      ],
+      "type": "object"
+    },
     "Server": {
       "additionalProperties": false,
       "properties": {
+        "accounts": {
+          "additionalProperties": {
+            "$ref": "#/definitions/Account"
+          },
+          "default": {},
+          "description": "Accounts rendered into nats.conf, each with optional JetStream limits and users that are public nkeys or a user whose password comes from a Secret.",
+          "type": "object"
+        },
         "auth": {
           "$ref": "#/definitions/Auth"
         },
@@ -506,6 +887,10 @@
           "maximum": 65535.0,
           "minimum": 1.0,
           "type": "integer"
+        },
+        "systemAccount": {
+          "default": "",
+          "type": "string"
         },
         "writeDeadline": {
           "pattern": "^[0-9]+(ms|s|m|h)$",
@@ -629,6 +1014,34 @@
       ],
       "type": "string"
     },
+    "TopologySpread": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "maxSkew": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "topologyKey": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "whenUnsatisfiable": {
+          "$ref": "#/definitions/WhenUnsatisfiable"
+        }
+      },
+      "required": [
+        "enabled",
+        "maxSkew",
+        "topologyKey",
+        "whenUnsatisfiable"
+      ],
+      "type": "object"
+    },
     "VmScrape": {
       "additionalProperties": false,
       "properties": {
@@ -656,6 +1069,13 @@
         "scrapeTimeout"
       ],
       "type": "object"
+    },
+    "WhenUnsatisfiable": {
+      "enum": [
+        "DoNotSchedule",
+        "ScheduleAnyway"
+      ],
+      "type": "string"
     }
   },
   "properties": {
@@ -682,6 +1102,9 @@
       "additionalProperties": true,
       "default": {},
       "type": "object"
+    },
+    "cluster": {
+      "$ref": "#/definitions/Cluster"
     },
     "compliance": {
       "additionalProperties": true,
@@ -758,8 +1181,9 @@
       "$ref": "#/definitions/PrometheusRules"
     },
     "replicaCount": {
+      "description": "1 runs a standalone broker. More than 1 needs cluster.enabled and an odd count >= 3.",
       "format": "uint8",
-      "maximum": 1.0,
+      "maximum": 255,
       "minimum": 1.0,
       "type": "integer"
     },
@@ -802,6 +1226,7 @@
     }
   },
   "required": [
+    "cluster",
     "enabled",
     "exporter",
     "image",

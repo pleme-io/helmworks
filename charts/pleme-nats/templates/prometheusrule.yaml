@@ -16,5 +16,47 @@ metadata:
 spec:
   groups:
     {{- toYaml .Values.prometheusRules.groups | nindent 4 }}
+    {{- with .Values.prometheusRules.cluster }}
+    {{- if and .enabled (include "pleme-nats.clustered" $) }}
+    - name: pleme-nats-cluster
+      interval: 30s
+      rules:
+        - alert: PlemeNatsJetStreamMetaLeaderMissing
+          expr: |
+            count by (cluster) (jetstream_server_total_streams{cluster={{ include "pleme-nats.clusterName" $ | quote }}, meta_leader=""}) > 0
+          for: {{ .metaLeaderMissingFor }}
+          labels:
+            severity: critical
+            component: pleme-nats
+          annotations:
+            summary: JetStream cluster has no meta leader
+            description: |
+              At least one member of {{ include "pleme-nats.clusterName" $ }} reports no JetStream meta leader. Stream and consumer creates and updates fail until a quorum elects one.
+        - alert: PlemeNatsJetStreamReplicasLagging
+          expr: |
+            (max by (account, stream_name) (jetstream_stream_last_seq{cluster={{ include "pleme-nats.clusterName" $ | quote }}})
+              - min by (account, stream_name) (jetstream_stream_last_seq{cluster={{ include "pleme-nats.clusterName" $ | quote }}})) > {{ .replicaLagMessages }}
+          for: {{ .replicaLagFor }}
+          labels:
+            severity: warning
+            component: pleme-nats
+          annotations:
+            summary: JetStream stream replicas lag the leader
+            description: |
+              A replica of stream {{ "{{ $labels.stream_name }}" }} trails the most advanced copy by more than {{ .replicaLagMessages }} messages.
+        - alert: PlemeNatsJetStreamStorageNearLimit
+          expr: |
+            (jetstream_server_total_message_bytes{cluster={{ include "pleme-nats.clusterName" $ | quote }}}
+              / jetstream_server_max_storage{cluster={{ include "pleme-nats.clusterName" $ | quote }}}) > {{ .storageRatio }}
+          for: {{ .storageFor }}
+          labels:
+            severity: warning
+            component: pleme-nats
+          annotations:
+            summary: JetStream storage near its limit
+            description: |
+              {{ "{{ $labels.server_name }}" }} holds more than {{ mulf .storageRatio 100 }}% of its JetStream max_file_store. At the limit, publishes to its streams fail.
+    {{- end }}
+    {{- end }}
 {{- end }}
 {{- end }}

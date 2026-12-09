@@ -1,0 +1,20 @@
+replicaCount: 3
+cluster:
+  enabled: true
+server:
+  jetstream:
+    syncInterval: always
+    maxFileStore: "1GB"
+persistence:
+  storageClass: ""
+  size: 1Gi
+networkPolicy:
+  allowedClientNamespaces: []
+  clientSelectors:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: nats-client
+prometheusRules:
+  cluster:
+    enabled: true
+terminationGracePeriodSeconds: 60

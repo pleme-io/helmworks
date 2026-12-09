@@ -53,12 +53,22 @@ nats-jetstream trigger expects this exact shape.
 {{- end }}
 {{- $auth := .Values.server.auth }}
 {{- $source := toString ($auth.source | default "secret") }}
-{{- if not (has $source (list "secret" "file")) }}
-{{- fail (printf "pleme-nats: server.auth.source=%q is not one of secret|file" $source) }}
+{{- if not (has $source (list "secret" "file" "include")) }}
+{{- fail (printf "pleme-nats: server.auth.source=%q is not one of secret|file|include" $source) }}
 {{- end }}
 {{- if and $auth.enabled (eq $source "secret") (not $auth.secretName) }}
 {{- fail "pleme-nats: server.auth.enabled needs server.auth.secretName, a Secret holding the user and password keys" }}
 {{- end }}
+{{- if and $auth.enabled (eq $source "include") }}
+{{- if not $auth.secretName }}
+{{- fail "pleme-nats: server.auth.source include needs server.auth.secretName, a Secret holding a nats authorization fragment (accounts, nkey users, operator and resolver) under server.auth.includeKey" }}
+{{- end }}
+{{- if ne (toString .Values.runtime) "oci" }}
+{{- fail "pleme-nats: server.auth.source include needs runtime oci: the fragment is a mounted Secret" }}
+{{- end }}
+{{- end }}
+{{- include "pleme-nats.validateAccounts" . }}
+{{- include "pleme-nats.validateCluster" . }}
 {{- if and $auth.enabled (eq $source "file") }}
 {{- if ne (include "pleme-nats.nativeConfigMode" .) "file" }}
 {{- fail "pleme-nats: server.auth.source file needs runtime native with native.config file: the include is resolved from the materialized config directory" }}
@@ -132,4 +142,120 @@ oci
 {{- define "pleme-nats.authInclude" -}}
 {{- $depth := len (compact (splitList "/" (include "pleme-nats.configDir" .))) -}}
 {{- printf "%s%s" (repeat $depth "../") (trimPrefix "/" (toString .Values.server.auth.file)) -}}
+{{- end }}
+
+{{- define "pleme-nats.clustered" -}}
+{{- if (.Values.cluster).enabled -}}true{{- end -}}
+{{- end }}
+
+{{- define "pleme-nats.clusterServiceName" -}}
+{{- printf "%s-cluster" (include "pleme-nats.fullname" .) -}}
+{{- end }}
+
+{{- define "pleme-nats.clusterName" -}}
+{{- .Values.cluster.name | default (include "pleme-nats.fullname" .) -}}
+{{- end }}
+
+{{- define "pleme-nats.routes" -}}
+{{- $fullname := include "pleme-nats.fullname" . -}}
+{{- $svc := include "pleme-nats.clusterServiceName" . -}}
+{{- $routes := list -}}
+{{- range $i := until (int .Values.replicaCount) -}}
+{{- $routes = append $routes (printf "nats://%s-%d.%s.%s.svc:%d" $fullname $i $svc $.Release.Namespace (int $.Values.cluster.port)) -}}
+{{- end -}}
+{{- toJson $routes -}}
+{{- end }}
+
+{{- define "pleme-nats.validateCluster" -}}
+{{- $replicas := int .Values.replicaCount -}}
+{{- if .Values.server.clusterEnabled }}
+{{- fail "pleme-nats: server.clusterEnabled is superseded and renders nothing. Set cluster.enabled true with an odd replicaCount >= 3." }}
+{{- end }}
+{{- if and (gt $replicas 1) (not (include "pleme-nats.clustered" .)) }}
+{{- fail (printf "pleme-nats: replicaCount %d needs cluster.enabled true. Without the cluster block each replica is an independent standalone broker with its own JetStream store behind one Service, and a producer and its consumer can land on different brokers with no error." $replicas) }}
+{{- end }}
+{{- if include "pleme-nats.clustered" . }}
+{{- if or (lt $replicas 3) (eq (mod $replicas 2) 0) }}
+{{- fail (printf "pleme-nats: cluster.enabled needs an odd replicaCount >= 3 (got %d): JetStream raft keeps a quorum only with a strict majority" $replicas) }}
+{{- end }}
+{{- if ne (toString .Values.runtime) "oci" }}
+{{- fail "pleme-nats: cluster.enabled needs runtime oci" }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{- define "pleme-nats.accountEnvName" -}}
+{{- printf "NATS_ACCOUNT_%s_%d" (regexReplaceAll "[^A-Z0-9]" (upper .account) "_") (int .index) -}}
+{{- end }}
+
+{{- define "pleme-nats.validateAccounts" -}}
+{{- $accounts := .Values.server.accounts | default dict -}}
+{{- if and $accounts (eq (include "pleme-nats.nativeConfigMode" .) "flags") }}
+{{- fail "pleme-nats: server.accounts needs nats.conf; native.config flags reads none" }}
+{{- end }}
+{{- range $name, $acct := $accounts }}
+{{- range $i, $u := ($acct.users | default list) }}
+{{- if $u.nkey }}
+{{- if not (regexMatch "^U[A-Z2-7]{55}$" (toString $u.nkey)) }}
+{{- fail (printf "pleme-nats: server.accounts.%s.users[%d].nkey must be a public user nkey (U followed by 55 base32 characters); a seed never belongs in values" $name $i) }}
+{{- end }}
+{{- else if not (and $u.user ($u.passwordSecret).name ($u.passwordSecret).key) }}
+{{- fail (printf "pleme-nats: server.accounts.%s.users[%d] needs nkey, or user with passwordSecret.name and passwordSecret.key" $name $i) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- with .Values.server.systemAccount }}
+{{- if not (hasKey $accounts .) }}
+{{- fail (printf "pleme-nats: server.systemAccount %q is not a key of server.accounts" .) }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{- define "pleme-nats.accountsEnv" -}}
+{{- range $name, $acct := (.Values.server.accounts | default dict) }}
+{{- range $i, $u := ($acct.users | default list) }}
+{{- if not $u.nkey }}
+- name: {{ include "pleme-nats.accountEnvName" (dict "account" $name "index" $i) }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ $u.passwordSecret.name }}
+      key: {{ $u.passwordSecret.key }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{- define "pleme-nats.accountsConfig" -}}
+{{- $limits := dict "maxMemory" "max_mem" "maxFile" "max_file" "maxStreams" "max_streams" "maxConsumers" "max_consumers" "maxAckPending" "max_ack_pending" "maxBytesRequired" "max_bytes_required" -}}
+accounts {
+{{- range $name, $acct := .Values.server.accounts }}
+  {{ $name }}: {
+    {{- if hasKey $acct "jetstream" }}
+    {{- if and (kindIs "map" $acct.jetstream) $acct.jetstream }}
+    jetstream: {
+      {{- range $key, $field := $limits }}
+      {{- if hasKey $acct.jetstream $key }}
+      {{ $field }}: {{ index $acct.jetstream $key }}
+      {{- end }}
+      {{- end }}
+    }
+    {{- else if or (kindIs "map" $acct.jetstream) $acct.jetstream }}
+    jetstream: enabled
+    {{- end }}
+    {{- end }}
+    users: [
+      {{- range $i, $u := ($acct.users | default list) }}
+      {{- if $u.nkey }}
+      { nkey: {{ $u.nkey }} }
+      {{- else }}
+      { user: {{ $u.user | quote }}, password: ${{ include "pleme-nats.accountEnvName" (dict "account" $name "index" $i) }} }
+      {{- end }}
+      {{- end }}
+    ]
+  }
+{{- end }}
+}
+{{- with .Values.server.systemAccount }}
+system_account: {{ . }}
+{{- end }}
 {{- end }}

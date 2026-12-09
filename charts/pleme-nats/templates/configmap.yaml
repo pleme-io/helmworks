@@ -1,15 +1,8 @@
 {{- if .Values.enabled }}
 {{/*
-Fail-fast guards. Both knobs below are DECLARED in values.yaml but read by no
-template, so setting them buys nothing and hides the fact. Failing loudly beats
-handing someone an unauthenticated or silently partitioned broker.
+Fail-fast guards live in pleme-nats.validate: replicaCount > 1 needs
+cluster.enabled, and cluster.enabled needs an odd replicaCount >= 3.
 */}}
-{{- if gt (int .Values.replicaCount) 1 }}
-{{- fail "pleme-nats: replicaCount > 1 is not supported. No cluster{} block, no 6222 route mesh and no cluster port are rendered, so each replica is an INDEPENDENT standalone broker with its own R1 JetStream store, sharing one headless Service. A producer and its consumer can land on different brokers and never exchange a message, with no error surfaced. Keep replicaCount 1 until real cluster mode ships." }}
-{{- end }}
-{{- if .Values.server.clusterEnabled }}
-{{- fail "pleme-nats: server.clusterEnabled is read by no template and renders nothing. It does not create a cluster. Remove it, or ship the cluster{} block first." }}
-{{- end }}
 {{- include "pleme-nats.validate" . }}
 {{/*
 nats.conf — rendered into a ConfigMap and mounted at /etc/nats.
@@ -37,6 +30,22 @@ data:
     max_pending: {{ .Values.server.maxPending }}
     ping_interval: {{ .Values.server.pingInterval }}
     write_deadline: {{ .Values.server.writeDeadline }}
+    {{- if include "pleme-nats.clustered" . }}
+    pid_file: /var/run/nats/nats.pid
+    lame_duck_duration: {{ .Values.cluster.lameDuck.duration }}
+    lame_duck_grace_period: {{ .Values.cluster.lameDuck.gracePeriod }}
+
+    cluster {
+      name: {{ include "pleme-nats.clusterName" . }}
+      listen: {{ .Values.server.host }}:{{ .Values.cluster.port }}
+      connect_retries: {{ .Values.cluster.connectRetries }}
+      routes: [
+        {{- range (include "pleme-nats.routes" . | fromJsonArray) }}
+        {{ . }}
+        {{- end }}
+      ]
+    }
+    {{- end }}
 
     {{- if .Values.server.jetstream.enabled }}
     # JetStream durable queue layer
@@ -44,12 +53,21 @@ data:
       store_dir: {{ .Values.server.jetstream.storeDir }}
       max_memory_store: {{ .Values.server.jetstream.maxMemoryStore }}
       max_file_store: {{ .Values.server.jetstream.maxFileStore }}
+      {{- with .Values.server.jetstream.syncInterval }}
+      sync_interval: {{ . }}
+      {{- end }}
     }
+    {{- end }}
+
+    {{- with .Values.server.accounts }}
+    {{- include "pleme-nats.accountsConfig" $ | nindent 4 }}
     {{- end }}
 
     {{- if .Values.server.auth.enabled }}
     {{- if eq (toString (.Values.server.auth.source | default "secret")) "file" }}
     include "{{ include "pleme-nats.authInclude" . }}"
+    {{- else if eq (toString .Values.server.auth.source) "include" }}
+    include "../nats-auth/{{ .Values.server.auth.includeKey }}"
     {{- else }}
     authorization {
       user: $NATS_USER

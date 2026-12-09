@@ -1,5 +1,6 @@
 {{- if .Values.enabled }}
-{{- if .Values.pdb.enabled }}
+{{- $clusterPdb := and (include "pleme-nats.clustered" .) .Values.cluster.pdb.enabled }}
+{{- if or .Values.pdb.enabled $clusterPdb }}
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
@@ -8,7 +9,11 @@ metadata:
   labels:
     {{- include "pleme-nats.labels" . | nindent 4 }}
 spec:
+  {{- if $clusterPdb }}
+  maxUnavailable: {{ .Values.cluster.pdb.maxUnavailable }}
+  {{- else }}
   minAvailable: {{ .Values.pdb.minAvailable }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "pleme-nats.selectorLabels" . | nindent 6 }}
