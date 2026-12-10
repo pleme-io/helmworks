@@ -1,0 +1,61 @@
+suite: engenho-unit DaemonSet
+templates:
+  - templates/daemonset.yaml
+release:
+  name: factory-announce
+  namespace: default
+set:
+  unit: /nix/store/00000000000000000000000000000000-unit-factory-announce.service/factory-announce.service
+  engenho:
+    package: /nix/store/00000000000000000000000000000000-engenho
+tests:
+  - it: renders one DaemonSet named after the release
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: DaemonSet
+      - equal:
+          path: metadata.name
+          value: factory-announce
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/name"]
+          value: factory-announce
+
+  - it: runs the unit file through engenho unit-run from the nix image
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: nix:/nix/store/00000000000000000000000000000000-engenho
+      - equal:
+          path: spec.template.spec.containers[0].command
+          value:
+            - /nix/store/00000000000000000000000000000000-engenho/bin/engenho
+            - unit-run
+            - --unit
+            - /nix/store/00000000000000000000000000000000-unit-factory-announce.service/factory-announce.service
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+
+  - it: a named account adds user and group, the group defaulting to the user
+    set:
+      user: factory-judge
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].command[4]
+          value: --user
+      - equal:
+          path: spec.template.spec.containers[0].command[5]
+          value: factory-judge
+      - equal:
+          path: spec.template.spec.containers[0].command[7]
+          value: factory-judge
+
+  - it: an explicit name wins over the release name
+    set:
+      name: factory-judge
+    asserts:
+      - equal:
+          path: metadata.name
+          value: factory-judge
