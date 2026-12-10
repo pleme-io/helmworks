@@ -116,9 +116,6 @@ spec:
   {{- if kindIs "bool" .cleanProofApplies }}
   cleanProofApplies: {{ .cleanProofApplies }}
   {{- end }}
-  {{- with .driftDetectionInterval }}
-  driftDetectionInterval: {{ . | quote }}
-  {{- end }}
   {{- with .approvedPlanHash }}
   approvedPlanHash: {{ . | quote }}
   {{- end }}

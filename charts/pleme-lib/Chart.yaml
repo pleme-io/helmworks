@@ -2,7 +2,7 @@ apiVersion: v2
 name: pleme-lib
 description: Shared library chart for pleme-io internal services
 type: library
-version: 0.63.0
+version: 0.63.1
 # 0.62.0 (2026-12-02) -- pangea.infrastructureTemplate: `cleanProofApplies` and
 # `destroyProtectionPolicyConsent`, each emitted only when set as a bool, false
 # included; unset leaves the operator default (approval.*, both true).
