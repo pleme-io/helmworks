@@ -27,11 +27,7 @@ metadata:
   name: {{ $dash.name }}
   namespace: {{ $dashNamespace }}
   labels:
-    {{- include "lareira-pangea-platform.labels" $root | nindent 4 }}
-    pleme.io/pangea-kind: dashboard
-    {{- with $dash.labels }}
-    {{- toYaml . | nindent 4 }}
-    {{- end }}
+    {{- include "lareira-pangea-platform.crLabels" (dict "root" $root "kind" "dashboard" "own" $dash.labels) | nindent 4 }}
 spec:
   source:
     {{- toYaml $dash.source | nindent 4 }}

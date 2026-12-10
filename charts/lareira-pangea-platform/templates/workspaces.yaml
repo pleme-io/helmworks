@@ -21,11 +21,7 @@ kind: WorkspaceCatalog
 metadata:
   name: {{ $ws.name }}
   labels:
-    {{- include "lareira-pangea-platform.labels" $root | nindent 4 }}
-    pleme.io/pangea-kind: workspace
-    {{- with $ws.labels }}
-    {{- toYaml . | nindent 4 }}
-    {{- end }}
+    {{- include "lareira-pangea-platform.crLabels" (dict "root" $root "kind" "workspace" "own" $ws.labels) | nindent 4 }}
 spec:
   source:
     {{- toYaml $ws.source | nindent 4 }}
@@ -50,12 +46,7 @@ metadata:
   name: {{ $tpl.name }}
   namespace: {{ $tplNamespace }}
   labels:
-    {{- include "lareira-pangea-platform.labels" $root | nindent 4 }}
-    pleme.io/pangea-kind: template
-    pangea.pleme.io/workspace: {{ $ws.name }}
-    {{- with $tpl.labels }}
-    {{- toYaml . | nindent 4 }}
-    {{- end }}
+    {{- include "lareira-pangea-platform.crLabels" (dict "root" $root "kind" "template" "extra" (dict "pangea.pleme.io/workspace" $ws.name) "own" $tpl.labels) | nindent 4 }}
   {{- with $tpl.annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}

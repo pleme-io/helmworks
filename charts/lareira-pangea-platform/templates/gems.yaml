@@ -18,11 +18,7 @@ kind: ArchitectureGem
 metadata:
   name: {{ $gem.name }}
   labels:
-    {{- include "lareira-pangea-platform.labels" $root | nindent 4 }}
-    pleme.io/pangea-kind: gem
-    {{- with $gem.labels }}
-    {{- toYaml . | nindent 4 }}
-    {{- end }}
+    {{- include "lareira-pangea-platform.crLabels" (dict "root" $root "kind" "gem" "own" $gem.labels) | nindent 4 }}
 spec:
   gemName: {{ $gem.gemName | quote }}
   version: {{ $gem.version | quote }}

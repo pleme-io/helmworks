@@ -243,3 +243,29 @@ tests:
           path: spec.importHints
       - notExists:
           path: metadata.annotations
+
+  - it: renders a label set once when commonLabels and a template's own labels share a key
+    set:
+      commonLabels:
+        pangea.pleme.io/estate: common
+      workspaces:
+        - name: estate
+          source: {}
+          templates:
+            - name: root
+              pangeaNamespace: estate
+              labels:
+                pangea.pleme.io/estate: own
+              source:
+                inline: "{}"
+    documentIndex: 1
+    asserts:
+      - equal:
+          path: metadata.labels["pangea.pleme.io/estate"]
+          value: own
+      - equal:
+          path: metadata.labels["pangea.pleme.io/workspace"]
+          value: estate
+      - equal:
+          path: metadata.labels["pleme.io/pangea-kind"]
+          value: template

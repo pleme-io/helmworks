@@ -15,11 +15,7 @@ kind: PangeaNamespace
 metadata:
   name: {{ $ns.name }}
   labels:
-    {{- include "lareira-pangea-platform.labels" $root | nindent 4 }}
-    pleme.io/pangea-kind: namespace
-    {{- with $ns.labels }}
-    {{- toYaml . | nindent 4 }}
-    {{- end }}
+    {{- include "lareira-pangea-platform.crLabels" (dict "root" $root "kind" "namespace" "own" $ns.labels) | nindent 4 }}
 spec:
   {{- with $ns.description }}
   description: {{ . | quote }}

@@ -34,3 +34,9 @@ Usage: {{ include "lareira-pangea-platform.ns" (dict "cr" $cr "root" $) }}
 {{- $root := .root -}}
 {{- default (default $root.Release.Namespace $root.Values.namespace) $cr.namespace -}}
 {{- end -}}
+
+{{- define "lareira-pangea-platform.crLabels" -}}
+{{- $common := include "lareira-pangea-platform.labels" .root | fromYaml -}}
+{{- $fixed := merge (dict "pleme.io/pangea-kind" .kind) (.extra | default dict) -}}
+{{- toYaml (merge (dict) (.own | default dict) $fixed $common) -}}
+{{- end -}}
