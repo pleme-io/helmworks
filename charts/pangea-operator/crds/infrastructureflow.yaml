@@ -1,4 +1,3 @@
----
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
@@ -48,10 +47,10 @@ spec:
                 type: string
               destroyProtection:
                 default: true
-                description: 'Prevent destruction of all templates in this flow. **Defaults to `true`.**
+                description: |-
+                  Prevent destruction of all templates in this flow. **Defaults to `true`.**
 
-
-                  Same reasoning and same default as [`InfrastructureTemplateSpec::destroy_protection`]: it was `#[serde(default)]` on a bool, i.e. `false`, so a flow that never mentioned the field was destroyable BY SAYING NOTHING — and a flow carries N templates, so the blast radius of that silence was larger here than on a single template.'
+                  Same reasoning and same default as [`InfrastructureTemplateSpec::destroy_protection`]: it was `#[serde(default)]` on a bool, i.e. `false`, so a flow that never mentioned the field was destroyable BY SAYING NOTHING — and a flow carries N templates, so the blast radius of that silence was larger here than on a single template.
                 type: boolean
               pangeaNamespace:
                 description: PangeaNamespace for all templates in this flow.
@@ -77,13 +76,12 @@ spec:
                         type: string
                       type: array
                     destroyProtection:
-                      description: 'Override destroy protection for this step. **Can only RAISE it.**
-
+                      description: |-
+                        Override destroy protection for this step. **Can only RAISE it.**
 
                         `Some(true)` protects a step inside an unprotected flow. `Some(false)` does NOT unprotect a step inside a protected flow — see [`InfrastructureFlowSpec::step_destroy_protection`], which takes the stricter of the two.
 
-
-                        A per-step override that could lower the flow''s protection is a second, quieter place to arrive at a destroy: the flow says protected, one step buried in a list says otherwise, and the reader of the flow spec sees only the protection. Monotone-upward removes that shape entirely.'
+                        A per-step override that could lower the flow's protection is a second, quieter place to arrive at a destroy: the flow says protected, one step buried in a list says otherwise, and the reader of the flow spec sees only the protection. Monotone-upward removes that shape entirely.
                       nullable: true
                       type: boolean
                     name:

@@ -75,7 +75,7 @@ spec:
                 nullable: true
                 type: string
               autoApprove:
-                default: false
+                default: true
                 description: Whether to automatically apply changes without manual approval.
                 type: boolean
               cleanProofApplies:
@@ -253,6 +253,9 @@ spec:
                   Default: unset (no auto-import; existing `importHints` behaviour preserved).
                 nullable: true
                 properties:
+                  adoptOnAlreadyExists:
+                    description: 'Off by default. When true (magma only), a create that fails because the object already exists (AlreadyExistsException, EntityAlreadyExists, an existing KMS alias, 409 or 422 already exists) becomes an adoption: the operator imports the object by its import hint, natural id or catalog id into a scratch copy of state and plans. Only a plan that proves 0 change for that address imports it into the real state; the leaf then re-plans. An object that differs from its declaration is never imported, destroyed or replaced: the leaf parks in phase Refused with an AdoptionConflict condition naming the address and the differing attributes. Before an apply, a planned aws_kms_alias whose existing alias targets a key in PendingDeletion with the description and tags the referenced aws_kms_key declares cancels that deletion (kms:CancelKeyDeletion, then kms:EnableKey unless is_enabled is false) and adopts the key and the alias the same way.'
+                    type: boolean
                   autoOnConflict:
                     default: true
                     description: |-
@@ -275,6 +278,12 @@ spec:
                       Empty map = fall through to operator-bundled defaults.
                     type: object
                 type: object
+              lifecycle:
+                description: '`ephemeral` (default) is the behaviour before this field existed: the WorkspaceCatalog of the leaf owns it, so deleting the catalog deletes the leaf, and a deletion of the leaf follows destroyProtection and destroyAuthorization. `persistent` keeps the leaf out of every environment teardown: the catalog never owns it and removes an ownerReference it already holds, so deleting the catalog does not delete it, and a deletion of the leaf itself never destroys, whatever destroyProtection and destroyAuthorization say. Its state row, its infrastructure and its status.outputs stay, and a rebuilt environment reads them through variableRefs. Use it for objects whose deletion is slow or lossy, such as KMS keys and their aliases. Set it back to `ephemeral` before a deliberate destroy.'
+                enum:
+                - ephemeral
+                - persistent
+                type: string
               outputBindings:
                 description: |-
                   Publish selected `status.outputs` to user-defined K8s Secrets after every successful apply. Each binding picks a single output address and writes it to a named Secret/key in any namespace the operator has reach to.
@@ -314,6 +323,12 @@ spec:
                   - secretRef
                   type: object
                 type: array
+              outputPublication:
+                description: '`stateRow` (default) publishes to `status.outputs` only what the state row already carries after an apply. `declared` (magma only) evaluates every `output` the rendered config declares against the state of the leaf and publishes the result to `status.outputs`: after an apply, and on a plan with no changes when the state already holds every resource an output references. The publication is all or nothing: if one declared output does not resolve, nothing is published and `status.outputs` keeps its last value. A sensitive output is published with a null value. Downstream `variableRefs` read these outputs, so a leaf with `declared` lets its dependents plan without `mockOutput`.'
+                enum:
+                - stateRow
+                - declared
+                type: string
               pangeaNamespace:
                 description: Pangea namespace for state isolation. This determines the PostgreSQL schema used for state storage.
                 type: string
@@ -570,6 +585,56 @@ spec:
                     required:
                     - secretRef
                     type: object
+                  kubernetes:
+                    description: 'Kubernetes API credentials for the `kubernetes` provider (magma executor). Exactly one source: `secretRef`, a Secret holding `host`, `cluster_ca_certificate` (PEM or base64 of PEM) and `token`; or `eks`, where the operator reads the endpoint and CA with eks:DescribeCluster and mints a presigned STS token (`k8s-aws-v1.`) on every run, with no exec credential plugin.'
+                    nullable: true
+                    properties:
+                      eks:
+                        description: EKS cluster whose endpoint, CA and token the operator resolves per run. Mutually exclusive with `secretRef`.
+                        nullable: true
+                        properties:
+                          awsSecretRef:
+                            description: 'Secret with static AWS keys (`access_key`/`secret_key`/optional `session_token`, or the AWS_* names) used to describe the cluster and sign the token. Unset: the template''s own `providerCredentials.aws` (secretRef or rolesAnywhere).'
+                            nullable: true
+                            properties:
+                              name:
+                                description: Name of the Secret.
+                                type: string
+                              namespace:
+                                description: Namespace of the Secret (defaults to same namespace as the resource).
+                                nullable: true
+                                type: string
+                            required:
+                            - name
+                            type: object
+                          clusterName:
+                            description: EKS cluster name, also the `x-k8s-aws-id` the token is bound to.
+                            type: string
+                          region:
+                            description: Region of the cluster.
+                            type: string
+                        required:
+                        - clusterName
+                        - region
+                        type: object
+                      secretRef:
+                        description: Secret with `host`, `cluster_ca_certificate` and `token`. Mutually exclusive with `eks`.
+                        nullable: true
+                        properties:
+                          name:
+                            description: Name of the Secret.
+                            type: string
+                          namespace:
+                            description: Namespace of the Secret (defaults to same namespace as the resource).
+                            nullable: true
+                            type: string
+                        required:
+                        - name
+                        type: object
+                    type: object
+                    x-kubernetes-validations:
+                    - message: exactly one of secretRef or eks must be set
+                      rule: has(self.secretRef) != has(self.eks)
                   onePassword:
                     description: '1Password credentials. Ruby-side: the Secret''s data keys are installed verbatim as env vars; the `opadmin` provider reads `OP_SERVICE_ACCOUNT_TOKEN`.'
                     nullable: true
@@ -827,7 +892,7 @@ spec:
                   type: object
                 type: array
               secretVariables:
-                description: 'Variables whose values come from a Secret key in this template''s namespace: `- name: X, valueFrom: {secretKeyRef: {name, key}}`. A Ruby or Lava body receives them at compile time like spec.variables (winning over them). A `dialect: json` body on the magma executor receives them, with spec.variables, as Terraform input variables: it declares `"variable": {"X": {"type": "string", "sensitive": true}}` and references `"${var.X}"`; a declared variable with no value and no default, or a supplied name the body does not declare, fails compile naming the variable. Values are never written to the body, status, events, logs or plan output, where they read `(sensitive value)`.'
+                description: 'Variables whose values come from a Secret key in this template''s namespace: `- name: X, valueFrom: {secretKeyRef: {name, key}}`. A Ruby body receives them at compile time like spec.variables (winning over them). A `dialect: lava` body never receives them: the operator declares each one as a sensitive Terraform input variable on the rendered config, the architecture references it as `${var.X}`, and the magma executor binds only these at plan and apply time. A `dialect: json` body on the magma executor receives them, with spec.variables, as Terraform input variables: it declares `"variable": {"X": {"type": "string", "sensitive": true}}` and references `"${var.X}"`; a declared variable with no value and no default, or a supplied name the body does not declare, fails compile naming the variable. Values are never written to the body, status, events, logs or plan output, where they read `(sensitive value)`.'
                 items:
                   properties:
                     name:
@@ -1694,6 +1759,7 @@ spec:
               phase:
                 description: Current phase of the template lifecycle.
                 enum:
+                - Refused
                 - Pending
                 - Verifying
                 - Verified
@@ -1827,6 +1893,7 @@ spec:
                   phase:
                     description: Lifecycle phase of an InfrastructureTemplate.
                     enum:
+                    - Refused
                     - Pending
                     - Verifying
                     - Verified
@@ -1865,6 +1932,7 @@ spec:
                       phase:
                         description: Lifecycle phase of an InfrastructureTemplate.
                         enum:
+                        - Refused
                         - Pending
                         - Verifying
                         - Verified
