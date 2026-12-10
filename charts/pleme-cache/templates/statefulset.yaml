@@ -165,7 +165,7 @@ spec:
             - name: REDIS_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.cache.password.secretName }}
+                  name: {{ include "pleme-cache.passwordSecret" . }}
                   key: {{ .Values.cache.password.key }}
             {{- end }}
           {{- with .Values.exporter.resources }}
@@ -186,7 +186,7 @@ spec:
         {{- if .Values.cache.password.enabled }}
         - name: credentials
           secret:
-            secretName: {{ .Values.cache.password.secretName }}
+            secretName: {{ include "pleme-cache.passwordSecret" . }}
             defaultMode: 0440
         {{- end }}
         {{- if .Values.cache.tls.enabled }}

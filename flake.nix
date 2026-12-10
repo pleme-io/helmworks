@@ -164,6 +164,14 @@
             cargoLock.lockFile = ./schemas/Cargo.lock;
           };
 
+          valkeyCompat = pkgs.rustPlatform.buildRustPackage {
+            pname = "valkey-compat";
+            version = "0.1.0";
+            src = ./suites/valkey-compat;
+            cargoLock.lockFile = ./suites/valkey-compat/Cargo.lock;
+            meta.mainProgram = "valkey-compat";
+          };
+
           # Use substrate's mkHelmAllApps for all chart lifecycle apps
           helmApps = substrateLib.mkHelmAllApps {
             charts = chartDefs;
@@ -925,7 +933,7 @@
           };
 
         in {
-          packages = chartPackages // { inherit valuesSchema; };
+          packages = chartPackages // { inherit valuesSchema valkeyCompat; };
           apps = helmApps // stackApps;
 
           checks.values-schema-fresh = pkgs.runCommand "values-schema-fresh" { } ''

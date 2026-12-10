@@ -34,50 +34,6 @@
         "properties": {
           "cache": {
             "properties": {
-              "password": {
-                "properties": {
-                  "enabled": {
-                    "const": true
-                  }
-                },
-                "required": [
-                  "enabled"
-                ]
-              }
-            },
-            "required": [
-              "password"
-            ]
-          }
-        },
-        "required": [
-          "cache"
-        ]
-      },
-      "then": {
-        "properties": {
-          "cache": {
-            "properties": {
-              "password": {
-                "properties": {
-                  "secretName": {
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "secretName"
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "cache": {
-            "properties": {
               "tls": {
                 "properties": {
                   "enabled": {
@@ -126,6 +82,69 @@
         "no"
       ],
       "type": "string"
+    },
+    "Band": {
+      "additionalProperties": false,
+      "properties": {
+        "ceiling": {
+          "pattern": "^[0-9]+(\\.[0-9]+)?(m|k|M|G|Ki|Mi|Gi)?$",
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "floor": {
+          "pattern": "^[0-9]+(\\.[0-9]+)?(m|k|M|G|Ki|Mi|Gi)?$",
+          "type": "string"
+        },
+        "mode": {
+          "$ref": "#/definitions/BandMode"
+        }
+      },
+      "required": [
+        "ceiling",
+        "enabled",
+        "floor"
+      ],
+      "type": "object"
+    },
+    "BandMode": {
+      "enum": [
+        "shadow",
+        "suspended",
+        "shadowConfirmEffect",
+        "effect"
+      ],
+      "type": "string"
+    },
+    "Breathe": {
+      "additionalProperties": false,
+      "properties": {
+        "cpu": {
+          "$ref": "#/definitions/Band"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "memory": {
+          "$ref": "#/definitions/Band"
+        },
+        "mode": {
+          "$ref": "#/definitions/BandMode"
+        },
+        "postureRef": {
+          "default": "",
+          "pattern": "^$|^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cpu",
+        "enabled",
+        "memory",
+        "mode"
+      ],
+      "type": "object"
     },
     "Cache": {
       "additionalProperties": false,
@@ -577,6 +596,9 @@
       },
       "type": "array"
     },
+    "breathe": {
+      "$ref": "#/definitions/Breathe"
+    },
     "cache": {
       "$ref": "#/definitions/Cache"
     },
@@ -803,6 +825,7 @@
     }
   },
   "required": [
+    "breathe",
     "cache",
     "exporter",
     "image",

@@ -6,9 +6,6 @@
 {{- fail "pleme-cache: image.tag is empty. Pin the tag of the hardened Valkey image." }}
 {{- end }}
 {{- if .Values.cache.password.enabled }}
-{{- if not .Values.cache.password.secretName }}
-{{- fail "pleme-cache: cache.password.enabled needs cache.password.secretName, the name of an existing Secret. The chart renders no password and no Secret." }}
-{{- end }}
 {{- if and (eq .Values.cache.password.delivery "include") (not .Values.cache.password.includeKey) }}
 {{- fail "pleme-cache: cache.password.delivery include needs cache.password.includeKey, the Secret key holding the 'requirepass <password>' line." }}
 {{- end }}

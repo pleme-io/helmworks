@@ -29,7 +29,7 @@ and every blue service gets it on its next regen.
 | SLO rules, dashboard | `_observability_bundle.tpl`, `_prometheusrule.tpl`, `_grafana.tpl`; haibi writes its own | `pleme-lib.slo-bundle`, taking shihyou's rules and dashboard as input |
 | migration | `pleme-lib.shinkaDatabaseMigration` (`_shinka.tpl`); haibi writes its own | reuse |
 | typed secrets | `_externalsecret.tpl`; haibi mounts a raw Secret | `pleme-lib.secret-ref`: a typed ref → ExternalSecret and a read-only mount |
-| cache | `charts/pleme-cache` (has a schema); upstream `valkey/valkey` image | reuse; a hardened Valkey image |
+| cache | `charts/pleme-cache` 0.3.0 (has a schema); `ghcr.io/pleme-io/hardened-valkey:9.2.2`, cache-only, auth on, shadow memory band; `suites/valkey-compat` drives it live | reuse |
 | database | `pleme-cnpg-cluster`, `pleme-database`, `_pitr.tpl` | reuse as a subchart from blue `database` |
 | migration gate | kenshi reads `kenshi.pleme.io/service`; haibi emits no label | `pleme-lib.kenshi-labels` on every resource a blue service renders |
 | events | `pleme-lib.jetstream`, `charts/pleme-nats` | reuse from blue `events` |

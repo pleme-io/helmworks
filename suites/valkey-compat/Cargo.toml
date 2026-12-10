@@ -1,0 +1,10 @@
+[package]
+name = "valkey-compat"
+version = "0.1.0"
+edition = "2021"
+authors = ["drzzln <drzzln@protonmail.com>"]
+license = "MIT"
+publish = false
+
+[dependencies]
+redis = { version = "0.32", default-features = false, features = ["script"] }

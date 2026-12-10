@@ -1,0 +1,12 @@
+{{- if .Values.enabled }}
+{{- $b := deepCopy .Values.breathe -}}
+{{- $_ := set $b "targetRef" (dict "apiVersion" "apps/v1" "kind" "StatefulSet" "name" (include "pleme-lib.fullname" .)) -}}
+{{- range $dim := list "memory" "cpu" }}
+{{- $d := index $b $dim | default dict -}}
+{{- if and $b.mode (not (hasKey $d "mode")) }}{{- $_ := set $d "mode" $b.mode -}}{{- end -}}
+{{- $_ := set $b $dim $d -}}
+{{- end }}
+{{- if not $b.postureRef }}{{- $_ := unset $b "postureRef" -}}{{- end -}}
+{{- $ctx := merge (dict "Values" (dict "breathe" $b "serviceAccount" dict "fullnameOverride" .Values.fullnameOverride "nameOverride" .Values.nameOverride)) (dict "Chart" .Chart "Release" .Release "Capabilities" .Capabilities "Template" .Template) -}}
+{{- include "pleme-lib.breatheBand" $ctx }}
+{{- end }}

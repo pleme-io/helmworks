@@ -105,10 +105,33 @@ redis:
   # Service named literally `redis` → `redis.super-cache-ci.svc:6379`.
   fullnameOverride: redis
   replicaCount: 1
+  image:
+    repository: valkey/valkey
+    tag: "8-alpine"
+  command:
+    - valkey-server
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    fsGroup: 999
+  breathe:
+    enabled: false
+    mode: shadow
+    memory:
+      enabled: false
+      floor: "128Mi"
+      ceiling: "1Gi"
+    cpu:
+      enabled: false
+      floor: "50m"
+      ceiling: "1000m"
   cache:
     port: 6379
     maxmemory: "1gb"
     maxmemoryPolicy: allkeys-lru
+    password:
+      enabled: false
     persistence:
       enabled: true
       size: 2Gi

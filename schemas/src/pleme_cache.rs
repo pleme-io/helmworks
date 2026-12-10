@@ -27,6 +27,7 @@ pub struct PlemeCacheValues {
     pub service: Service,
     pub cache: Cache,
     pub exporter: Exporter,
+    pub breathe: Breathe,
     #[serde(default)]
     pub service_monitor: ServiceMonitor,
     #[serde(default)]
@@ -225,6 +226,39 @@ pub struct ExporterImage {
     pub pull_policy: PullPolicy,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Breathe {
+    pub enabled: bool,
+    pub mode: BandMode,
+    #[serde(default)]
+    #[schemars(regex(pattern = "^$|^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"))]
+    pub posture_ref: String,
+    pub memory: Band,
+    pub cpu: Band,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum BandMode {
+    Shadow,
+    Suspended,
+    ShadowConfirmEffect,
+    Effect,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Band {
+    pub enabled: bool,
+    #[schemars(regex(pattern = "^[0-9]+(\\.[0-9]+)?(m|k|M|G|Ki|Mi|Gi)?$"))]
+    pub floor: String,
+    #[schemars(regex(pattern = "^[0-9]+(\\.[0-9]+)?(m|k|M|G|Ki|Mi|Gi)?$"))]
+    pub ceiling: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<BandMode>,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ServiceMonitor {
@@ -345,14 +379,6 @@ fn splice_rules(schema: &mut Value) {
     }));
     rules.push(when(
         "enabled",
-        &["cache", "password"],
-        json!({ "properties": { "cache": { "properties": { "password": {
-            "properties": { "secretName": { "minLength": 1 } },
-            "required": ["secretName"]
-        } } } } }),
-    ));
-    rules.push(when(
-        "enabled",
         &["cache", "tls"],
         json!({ "properties": { "cache": { "properties": { "tls": {
             "properties": { "secretName": { "minLength": 1 } },
@@ -390,19 +416,22 @@ mod tests {
     }
 
     #[test]
-    fn password_on_demands_a_secret_name() {
+    fn password_on_derives_its_secret_name() {
         let v = schema();
-        let rule = &v["allOf"][1];
-        assert_eq!(
-            rule["then"]["properties"]["cache"]["properties"]["password"]["required"],
-            json!(["secretName"])
-        );
+        assert!(v["allOf"].as_array().unwrap().iter().all(|r| r["then"]["properties"]["cache"]["properties"]["password"].is_null()));
+    }
+
+    #[test]
+    fn breathe_mode_is_a_closed_enum() {
+        let v = schema();
+        assert_eq!(v["definitions"]["BandMode"]["enum"], json!(["shadow", "suspended", "shadowConfirmEffect", "effect"]));
+        assert!(v["required"].as_array().unwrap().iter().any(|r| r == "breathe"));
     }
 
     #[test]
     fn tls_on_demands_a_secret_name() {
         let v = schema();
-        let rule = &v["allOf"][2];
+        let rule = &v["allOf"][1];
         assert_eq!(
             rule["then"]["properties"]["cache"]["properties"]["tls"]["required"],
             json!(["secretName"])

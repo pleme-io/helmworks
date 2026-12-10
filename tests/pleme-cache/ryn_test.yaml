@@ -124,13 +124,14 @@ tests:
       - failedTemplate:
           errorPattern: image/repository
 
-  - it: refuses a password switch with no Secret
-    template: templates/guards.yaml
+  - it: derives the Secret name from the release when none is given
+    template: templates/statefulset.yaml
     set:
       cache.password.secretName: ""
     asserts:
-      - failedTemplate:
-          errorPattern: cache/password/secretName
+      - equal:
+          path: spec.template.spec.volumes[?(@.name == "credentials")].secret.secretName
+          value: kensa-valkey-auth
 
   - it: refuses TLS with no Secret
     template: templates/guards.yaml

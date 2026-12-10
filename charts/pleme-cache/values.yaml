@@ -3,14 +3,9 @@
 
 enabled: true
 
-# -- image: the upstream default keeps existing consumers (super-cache-ci, supacharge-cache) rendering.
-# Distroless target: ghcr.io/pleme-io/hardened-valkey (pleme-io/hardened-images, distroless-glibc, no shell,
-# entrypoint valkey-server, state dir /data, uid 65532). Override image.repository and image.tag with that
-# pair once the cluster registry serves it; ryn runs the same build as a `nix:` store path (examples/kensa-valkey.yaml).
-# cache.password.delivery include needs no shell in the image; delivery init does.
 image:
-  repository: valkey/valkey
-  tag: "8-alpine"
+  repository: ghcr.io/pleme-io/hardened-valkey
+  tag: "9.2.2"
   pullPolicy: IfNotPresent
 
 imagePullSecrets: []
@@ -37,8 +32,8 @@ cache:
   maxmemoryPolicy: allkeys-lru
   # -- Password configuration
   password:
-    enabled: false
-    # -- Existing Secret; the chart renders no password and no Secret
+    enabled: true
+    # -- Existing Secret; the chart renders no password and no Secret. Empty selects <fullname>-auth
     secretName: ""
     # -- Secret key holding the bare password (client side, exporter, init delivery)
     key: password
@@ -80,8 +75,7 @@ exporter:
       cpu: 50m
       memory: 32Mi
 
-command:
-  - valkey-server
+command: []
 
 env: []
 volumeMounts: []
@@ -111,6 +105,19 @@ tolerations: []
 affinity: {}
 priorityClassName: ""
 
+breathe:
+  enabled: true
+  mode: shadow
+  postureRef: ""
+  memory:
+    enabled: true
+    floor: "128Mi"
+    ceiling: "1Gi"
+  cpu:
+    enabled: false
+    floor: "50m"
+    ceiling: "1000m"
+
 serviceMonitor:
   enabled: true
   interval: 30s
@@ -139,9 +146,9 @@ startupProbe:
   enabled: false
 podSecurityContext:
   runAsNonRoot: true
-  runAsUser: 999
-  runAsGroup: 999
-  fsGroup: 999
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
 securityContext:
   allowPrivilegeEscalation: false
   readOnlyRootFilesystem: true

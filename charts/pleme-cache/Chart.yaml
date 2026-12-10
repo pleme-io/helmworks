@@ -1,9 +1,9 @@
 apiVersion: v2
 name: pleme-cache
-description: Application chart for Valkey/Redis cache StatefulSets
+description: Valkey cache StatefulSet on pleme-lib, hardened 9.2.2 image, cache-only, auth on
 type: application
-version: 0.2.3
-appVersion: "1.0.0"
+version: 0.3.0
+appVersion: "9.2.2"
 dependencies:
   - name: pleme-lib
     version: ">=0.18.0"

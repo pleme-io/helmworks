@@ -46,6 +46,7 @@ data:
     maxmemory {{ .Values.cache.maxmemory | default "256mb" }}
     maxmemory-policy {{ .Values.cache.maxmemoryPolicy | default "allkeys-lru" }}
     {{- if .Values.cache.persistence.enabled }}
+    dir /data
     appendonly yes
     appendfilename "appendonly.aof"
     appendfsync {{ .Values.cache.persistence.appendfsync | default "everysec" }}

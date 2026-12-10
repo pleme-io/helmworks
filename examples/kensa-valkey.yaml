@@ -41,8 +41,8 @@ networkPolicy:
             - port: 6379
               protocol: TCP
 
-# Distroless image (pleme-io/hardened-images, valkeyPkg): the chart default stays upstream so existing
-# consumers keep rendering. ryn runs the hardened build as a nix closure, set in nodes/ryn/default.nix:
+# The chart default is ghcr.io/pleme-io/hardened-valkey:9.2.2 (pleme-io/hardened-images, valkeyPinnedPkg).
+# ryn runs the hardened build as a nix closure, set in nodes/ryn/default.nix:
 #
 #   pleme.engenho.helm.releases.kensa-valkey = {
 #     chart = "${inputs.helmworks-src}/charts/pleme-cache";
@@ -53,4 +53,3 @@ networkPolicy:
 #     };
 #   };
 #
-# A registry cluster sets image.repository: ghcr.io/pleme-io/hardened-valkey and image.tag to the published tag.
