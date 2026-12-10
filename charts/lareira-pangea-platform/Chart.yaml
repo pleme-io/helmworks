@@ -18,7 +18,7 @@ description: |
   PangeaDashboard CRs so the platform chart stands alone (per
   pangea-operator/docs/DASHBOARD-AS-CODE.md).
 type: application
-version: 0.2.2
+version: 0.3.0
 appVersion: "0.8.25"
 keywords: [pangea, operator, iac, crd, dashboard, workspace, lareira, platform]
 maintainers:

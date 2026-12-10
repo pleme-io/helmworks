@@ -113,6 +113,19 @@ namespaces: []
 #         labels: {}                       # optional extra metadata.labels
 workspaces: []
 
+templateDefaults:
+  destroyProtection: true
+  defaultDecision: autoApply
+  policies:
+    - name: destruction-is-never-automatic
+      decision: refuse
+      match:
+        actions: [delete, replace]
+    - name: additive-and-in-place-converge
+      decision: autoApply
+      match:
+        actions: [create, update]
+
 # ── dashboards: → PangeaDashboard (namespaced) ──────────────────────────
 # Dashboard-as-code. Each entry is one Grafana dashboard, declared as inline
 # Pangea Ruby that calls a Pangea::Dashboards::Library mixin (or a raw Ruby

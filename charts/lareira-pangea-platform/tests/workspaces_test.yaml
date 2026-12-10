@@ -300,3 +300,58 @@ tests:
       - equal:
           path: metadata.labels["pleme.io/pangea-kind"]
           value: template
+
+  - it: gives a template that declares no posture the house posture
+    set:
+      workspaces:
+        - name: estate
+          source: {}
+          templates:
+            - name: root
+              pangeaNamespace: estate
+              source:
+                inline: "{}"
+    documentIndex: 1
+    asserts:
+      - equal:
+          path: spec.destroyProtection
+          value: true
+      - equal:
+          path: spec.defaultDecision
+          value: autoApply
+      - equal:
+          path: spec.policies[0].decision
+          value: refuse
+      - equal:
+          path: spec.policies[0].match.actions
+          value: [delete, replace]
+      - equal:
+          path: spec.policies[1].decision
+          value: autoApply
+      - equal:
+          path: spec.policies[1].match.actions
+          value: [create, update]
+
+  - it: keeps an explicit opt-in to approval or no protection
+    set:
+      workspaces:
+        - name: estate
+          source: {}
+          templates:
+            - name: root
+              pangeaNamespace: estate
+              source:
+                inline: "{}"
+              destroyProtection: false
+              defaultDecision: requireApproval
+              policies: []
+    documentIndex: 1
+    asserts:
+      - equal:
+          path: spec.destroyProtection
+          value: false
+      - equal:
+          path: spec.defaultDecision
+          value: requireApproval
+      - notExists:
+          path: spec.policies

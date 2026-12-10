@@ -91,9 +91,7 @@ spec:
   {{- with $tpl.refreshInterval }}
   refreshInterval: {{ . | quote }}
   {{- end }}
-  {{- if hasKey $tpl "destroyProtection" }}
-  destroyProtection: {{ $tpl.destroyProtection }}
-  {{- end }}
+  destroyProtection: {{ ternary $tpl.destroyProtection $root.Values.templateDefaults.destroyProtection (hasKey $tpl "destroyProtection") }}
   {{- with $tpl.executor }}
   executor: {{ . | quote }}
   {{- end }}
@@ -109,11 +107,11 @@ spec:
   complianceProfiles:
     {{- toYaml . | nindent 4 }}
   {{- end }}
-  {{- with $tpl.policies }}
+  {{- with (ternary $tpl.policies $root.Values.templateDefaults.policies (hasKey $tpl "policies")) }}
   policies:
     {{- toYaml . | nindent 4 }}
   {{- end }}
-  {{- with $tpl.defaultDecision }}
+  {{- with (default $root.Values.templateDefaults.defaultDecision $tpl.defaultDecision) }}
   defaultDecision: {{ . | quote }}
   {{- end }}
   {{- with $tpl.settlingPolicy }}
