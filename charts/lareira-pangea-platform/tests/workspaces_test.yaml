@@ -362,6 +362,9 @@ tests:
           path: spec.destroyProtection
           value: true
       - equal:
+          path: spec.autoApprove
+          value: true
+      - equal:
           path: spec.defaultDecision
           value: autoApply
       - equal:

@@ -114,6 +114,7 @@ namespaces: []
 workspaces: []
 
 templateDefaults:
+  autoApprove: true
   destroyProtection: true
   defaultDecision: autoApply
   policies:

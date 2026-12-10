@@ -91,9 +91,7 @@ spec:
   variables:
     {{- toYaml . | nindent 4 }}
   {{- end }}
-  {{- if hasKey $tpl "autoApprove" }}
-  autoApprove: {{ $tpl.autoApprove }}
-  {{- end }}
+  autoApprove: {{ ternary $tpl.autoApprove $root.Values.templateDefaults.autoApprove (hasKey $tpl "autoApprove") }}
   {{- with $tpl.refreshInterval }}
   refreshInterval: {{ . | quote }}
   {{- end }}
