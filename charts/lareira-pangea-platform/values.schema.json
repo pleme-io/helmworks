@@ -190,6 +190,8 @@
                 "planPosture": { "type": "string", "enum": ["apply", "proof"] },
                 "approvedPlanHash": { "type": "string" },
                 "cleanProofApplies": { "type": "boolean" },
+                "outputPublication": { "type": "string", "enum": ["stateRow", "declared"] },
+                "lifecycle": { "type": "string", "enum": ["ephemeral", "persistent"] },
                 "secretVariables": {
                   "type": "array",
                   "items": { "type": "object", "additionalProperties": true }

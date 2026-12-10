@@ -74,6 +74,12 @@ spec:
   {{- if hasKey $tpl "cleanProofApplies" }}
   cleanProofApplies: {{ $tpl.cleanProofApplies }}
   {{- end }}
+  {{- with $tpl.outputPublication }}
+  outputPublication: {{ . | quote }}
+  {{- end }}
+  {{- with $tpl.lifecycle }}
+  lifecycle: {{ . | quote }}
+  {{- end }}
   {{- with $tpl.secretVariables }}
   secretVariables:
     {{- toYaml . | nindent 4 }}

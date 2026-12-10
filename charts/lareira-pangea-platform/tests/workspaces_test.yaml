@@ -252,6 +252,47 @@ tests:
           path: spec.secretVariables[0].valueFrom.secretKeyRef.key
           value: token
 
+  - it: passes outputPublication, lifecycle and importPolicy.adoptOnAlreadyExists through
+    set:
+      workspaces:
+        - name: estate
+          source: {}
+          templates:
+            - name: keys
+              pangeaNamespace: estate
+              source:
+                inline: "{}"
+              outputPublication: declared
+              lifecycle: persistent
+              importPolicy:
+                autoOnConflict: false
+                adoptOnAlreadyExists: true
+    documentIndex: 1
+    asserts:
+      - equal:
+          path: spec.outputPublication
+          value: declared
+      - equal:
+          path: spec.lifecycle
+          value: persistent
+      - equal:
+          path: spec.importPolicy.adoptOnAlreadyExists
+          value: true
+
+  - it: refuses an outputPublication or lifecycle the operator does not serve
+    set:
+      workspaces:
+        - name: estate
+          source: {}
+          templates:
+            - name: keys
+              pangeaNamespace: estate
+              source:
+                inline: "{}"
+              lifecycle: forever
+    asserts:
+      - failedTemplate: {}
+
   - it: omits the posture fields when a template does not set them
     set:
       workspaces:
@@ -272,6 +313,10 @@ tests:
           path: spec.dialect
       - notExists:
           path: spec.importHints
+      - notExists:
+          path: spec.outputPublication
+      - notExists:
+          path: spec.lifecycle
       - notExists:
           path: metadata.annotations
 
