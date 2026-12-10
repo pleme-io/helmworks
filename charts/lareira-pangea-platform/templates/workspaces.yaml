@@ -22,6 +22,10 @@ metadata:
   name: {{ $ws.name }}
   labels:
     {{- include "lareira-pangea-platform.crLabels" (dict "root" $root "kind" "workspace" "own" $ws.labels) | nindent 4 }}
+  {{- with $ws.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   source:
     {{- toYaml $ws.source | nindent 4 }}
@@ -32,6 +36,9 @@ spec:
   {{- with $ws.policy }}
   policy:
     {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $ws.maxConcurrentLeaves }}
+  maxConcurrentLeaves: {{ . }}
   {{- end }}
   suspend: {{ $ws.suspend | default false }}
 {{- range $tpl := ($ws.templates | default list) }}

@@ -172,6 +172,37 @@ tests:
       - isKind:
           of: WorkspaceCatalog
 
+  - it: passes the catalog's annotations and leaf cap through
+    set:
+      workspaces:
+        - name: estate
+          source: {}
+          maxConcurrentLeaves: 4
+          annotations:
+            pangea.pleme.io/migrate-from: root
+    documentIndex: 0
+    asserts:
+      - isKind:
+          of: WorkspaceCatalog
+      - equal:
+          path: metadata.annotations["pangea.pleme.io/migrate-from"]
+          value: root
+      - equal:
+          path: spec.maxConcurrentLeaves
+          value: 4
+
+  - it: omits the catalog's annotations and leaf cap when unset
+    set:
+      workspaces:
+        - name: estate
+          source: {}
+    documentIndex: 0
+    asserts:
+      - notExists:
+          path: metadata.annotations
+      - notExists:
+          path: spec.maxConcurrentLeaves
+
   - it: passes the proof posture, plan approval, dialect and leaf annotation through
     set:
       workspaces:

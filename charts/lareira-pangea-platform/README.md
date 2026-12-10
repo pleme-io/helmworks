@@ -96,6 +96,8 @@ cascade (gem → workspace → template → resource).
 | `requiredGems` | | gems that must reach `Loaded` before templates advance past `Verified` |
 | `policy` | | `WorkspacePolicy` — `driftReaction`, `settlingPolicy`, `approvalRouting`, `reactive` |
 | `suspend` / `labels` | | |
+| `annotations` | | catalog `metadata.annotations`, e.g. `pangea.pleme.io/migrate-from: <fat template>` to move a suspended fat template's state into the declared leaves |
+| `maxConcurrentLeaves` | | `spec.maxConcurrentLeaves`: leaves of this workspace planning or applying at once |
 | `templates[]` | | child `InfrastructureTemplate`s (below) |
 
 `workspaces[].templates[]`:
