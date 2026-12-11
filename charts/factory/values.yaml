@@ -30,6 +30,7 @@ programs:
   factory-socket: { enabled: false }
   factory-socket-session: { enabled: false, schedule: "*/15 * * * *" }
   factory-regen: { enabled: false }
+  factory-research: { enabled: false }
 
 # Each program takes:
 #   unit       the rendered unit file (required when enabled)
