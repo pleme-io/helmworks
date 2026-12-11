@@ -12,5 +12,5 @@ description: |
   "No changes" against the live estate: typed datadog_monitor with a lifecycle
   block ignoring new_host_delay, and datadog_dashboard_json for dashboards.
 type: application
-version: 0.1.0
+version: 0.1.1
 appVersion: "1.0.0"

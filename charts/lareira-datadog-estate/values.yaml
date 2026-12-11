@@ -16,7 +16,7 @@ workspace:
 # a visible error.
 adoption:
   destroyProtection: true
-  defaultDecision: requireApproval
+  defaultDecision: autoApply
   refreshInterval: 30m
 
 credentials:
