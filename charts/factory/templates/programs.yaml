@@ -1,0 +1,12 @@
+{{- $ns := default .Release.Namespace .Values.namespace }}
+{{- range $name, $p := .Values.programs }}
+{{- if $p.enabled }}
+{{- $args := dict "name" $name "namespace" $ns "unit" (required (printf "programs.%s.unit is required when it is enabled" $name) $p.unit) "package" (required "engenho.package is required" $.Values.engenho.package) "user" $p.user "group" $p.group "slice" $p.slice "resources" $p.resources }}
+---
+{{- if $p.schedule }}
+{{ include "engenho-unit.cronjob" (merge $args (dict "schedule" $p.schedule "node" $.Values.node)) }}
+{{- else }}
+{{ include "engenho-unit.daemonset" $args }}
+{{- end }}
+{{- end }}
+{{- end }}

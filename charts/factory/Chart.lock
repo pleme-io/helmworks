@@ -1,0 +1,6 @@
+dependencies:
+- name: engenho-unit
+  repository: file://../engenho-unit
+  version: 0.2.0
+digest: sha256:3c3c744619ca1fb1500895f474367b21d5897e471309c13ccf6169939ba3b588
+generated: "2026-12-10T22:15:40.340854-03:00"

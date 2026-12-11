@@ -1,0 +1,138 @@
+suite: factory programs
+templates:
+  - templates/programs.yaml
+release:
+  name: factory
+  namespace: default
+values:
+  - ../ci/live-values.yaml
+tests:
+  - it: renders nothing with every program off
+    set:
+      programs.factory-intake-gate.enabled: false
+      programs.factory-intake-source.enabled: false
+      programs.factory-judge.enabled: false
+      programs.factory-orchestrate.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders today's four lifted programs as the DaemonSets that run now, and nothing for the rest
+    asserts:
+      - hasDocuments:
+          count: 4
+      - isKind:
+          of: DaemonSet
+      - containsDocument:
+          kind: DaemonSet
+          apiVersion: apps/v1
+          any: true
+          name: factory-intake-gate
+      - containsDocument:
+          kind: DaemonSet
+          apiVersion: apps/v1
+          any: true
+          name: factory-intake-source
+      - containsDocument:
+          kind: DaemonSet
+          apiVersion: apps/v1
+          any: true
+          name: factory-judge
+      - containsDocument:
+          kind: DaemonSet
+          apiVersion: apps/v1
+          any: true
+          name: factory-orchestrate
+
+  - it: a program renders exactly the live object - labels, annotations, image, command, no new fields
+    documentSelector:
+      path: metadata.name
+      value: factory-judge
+    asserts:
+      - equal:
+          path: metadata.labels
+          value:
+            app.kubernetes.io/name: factory-judge
+      - equal:
+          path: spec.template.metadata
+          value:
+            annotations:
+              kakoi.pleme.io/root: "unit-run starts as root to become the unit's own account"
+            labels:
+              app.kubernetes.io/name: factory-judge
+      - equal:
+          path: spec.template.spec.containers[0].command
+          value:
+            - /nix/store/k2mb6x2p27zv6j1inqcakazcba9p62l3-rust_engenho-0.53.197-x86_64-unknown-linux-musl/bin/engenho
+            - unit-run
+            - --unit
+            - /nix/store/ah3xfc2y73wmxz4z8zajdjgdxmr5w8vd-unit-factory-judge.service/factory-judge.service
+            - --user
+            - factory-judge
+            - --group
+            - factory-judge
+      - notExists:
+          path: spec.template.spec.containers[0].resources
+
+  - it: a program switched off renders nothing for it while its siblings stay
+    set:
+      programs.factory-judge.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 3
+      - notEqual:
+          path: metadata.name
+          value: factory-judge
+
+  - it: regen is placed in its slice with the unit's limits
+    set:
+      programs.factory-regen:
+        enabled: true
+        unit: /nix/store/00000000000000000000000000000000-unit-factory-regen.service/factory-regen.service
+        slice: system-build.slice
+        resources:
+          limits:
+            memory: 4Gi
+    documentSelector:
+      path: metadata.name
+      value: factory-regen
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["engenho.pleme.io/slice"]
+          value: system-build.slice
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: 4Gi
+
+  - it: the session mint is a CronJob on its schedule pinned to the node
+    set:
+      node: plo
+      programs.factory-socket-session:
+        enabled: true
+        schedule: "*/15 * * * *"
+        unit: /nix/store/00000000000000000000000000000000-unit-factory-socket-session.service/factory-socket-session.service
+    documentSelector:
+      path: metadata.name
+      value: factory-socket-session
+    asserts:
+      - isKind:
+          of: CronJob
+      - equal:
+          path: spec.schedule
+          value: "*/15 * * * *"
+      - equal:
+          path: spec.concurrencyPolicy
+          value: Forbid
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.nodeName
+          value: plo
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.restartPolicy
+          value: OnFailure
+
+  - it: an enabled program without a unit is refused
+    set:
+      programs.factory-socket.enabled: true
+    asserts:
+      - failedTemplate:
+          errorMessage: programs.factory-socket.unit is required when it is enabled

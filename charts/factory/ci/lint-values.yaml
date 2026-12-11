@@ -1,0 +1,7 @@
+engenho:
+  package: /nix/store/00000000000000000000000000000000-engenho
+programs:
+  factory-judge:
+    enabled: true
+    unit: /nix/store/00000000000000000000000000000000-unit-factory-judge.service/factory-judge.service
+    user: factory-judge

@@ -1,0 +1,44 @@
+# factory — every factory program as one release on engenho.
+#
+# A program is a rendered systemd unit (`unit`, a store path) that
+# `engenho unit-run` runs as the unit's own account. Each program is switched
+# on by `programs.<name>.enabled`; switched off it renders nothing, and the
+# switch stays in this file. A program with a `schedule` is a oneshot run as a
+# CronJob; every other program is a DaemonSet.
+#
+# The workload shape comes from the engenho-unit chart's templates
+# (`engenho-unit.daemonset`, `engenho-unit.cronjob`), so a program renders the
+# same object engenho-unit renders for one unit.
+
+engenho:
+  # The engenho closure, /nix/store/…-engenho. The image is `nix:<package>`.
+  package: ""
+
+# The node a scheduled program's pod is pinned to (spec.nodeName).
+node: ""
+
+# The namespace every program is declared in. Empty: the release namespace.
+namespace: ""
+
+programs:
+  factory-orchestrate: { enabled: false }
+  factory-judge: { enabled: false }
+  factory-announce: { enabled: false }
+  factory-observe: { enabled: false }
+  factory-intake-gate: { enabled: false }
+  factory-intake-source: { enabled: false }
+  factory-socket: { enabled: false }
+  factory-socket-session: { enabled: false, schedule: "*/15 * * * *" }
+  factory-regen: { enabled: false }
+
+# Each program takes:
+#   unit       the rendered unit file (required when enabled)
+#   user       run as this account (required for a DynamicUser unit)
+#   group      run as this group, default user
+#   slice      the systemd slice engenho places the pod in (annotation
+#              engenho.pleme.io/slice); empty places it nowhere new
+#   resources  limits, from the unit's MemoryMax and CPUQuota
+#   schedule   a cron schedule: the program is a oneshot CronJob
+
+engenho-unit:
+  render: false

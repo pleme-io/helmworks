@@ -32,3 +32,8 @@ engenho:
 # `user`.
 user: ""
 group: ""
+
+# Render this chart's own DaemonSet. An umbrella chart that depends on this
+# chart for its `engenho-unit.daemonset` template sets it false and renders
+# each of its programs through that template instead.
+render: true

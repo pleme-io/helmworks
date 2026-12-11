@@ -59,3 +59,10 @@ tests:
       - equal:
           path: metadata.name
           value: factory-judge
+
+  - it: render false renders nothing, for an umbrella chart that uses only the template
+    set:
+      render: false
+    asserts:
+      - hasDocuments:
+          count: 0

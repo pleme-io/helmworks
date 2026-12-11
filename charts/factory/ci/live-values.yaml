@@ -1,0 +1,16 @@
+engenho:
+  package: /nix/store/k2mb6x2p27zv6j1inqcakazcba9p62l3-rust_engenho-0.53.197-x86_64-unknown-linux-musl
+programs:
+  factory-intake-gate:
+    enabled: true
+    unit: /nix/store/9iyv7v23f13lx199j7y2l5drv3j6cc69-unit-factory-intake-gate.service/factory-intake-gate.service
+  factory-intake-source:
+    enabled: true
+    unit: /nix/store/6yqb9j8blxyfndr194hynmad9xvl2r28-unit-factory-intake-source.service/factory-intake-source.service
+  factory-judge:
+    enabled: true
+    unit: /nix/store/ah3xfc2y73wmxz4z8zajdjgdxmr5w8vd-unit-factory-judge.service/factory-judge.service
+    user: factory-judge
+  factory-orchestrate:
+    enabled: true
+    unit: /nix/store/jxw5j473wgafb00wpxcyzbp3inhfs5vd-unit-factory-orchestrate.service/factory-orchestrate.service
