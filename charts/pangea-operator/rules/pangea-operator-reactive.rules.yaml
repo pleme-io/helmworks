@@ -215,6 +215,24 @@ groups:
         annotations:
           summary: "{{ $labels.namespace }}/{{ $labels.workspace }} has {{ $value }} leaves out of Ready for over 2h"
           remedy: "page: the parent status.leaves names them; read each leaf's phase and status.pass (a Drifted leaf waits for approval when autoApprove is false)"
+      - alert: PangeaRouterLeafAwaitingApproval
+        expr: pangea_template_phase_age_seconds{workspace=~"(roteador|repetidor)-.+"} > 900 and on (template, namespace, workspace) pangea_template_awaiting_approval == 1
+        for: 1m
+        labels:
+          severity: warning
+          remedy_mode: page
+        annotations:
+          summary: "router leaf {{ $labels.namespace }}/{{ $labels.template }} holds a proven plan for approval for {{ $value | humanizeDuration }}: the router or its declaration changed"
+          remedy: "page: read the Healthy condition (reason AwaitingPlanApproval names each pending change and the plan hash); the operator approves with spec.approvedPlanHash or undoes the change on the router; never apply by hand"
+      - alert: PangeaRouterLeafNotReady
+        expr: pangea_template_phase{phase!="Ready",workspace=~"(roteador|repetidor)-.+"} == 1 and on (template, namespace, workspace) pangea_template_phase_age_seconds > 900 unless on (template, namespace, workspace) pangea_template_awaiting_approval == 1
+        for: 1m
+        labels:
+          severity: warning
+          remedy_mode: page
+        annotations:
+          summary: "router leaf {{ $labels.namespace }}/{{ $labels.template }} has been {{ $labels.phase }} for over 15m"
+          remedy: "page: read the Healthy condition and status.lastEscalationReason, then status.pass and status.lastError; a Stalled pass names its wedge state"
       - alert: PangeaWorkspaceLeavesUnlabeled
         expr: pangea_workspace_leaves_unlabeled > 0
         for: 6h

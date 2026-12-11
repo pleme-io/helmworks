@@ -747,3 +747,66 @@ tests:
         groupname: pangea-operator-sync
         alertname: PangeaOperatorMetricsAbsent
         exp_alerts: []
+  - name: a router leaf holding a proven plan for approval past 15m pages with its cause
+    interval: 1m
+    input_series:
+      - series: pangea_template_phase_age_seconds{template="roteador-lab-firewall",namespace="default",workspace="roteador-lab"}
+        values: 600+60x20
+      - series: pangea_template_awaiting_approval{template="roteador-lab-firewall",namespace="default",workspace="roteador-lab"}
+        values: 1x20
+      - series: pangea_template_phase{template="roteador-lab-firewall",namespace="default",workspace="roteador-lab",phase="Planning"}
+        values: 1x20
+    alert_rule_test:
+      - eval_time: 4m
+        groupname: pangea-operator-sync
+        alertname: PangeaRouterLeafAwaitingApproval
+        exp_alerts: []
+      - eval_time: 10m
+        groupname: pangea-operator-sync
+        alertname: PangeaRouterLeafAwaitingApproval
+        exp_alerts:
+          - exp_labels:
+              template: roteador-lab-firewall
+              namespace: default
+              workspace: roteador-lab
+              severity: warning
+              remedy_mode: page
+            exp_annotations:
+              summary: "router leaf default/roteador-lab-firewall holds a proven plan for approval for 20m 0s: the router or its declaration changed"
+              remedy: "page: read the Healthy condition (reason AwaitingPlanApproval names each pending change and the plan hash); the operator approves with spec.approvedPlanHash or undoes the change on the router; never apply by hand"
+      - eval_time: 10m
+        groupname: pangea-operator-sync
+        alertname: PangeaRouterLeafNotReady
+        exp_alerts: []
+  - name: a router leaf out of Ready past 15m for any other cause pages with its phase
+    interval: 1m
+    input_series:
+      - series: pangea_template_phase_age_seconds{template="roteador-lab-firewall",namespace="default",workspace="roteador-lab"}
+        values: 600+60x20
+      - series: pangea_template_awaiting_approval{template="roteador-lab-firewall",namespace="default",workspace="roteador-lab"}
+        values: 0x20
+      - series: pangea_template_phase{template="roteador-lab-firewall",namespace="default",workspace="roteador-lab",phase="Planning"}
+        values: 1x20
+      - series: pangea_template_phase{template="roteador-lab-dhcp",namespace="default",workspace="roteador-lab",phase="Ready"}
+        values: 1x20
+      - series: pangea_template_phase_age_seconds{template="roteador-lab-dhcp",namespace="default",workspace="roteador-lab"}
+        values: 99999x20
+      - series: pangea_template_phase{template="eks-kms",namespace="default",workspace="cloud",phase="Planning"}
+        values: 1x20
+      - series: pangea_template_phase_age_seconds{template="eks-kms",namespace="default",workspace="cloud"}
+        values: 99999x20
+    alert_rule_test:
+      - eval_time: 10m
+        groupname: pangea-operator-sync
+        alertname: PangeaRouterLeafNotReady
+        exp_alerts:
+          - exp_labels:
+              template: roteador-lab-firewall
+              namespace: default
+              workspace: roteador-lab
+              phase: Planning
+              severity: warning
+              remedy_mode: page
+            exp_annotations:
+              summary: "router leaf default/roteador-lab-firewall has been Planning for over 15m"
+              remedy: "page: read the Healthy condition and status.lastEscalationReason, then status.pass and status.lastError; a Stalled pass names its wedge state"
