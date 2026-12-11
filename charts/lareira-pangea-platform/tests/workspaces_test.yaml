@@ -369,16 +369,12 @@ tests:
           value: autoApply
       - equal:
           path: spec.policies[0].decision
-          value: refuse
-      - equal:
-          path: spec.policies[0].match.actions
-          value: [delete, replace]
-      - equal:
-          path: spec.policies[1].decision
           value: autoApply
       - equal:
-          path: spec.policies[1].match.actions
-          value: [create, update]
+          path: spec.policies[0].match.actions
+          value: [create, update, replace]
+      - notExists:
+          path: spec.policies[1]
 
   - it: keeps an explicit opt-in to approval or no protection
     set:

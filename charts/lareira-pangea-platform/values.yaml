@@ -118,14 +118,10 @@ templateDefaults:
   destroyProtection: true
   defaultDecision: autoApply
   policies:
-    - name: destruction-is-never-automatic
-      decision: refuse
-      match:
-        actions: [delete, replace]
-    - name: additive-and-in-place-converge
+    - name: converge-create-update-replace
       decision: autoApply
       match:
-        actions: [create, update]
+        actions: [create, update, replace]
 
 # ── dashboards: → PangeaDashboard (namespaced) ──────────────────────────
 # Dashboard-as-code. Each entry is one Grafana dashboard, declared as inline
