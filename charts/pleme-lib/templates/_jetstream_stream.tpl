@@ -249,7 +249,7 @@ data:
       "max_msgs": {{ default -1 $cfg.maxMsgs }},
       "max_msgs_per_subject": {{ default -1 $cfg.maxMsgsPerSubject }},
       "max_bytes": {{ include "pleme-lib.bytes" (default "-1" $cfg.maxBytes) }},
-      "max_msg_size": -1,
+      "max_msg_size": {{ include "pleme-lib.bytes" (default "-1" $cfg.maxMsgSize) }},
       "max_age": {{ include "pleme-lib.duration-ns" (default "0s" $cfg.maxAge) }},
       "duplicate_window": {{ include "pleme-lib.duration-ns" (default "0s" $cfg.duplicateWindow) }},
       "discard": {{ default "old" $cfg.discard | quote }}
@@ -347,6 +347,14 @@ spec:
       {{- end }}
       {{- with ($ctx.Values).podSecurityContext }}
       securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with (($ctx.Values.jetstreamInit).nodeSelector) }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with (($ctx.Values.jetstreamInit).tolerations) }}
+      tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       containers:

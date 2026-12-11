@@ -620,3 +620,53 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "authSecret or credsSecret, not both"
+
+  - it: the init Job takes a nodeSelector and tolerations, so it can land on a carved pool
+    documentIndex: 1
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        streams:
+          AUDIT: { subjects: ["audit.events.>"], retention: limits, storage: file }
+      jetstreamInit:
+        nodeSelector: { spine.lab/pool: spine-load }
+        tolerations:
+          - { key: spine.lab/load, operator: Equal, value: "true", effect: NoSchedule }
+    asserts:
+      - isKind:
+          of: Job
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value: { spine.lab/pool: spine-load }
+      - equal:
+          path: spec.template.spec.tolerations
+          value:
+            - { key: spine.lab/load, operator: Equal, value: "true", effect: NoSchedule }
+
+  - it: unset, the init Job carries no nodeSelector or tolerations
+    documentIndex: 1
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        streams:
+          AUDIT: { subjects: ["audit.events.>"], retention: limits, storage: file }
+    asserts:
+      - notExists:
+          path: spec.template.spec.nodeSelector
+      - notExists:
+          path: spec.template.spec.tolerations
+
+  - it: maxMsgSize reaches the stream JSON as bytes
+    documentIndex: 0
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        streams:
+          AUDIT: { subjects: ["audit.events.>"], retention: limits, storage: file, maxMsgSize: 1MB }
+    asserts:
+      - matchRegex:
+          path: data["stream-AUDIT.json"]
+          pattern: '"max_msg_size": 1048576,'
