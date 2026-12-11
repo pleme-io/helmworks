@@ -209,6 +209,88 @@ oci
 {{- fail (printf "pleme-nats: server.systemAccount %q is not a key of server.accounts" .) }}
 {{- end }}
 {{- end }}
+{{- include "pleme-nats.validatePermissions" . }}
+{{- end }}
+
+{{- define "pleme-nats.validatePermissions" -}}
+{{- $perms := .Values.server.permissions | default dict -}}
+{{- if $perms.enabled }}
+{{- $roles := $perms.roles | default dict -}}
+{{- range $rname, $role := $roles }}
+{{- $kind := toString $role.kind }}
+{{- if not (has $kind (list "producer" "sink" "observer" "admin")) }}
+{{- fail (printf "pleme-nats: server.permissions.roles.%s.kind %q is not one of producer|sink|observer|admin" $rname $kind) }}
+{{- end }}
+{{- if ne $kind "admin" }}
+{{- if not (regexMatch "^[^.*>/\\\\\\s]+$" (toString ($role.stream | default ""))) }}
+{{- fail (printf "pleme-nats: server.permissions.roles.%s needs stream, a JetStream stream name" $rname) }}
+{{- end }}
+{{- end }}
+{{- if eq $kind "producer" }}
+{{- if not $role.subjects }}
+{{- fail (printf "pleme-nats: server.permissions.roles.%s (producer) needs subjects to publish to" $rname) }}
+{{- end }}
+{{- range $subject := $role.subjects }}
+{{- if or (has (toString $subject) (list ">" "*" "*.>")) (hasPrefix "$" (toString $subject)) (hasPrefix "_INBOX" (toString $subject)) }}
+{{- fail (printf "pleme-nats: server.permissions.roles.%s (producer) subject %q reaches the system, JetStream API or inbox subjects; a producer publishes only to its stream's subjects" $rname (toString $subject)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if eq $kind "sink" }}
+{{- if not $role.durables }}
+{{- fail (printf "pleme-nats: server.permissions.roles.%s (sink) needs durables, the consumers it pulls from" $rname) }}
+{{- end }}
+{{- range $durable := $role.durables }}
+{{- if not (regexMatch "^[^.*>/\\\\\\s]+$" (toString $durable)) }}
+{{- fail (printf "pleme-nats: server.permissions.roles.%s (sink) durable %q may not contain '.', '*', '>', '/', '\\' or whitespace" $rname (toString $durable)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range $aname, $acct := (.Values.server.accounts | default dict) }}
+{{- if ne $aname (toString $.Values.server.systemAccount) }}
+{{- range $i, $u := ($acct.users | default list) }}
+{{- if not $u.role }}
+{{- fail (printf "pleme-nats: server.permissions.enabled needs a role on server.accounts.%s.users[%d]; a user without one would hold every permission" $aname $i) }}
+{{- end }}
+{{- if not (hasKey $roles (toString $u.role)) }}
+{{- fail (printf "pleme-nats: server.accounts.%s.users[%d].role %q is not a key of server.permissions.roles" $aname $i (toString $u.role)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{- define "pleme-nats.subjectList" -}}
+{{- $quoted := list -}}
+{{- range . }}{{- $quoted = append $quoted (printf "%q" (toString .)) -}}{{- end -}}
+[{{ join ", " $quoted }}]
+{{- end }}
+
+{{- define "pleme-nats.rolePermissions" -}}
+{{- $kind := toString .kind -}}
+{{- $stream := toString (.stream | default "") -}}
+{{- $sub := list (printf "%s.>" (.inboxPrefix | default "_INBOX")) -}}
+{{- $pub := list -}}
+{{- if eq $kind "admin" -}}
+{{- $pub = list ">" -}}
+{{- $sub = list ">" -}}
+{{- else -}}
+{{- if eq $kind "producer" -}}
+{{- $pub = concat $pub .subjects -}}
+{{- end -}}
+{{- $pub = concat $pub (list "$JS.API.INFO" (printf "$JS.API.STREAM.INFO.%s" $stream)) -}}
+{{- if eq $kind "sink" -}}
+{{- range $d := .durables -}}
+{{- $pub = concat $pub (list (printf "$JS.API.CONSUMER.INFO.%s.%s" $stream $d) (printf "$JS.API.CONSUMER.MSG.NEXT.%s.%s" $stream $d) (printf "$JS.ACK.%s.%s.>" $stream $d)) -}}
+{{- if $.createDurables -}}
+{{- $pub = concat $pub (list (printf "$JS.API.CONSUMER.CREATE.%s.%s" $stream $d) (printf "$JS.API.CONSUMER.CREATE.%s.%s.>" $stream $d) (printf "$JS.API.CONSUMER.DURABLE.CREATE.%s.%s" $stream $d)) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{ publish: { allow: {{ include "pleme-nats.subjectList" $pub }} }, subscribe: { allow: {{ include "pleme-nats.subjectList" $sub }} } }
 {{- end }}
 
 {{- define "pleme-nats.accountsEnv" -}}
@@ -245,10 +327,14 @@ accounts {
     {{- end }}
     users: [
       {{- range $i, $u := ($acct.users | default list) }}
+      {{- $perm := "" }}
+      {{- if and $.Values.server.permissions.enabled $u.role }}
+      {{- $perm = printf ", permissions: %s" (include "pleme-nats.rolePermissions" (index $.Values.server.permissions.roles $u.role)) }}
+      {{- end }}
       {{- if $u.nkey }}
-      { nkey: {{ $u.nkey }} }
+      { nkey: {{ $u.nkey }}{{ $perm }} }
       {{- else }}
-      { user: {{ $u.user | quote }}, password: ${{ include "pleme-nats.accountEnvName" (dict "account" $name "index" $i) }} }
+      { user: {{ $u.user | quote }}, password: ${{ include "pleme-nats.accountEnvName" (dict "account" $name "index" $i) }}{{ $perm }} }
       {{- end }}
       {{- end }}
     ]

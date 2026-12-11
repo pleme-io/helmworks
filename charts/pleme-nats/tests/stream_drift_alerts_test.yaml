@@ -1,0 +1,63 @@
+suite: pleme-nats stream configuration drift alerts
+templates:
+  - templates/prometheusrule.yaml
+capabilities:
+  apiVersions:
+    - monitoring.coreos.com/v1
+release:
+  name: nats
+  namespace: nats
+tests:
+  - it: the stream drift group is off by default
+    asserts:
+      - lengthEqual:
+          path: spec.groups
+          count: 2
+      - notMatchRegex:
+          path: spec.groups[1].name
+          pattern: drift
+
+  - it: on, a drifted field alerts critical at once and a blind check alerts warning
+    set:
+      prometheusRules.streamDrift.enabled: true
+    asserts:
+      - equal:
+          path: spec.groups[2].name
+          value: pleme-nats-stream-drift
+      - equal:
+          path: spec.groups[2].rules[0].alert
+          value: PlemeNatsStreamConfigDrift
+      - equal:
+          path: spec.groups[2].rules[0].expr
+          value: |
+            max by (stream, field) (kakitome_stream_config_drift) > 0
+      - equal:
+          path: spec.groups[2].rules[0].for
+          value: 0s
+      - equal:
+          path: spec.groups[2].rules[0].labels.severity
+          value: critical
+      - equal:
+          path: spec.groups[2].rules[1].alert
+          value: PlemeNatsStreamConfigUnobserved
+      - matchRegex:
+          path: spec.groups[2].rules[1].expr
+          pattern: 'kakitome_stream_config_observed\) == 0\)\n  or \(time\(\) - max by \(stream\) \(kakitome_stream_config_check_timestamp_seconds\) > 7200\)'
+
+  - it: the drift group renders without cluster mode, after the cluster group when both are on
+    set:
+      cluster.enabled: true
+      replicaCount: 3
+      prometheusRules.cluster.enabled: true
+      prometheusRules.streamDrift.enabled: true
+      prometheusRules.streamDrift.staleAfterSeconds: 600
+    asserts:
+      - equal:
+          path: spec.groups[2].name
+          value: pleme-nats-cluster
+      - equal:
+          path: spec.groups[3].name
+          value: pleme-nats-stream-drift
+      - matchRegex:
+          path: spec.groups[3].rules[1].expr
+          pattern: '> 600\)'

@@ -346,6 +346,12 @@
           ],
           "default": null
         },
+        "role": {
+          "default": null,
+          "description": "A key of server.permissions.roles. Read only when server.permissions.enabled; then every user outside the system account names one.",
+          "minLength": 1,
+          "type": "string"
+        },
         "user": {
           "default": null,
           "type": "string"
@@ -730,6 +736,26 @@
       ],
       "type": "object"
     },
+    "Permissions": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "description": "Renders each account user's role as NATS publish and subscribe allow lists. Off renders nats.conf unchanged.",
+          "type": "boolean"
+        },
+        "roles": {
+          "additionalProperties": {
+            "$ref": "#/definitions/Role"
+          },
+          "default": {},
+          "type": "object"
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "type": "object"
+    },
     "Persistence": {
       "additionalProperties": false,
       "properties": {
@@ -773,6 +799,19 @@
           "default": [],
           "items": true,
           "type": "array"
+        },
+        "streamDrift": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/StreamDriftRules"
+            }
+          ],
+          "default": {
+            "driftFor": "0s",
+            "enabled": false,
+            "staleAfterSeconds": 7200,
+            "staleFor": "5m"
+          }
         }
       },
       "required": [
@@ -804,6 +843,60 @@
         }
       },
       "type": "object"
+    },
+    "Role": {
+      "additionalProperties": false,
+      "properties": {
+        "createDurables": {
+          "default": false,
+          "type": "boolean"
+        },
+        "durables": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "inboxPrefix": {
+          "default": null,
+          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+          "type": "string"
+        },
+        "kind": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/RoleKind"
+            }
+          ],
+          "description": "producer: publish to subjects, read stream info. sink: pull and ack the named durables, read their info. observer: read stream info. admin: every subject, the only kind that may update, purge or delete a stream."
+        },
+        "stream": {
+          "default": null,
+          "pattern": "^[^.*>/\\\\\\s]+$",
+          "type": "string"
+        },
+        "subjects": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "RoleKind": {
+      "enum": [
+        "producer",
+        "sink",
+        "observer",
+        "admin"
+      ],
+      "type": "string"
     },
     "Runtime": {
       "enum": [
@@ -877,6 +970,17 @@
           "maximum": 65535.0,
           "minimum": 1.0,
           "type": "integer"
+        },
+        "permissions": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Permissions"
+            }
+          ],
+          "default": {
+            "enabled": false,
+            "roles": {}
+          }
         },
         "pingInterval": {
           "pattern": "^[0-9]+(ms|s|m|h)$",
@@ -1013,6 +1117,35 @@
         "ClusterIP"
       ],
       "type": "string"
+    },
+    "StreamDriftRules": {
+      "additionalProperties": false,
+      "properties": {
+        "driftFor": {
+          "pattern": "^[0-9]+(s|m|h)$",
+          "type": "string"
+        },
+        "enabled": {
+          "description": "Adds the pleme-nats-stream-drift group: a stream whose live retention, discard, max_age, replicas, deny_delete or deny_purge differs from its declaration, and a drift check that stopped reporting.",
+          "type": "boolean"
+        },
+        "staleAfterSeconds": {
+          "format": "uint64",
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "staleFor": {
+          "pattern": "^[0-9]+(s|m|h)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "driftFor",
+        "enabled",
+        "staleAfterSeconds",
+        "staleFor"
+      ],
+      "type": "object"
     },
     "TopologySpread": {
       "additionalProperties": false,

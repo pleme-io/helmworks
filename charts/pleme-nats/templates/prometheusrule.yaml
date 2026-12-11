@@ -58,5 +58,35 @@ spec:
               {{ "{{ $labels.server_name }}" }} holds more than {{ mulf .storageRatio 100 }}% of its JetStream max_file_store. At the limit, publishes to its streams fail.
     {{- end }}
     {{- end }}
+    {{- with .Values.prometheusRules.streamDrift }}
+    {{- if .enabled }}
+    - name: pleme-nats-stream-drift
+      interval: 30s
+      rules:
+        - alert: PlemeNatsStreamConfigDrift
+          expr: |
+            max by (stream, field) (kakitome_stream_config_drift) > 0
+          for: {{ .driftFor }}
+          labels:
+            severity: critical
+            component: pleme-nats
+          annotations:
+            summary: JetStream stream configuration differs from its declaration
+            description: |
+              Stream {{ "{{ $labels.stream }}" }} field {{ "{{ $labels.field }}" }} differs from the declared value. A shorter max_age or a lower max_msgs deletes stored records without an error to any client.
+        - alert: PlemeNatsStreamConfigUnobserved
+          expr: |
+            (max by (stream) (kakitome_stream_config_observed) == 0)
+              or (time() - max by (stream) (kakitome_stream_config_check_timestamp_seconds) > {{ .staleAfterSeconds }})
+          for: {{ .staleFor }}
+          labels:
+            severity: warning
+            component: pleme-nats
+          annotations:
+            summary: JetStream stream drift check is blind
+            description: |
+              The drift check for stream {{ "{{ $labels.stream }}" }} could not read the stream, or has not reported for {{ .staleAfterSeconds }}s. Drift is not detected while it is blind.
+    {{- end }}
+    {{- end }}
 {{- end }}
 {{- end }}

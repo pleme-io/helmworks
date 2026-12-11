@@ -1,0 +1,272 @@
+suite: pleme-nats role permissions (producer, sink, observer, admin)
+templates:
+  - templates/configmap.yaml
+release:
+  name: nats
+  namespace: nats
+defaults: &spine
+  server.accounts:
+    SPINE:
+      jetstream: {}
+      users:
+        - user: producer
+          passwordSecret: {name: spine-nats-users, key: producer}
+          role: audit-producer
+        - user: sink
+          passwordSecret: {name: spine-nats-users, key: sink}
+          role: audit-sink
+        - user: observer
+          passwordSecret: {name: spine-nats-users, key: observer}
+          role: audit-observer
+        - user: admin
+          passwordSecret: {name: spine-nats-users, key: admin}
+          role: audit-admin
+tests:
+  - it: off, a user's role renders nothing and the users render as before
+    set:
+      <<: *spine
+      server.permissions.roles:
+        audit-producer: {kind: producer, stream: AUDIT, subjects: ["audit.events.>"]}
+        audit-sink: {kind: sink, stream: AUDIT, durables: [clickhouse, bucket]}
+        audit-observer: {kind: observer, stream: AUDIT}
+        audit-admin: {kind: admin}
+    asserts:
+      - notMatchRegex:
+          path: data["nats.conf"]
+          pattern: permissions
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: '\{ user: "producer", password: \$NATS_ACCOUNT_SPINE_0 \}\n'
+
+  - it: a producer publishes only to its subjects and reads its stream's info
+    set:
+      <<: *spine
+      server.permissions.roles:
+        audit-producer: {kind: producer, stream: AUDIT, subjects: ["audit.events.>"]}
+        audit-sink: {kind: sink, stream: AUDIT, durables: [clickhouse, bucket]}
+        audit-observer: {kind: observer, stream: AUDIT}
+        audit-admin: {kind: admin}
+      server.permissions.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: '\{ user: "producer", password: \$NATS_ACCOUNT_SPINE_0, permissions: \{ publish: \{ allow: \["audit\.events\.>", "\$JS\.API\.INFO", "\$JS\.API\.STREAM\.INFO\.AUDIT"\] \}, subscribe: \{ allow: \["_INBOX\.>"\] \} \} \}'
+
+  - it: a sink pulls, acks and reads only its named durables
+    set:
+      <<: *spine
+      server.permissions.roles:
+        audit-producer: {kind: producer, stream: AUDIT, subjects: ["audit.events.>"]}
+        audit-sink: {kind: sink, stream: AUDIT, durables: [clickhouse, bucket]}
+        audit-observer: {kind: observer, stream: AUDIT}
+        audit-admin: {kind: admin}
+      server.permissions.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: '\{ user: "sink", password: \$NATS_ACCOUNT_SPINE_1, permissions: \{ publish: \{ allow: \["\$JS\.API\.INFO", "\$JS\.API\.STREAM\.INFO\.AUDIT", "\$JS\.API\.CONSUMER\.INFO\.AUDIT\.clickhouse", "\$JS\.API\.CONSUMER\.MSG\.NEXT\.AUDIT\.clickhouse", "\$JS\.ACK\.AUDIT\.clickhouse\.>", "\$JS\.API\.CONSUMER\.INFO\.AUDIT\.bucket", "\$JS\.API\.CONSUMER\.MSG\.NEXT\.AUDIT\.bucket", "\$JS\.ACK\.AUDIT\.bucket\.>"\] \}, subscribe: \{ allow: \["_INBOX\.>"\] \} \} \}'
+
+  - it: an observer reads only its stream's info
+    set:
+      <<: *spine
+      server.permissions.roles:
+        audit-producer: {kind: producer, stream: AUDIT, subjects: ["audit.events.>"]}
+        audit-sink: {kind: sink, stream: AUDIT, durables: [clickhouse, bucket]}
+        audit-observer: {kind: observer, stream: AUDIT}
+        audit-admin: {kind: admin}
+      server.permissions.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: '\{ user: "observer", password: \$NATS_ACCOUNT_SPINE_2, permissions: \{ publish: \{ allow: \["\$JS\.API\.INFO", "\$JS\.API\.STREAM\.INFO\.AUDIT"\] \}, subscribe: \{ allow: \["_INBOX\.>"\] \} \} \}'
+
+  - it: only the admin role reaches stream update, delete, purge and message delete
+    set:
+      <<: *spine
+      server.permissions.roles:
+        audit-producer: {kind: producer, stream: AUDIT, subjects: ["audit.events.>"]}
+        audit-sink: {kind: sink, stream: AUDIT, durables: [clickhouse, bucket]}
+        audit-observer: {kind: observer, stream: AUDIT}
+        audit-admin: {kind: admin}
+      server.permissions.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: '\{ user: "admin", password: \$NATS_ACCOUNT_SPINE_3, permissions: \{ publish: \{ allow: \[">"\] \}, subscribe: \{ allow: \[">"\] \} \} \}'
+      - notMatchRegex:
+          path: data["nats.conf"]
+          pattern: 'STREAM\.(UPDATE|DELETE|PURGE|MSG\.DELETE)|"\$JS\.API\.>"|"\$JS\.>"'
+
+  - it: a sink creates its own durables only when createDurables is set
+    set:
+      <<: *spine
+      server.permissions.roles:
+        audit-producer: {kind: producer, stream: AUDIT, subjects: ["audit.events.>"]}
+        audit-sink: {kind: sink, stream: AUDIT, durables: [clickhouse], createDurables: true}
+        audit-observer: {kind: observer, stream: AUDIT}
+        audit-admin: {kind: admin}
+      server.permissions.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: '"\$JS\.API\.CONSUMER\.CREATE\.AUDIT\.clickhouse", "\$JS\.API\.CONSUMER\.CREATE\.AUDIT\.clickhouse\.>", "\$JS\.API\.CONSUMER\.DURABLE\.CREATE\.AUDIT\.clickhouse"'
+
+  - it: a role's inbox prefix scopes its replies
+    set:
+      <<: *spine
+      server.permissions.roles:
+        audit-producer: {kind: producer, stream: AUDIT, subjects: ["audit.events.>"], inboxPrefix: _INBOX_producer}
+        audit-sink: {kind: sink, stream: AUDIT, durables: [clickhouse, bucket]}
+        audit-observer: {kind: observer, stream: AUDIT}
+        audit-admin: {kind: admin}
+      server.permissions.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: 'subscribe: \{ allow: \["_INBOX_producer\.>"\] \}'
+
+  - it: an nkey user carries its role's permissions
+    set:
+      server.permissions.enabled: true
+      server.permissions.roles:
+        p: {kind: producer, stream: AUDIT, subjects: ["audit.events.>"]}
+      server.accounts:
+        SPINE:
+          users:
+            - nkey: UA6KIIVVUNEJWA4JD77LM7ECLHOBPAP7VCNM5L5SCAHSZPGWD6JI63PX
+              role: p
+    asserts:
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: '\{ nkey: UA6KIIVVUNEJWA4JD77LM7ECLHOBPAP7VCNM5L5SCAHSZPGWD6JI63PX, permissions: \{ publish: \{ allow: \["audit\.events\.>"'
+
+  - it: the system account's users need no role
+    set:
+      <<: *spine
+      server.permissions.roles:
+        audit-producer: {kind: producer, stream: AUDIT, subjects: ["audit.events.>"]}
+        audit-sink: {kind: sink, stream: AUDIT, durables: [clickhouse, bucket]}
+        audit-observer: {kind: observer, stream: AUDIT}
+        audit-admin: {kind: admin}
+      server.permissions.enabled: true
+      server.systemAccount: SYS
+      server.accounts.SYS:
+        users:
+          - nkey: UA4JBYLQWCGIVXQLRVZ2DWS2L5FFRVP3ORWJCACVJZ6XHUF4FTABS2RJ
+    asserts:
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: '\{ nkey: UA4JBYLQWCGIVXQLRVZ2DWS2L5FFRVP3ORWJCACVJZ6XHUF4FTABS2RJ \}\n'
+
+  - it: on, a user without a role is refused, naming the user
+    set:
+      <<: *spine
+      server.permissions.roles:
+        audit-producer: {kind: producer, stream: AUDIT, subjects: ["audit.events.>"]}
+        audit-sink: {kind: sink, stream: AUDIT, durables: [clickhouse, bucket]}
+        audit-observer: {kind: observer, stream: AUDIT}
+        audit-admin: {kind: admin}
+      server.permissions.enabled: true
+      server.accounts.OTHER:
+        users:
+          - user: stray
+            passwordSecret: {name: s, key: k}
+    asserts:
+      - failedTemplate:
+          errorMessage: "pleme-nats: server.permissions.enabled needs a role on server.accounts.OTHER.users[0]; a user without one would hold every permission"
+
+  - it: a role that names no declared role is refused
+    set:
+      <<: *spine
+      server.permissions.roles:
+        audit-producer: {kind: producer, stream: AUDIT, subjects: ["audit.events.>"]}
+        audit-sink: {kind: sink, stream: AUDIT, durables: [clickhouse, bucket]}
+        audit-observer: {kind: observer, stream: AUDIT}
+        audit-admin: {kind: admin}
+      server.permissions.enabled: true
+      server.accounts.OTHER:
+        users:
+          - user: stray
+            passwordSecret: {name: s, key: k}
+            role: missing
+    asserts:
+      - failedTemplate:
+          errorMessage: 'pleme-nats: server.accounts.OTHER.users[0].role "missing" is not a key of server.permissions.roles'
+
+  - it: a producer subject that reaches the JetStream API is refused
+    set:
+      <<: *spine
+      server.permissions.roles:
+        audit-producer: {kind: producer, stream: AUDIT, subjects: ["$JS.API.>"]}
+        audit-sink: {kind: sink, stream: AUDIT, durables: [clickhouse, bucket]}
+        audit-observer: {kind: observer, stream: AUDIT}
+        audit-admin: {kind: admin}
+      server.permissions.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'audit-producer \(producer\) subject "\$JS\.API\.>" reaches the system, JetStream API or inbox subjects'
+
+  - it: a producer subject of every subject is refused
+    set:
+      <<: *spine
+      server.permissions.roles:
+        audit-producer: {kind: producer, stream: AUDIT, subjects: [">"]}
+        audit-sink: {kind: sink, stream: AUDIT, durables: [clickhouse, bucket]}
+        audit-observer: {kind: observer, stream: AUDIT}
+        audit-admin: {kind: admin}
+      server.permissions.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'subject ">" reaches'
+
+  - it: a producer without subjects is refused
+    set:
+      <<: *spine
+      server.permissions.roles:
+        audit-producer: {kind: producer, stream: AUDIT}
+        audit-sink: {kind: sink, stream: AUDIT, durables: [clickhouse, bucket]}
+        audit-observer: {kind: observer, stream: AUDIT}
+        audit-admin: {kind: admin}
+      server.permissions.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'audit-producer \(producer\) needs subjects'
+
+  - it: a sink without durables is refused
+    set:
+      <<: *spine
+      server.permissions.roles:
+        audit-producer: {kind: producer, stream: AUDIT, subjects: ["audit.events.>"]}
+        audit-sink: {kind: sink, stream: AUDIT}
+        audit-observer: {kind: observer, stream: AUDIT}
+        audit-admin: {kind: admin}
+      server.permissions.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'audit-sink \(sink\) needs durables'
+
+  - it: a sink durable with a wildcard is refused
+    set:
+      <<: *spine
+      server.permissions.roles:
+        audit-producer: {kind: producer, stream: AUDIT, subjects: ["audit.events.>"]}
+        audit-sink: {kind: sink, stream: AUDIT, durables: ["*"]}
+        audit-observer: {kind: observer, stream: AUDIT}
+        audit-admin: {kind: admin}
+      server.permissions.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'durable "\*" may not contain'
+
+  - it: a non-admin role without a stream is refused
+    set:
+      <<: *spine
+      server.permissions.roles:
+        audit-producer: {kind: producer, stream: AUDIT, subjects: ["audit.events.>"]}
+        audit-sink: {kind: sink, stream: AUDIT, durables: [clickhouse, bucket]}
+        audit-observer: {kind: observer}
+        audit-admin: {kind: admin}
+      server.permissions.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'audit-observer needs stream'

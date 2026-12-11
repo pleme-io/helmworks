@@ -229,6 +229,53 @@ pub struct AccountUser {
     pub user: Option<String>,
     #[serde(default)]
     pub password_secret: Option<SecretKey>,
+    #[serde(default)]
+    #[schemars(
+        length(min = 1),
+        description = "A key of server.permissions.roles. Read only when server.permissions.enabled; then every user outside the system account names one."
+    )]
+    pub role: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Permissions {
+    #[schemars(
+        description = "Renders each account user's role as NATS publish and subscribe allow lists. Off renders nats.conf unchanged."
+    )]
+    pub enabled: bool,
+    #[serde(default)]
+    pub roles: BTreeMap<String, Role>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum RoleKind {
+    Producer,
+    Sink,
+    Observer,
+    Admin,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Role {
+    #[schemars(
+        description = "producer: publish to subjects, read stream info. sink: pull and ack the named durables, read their info. observer: read stream info. admin: every subject, the only kind that may update, purge or delete a stream."
+    )]
+    pub kind: RoleKind,
+    #[serde(default)]
+    #[schemars(regex(pattern = "^[^.*>/\\\\\\s]+$"))]
+    pub stream: Option<String>,
+    #[serde(default)]
+    pub subjects: Vec<String>,
+    #[serde(default)]
+    pub durables: Vec<String>,
+    #[serde(default)]
+    #[schemars(regex(pattern = "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$"))]
+    pub inbox_prefix: Option<String>,
+    #[serde(default)]
+    pub create_durables: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -278,6 +325,8 @@ pub struct Server {
     pub accounts: BTreeMap<String, Account>,
     #[serde(default)]
     pub system_account: String,
+    #[serde(default)]
+    pub permissions: Permissions,
     pub jetstream: JetStream,
     #[serde(default)]
     pub extra_config: String,
@@ -434,6 +483,8 @@ pub struct PrometheusRules {
     pub enabled: bool,
     pub cluster: ClusterRules,
     #[serde(default)]
+    pub stream_drift: StreamDriftRules,
+    #[serde(default)]
     pub groups: Vec<Value>,
 }
 
@@ -454,6 +505,32 @@ pub struct ClusterRules {
     pub storage_ratio: f64,
     #[schemars(regex(pattern = "^[0-9]+(s|m|h)$"))]
     pub storage_for: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct StreamDriftRules {
+    #[schemars(
+        description = "Adds the pleme-nats-stream-drift group: a stream whose live retention, discard, max_age, replicas, deny_delete or deny_purge differs from its declaration, and a drift check that stopped reporting."
+    )]
+    pub enabled: bool,
+    #[schemars(regex(pattern = "^[0-9]+(s|m|h)$"))]
+    pub drift_for: String,
+    #[schemars(regex(pattern = "^[0-9]+(s|m|h)$"))]
+    pub stale_for: String,
+    #[schemars(range(min = 1))]
+    pub stale_after_seconds: u64,
+}
+
+impl Default for StreamDriftRules {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            drift_for: "0s".into(),
+            stale_for: "5m".into(),
+            stale_after_seconds: 7200,
+        }
+    }
 }
 
 fn when(conditions: Value, then: Value) -> Value {

@@ -474,3 +474,149 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "jetstream.tls needs secretName"
+
+  - it: the drift check is off by default, so a declared stream renders only the ConfigMap and the init Job
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        streams:
+          AUDIT: { subjects: ["audit.events.>"], retention: limits, storage: file, replicas: 3, maxAge: 7d, denyDelete: true, denyPurge: true }
+    asserts:
+      - hasDocuments:
+          count: 2
+
+  - it: on, the drift config declares the stream's retention, discard, max_age, replicas and deny flags as the stream JSON names them
+    documentIndex: 2
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        serverUrl: "nats://spine-nats:4222"
+        driftCheck:
+          enabled: true
+          pushgateway: "http://pushgateway:9091"
+          authSecret: { name: spine-nats-observer }
+        streams:
+          AUDIT: { subjects: ["audit.events.>"], retention: limits, storage: file, replicas: 3, maxAge: 7d, denyDelete: true, denyPurge: true }
+          JOBS: { subjects: ["jobs.>"], retention: workqueue, storage: file, discard: new }
+    asserts:
+      - isKind:
+          of: ConfigMap
+      - equal:
+          path: metadata.name
+          value: t-pleme-lib-bare-jetstream-drift
+      - equal:
+          path: data["drift.json"]
+          value: |
+            {
+              "job": "t-pleme-lib-bare-stream-drift",
+              "password_file": "/etc/nats-auth/password",
+              "pushgateway": "http://pushgateway:9091",
+              "streams": [
+                {
+                  "deny_delete": true,
+                  "deny_purge": true,
+                  "discard": "old",
+                  "max_age": 604800000000000,
+                  "name": "AUDIT",
+                  "num_replicas": 3,
+                  "retention": "limits"
+                },
+                {
+                  "deny_delete": false,
+                  "deny_purge": false,
+                  "discard": "new",
+                  "max_age": 0,
+                  "name": "JOBS",
+                  "num_replicas": 1,
+                  "retention": "workqueue"
+                }
+              ],
+              "timeout_ms": 10000,
+              "url": "nats://spine-nats:4222",
+              "user_file": "/etc/nats-auth/user"
+            }
+
+  - it: on, a CronJob runs kakitome-verify drift with the observer Secret mounted as files
+    documentIndex: 3
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        driftCheck:
+          enabled: true
+          schedule: "*/1 * * * *"
+          pushgateway: "http://pushgateway:9091"
+          image: { repository: reg/kakitome-verify, tag: "0.2.0" }
+          authSecret: { name: spine-nats-users, userKey: observer-user, passwordKey: observer }
+        streams:
+          AUDIT: { subjects: ["audit.events.>"], retention: limits, storage: file }
+    asserts:
+      - isKind:
+          of: CronJob
+      - equal:
+          path: spec.schedule
+          value: "*/1 * * * *"
+      - equal:
+          path: spec.concurrencyPolicy
+          value: Forbid
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].image
+          value: reg/kakitome-verify:0.2.0
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].args
+          value: ["drift", "--config", "/etc/kakitome-drift/drift.json"]
+      - contains:
+          path: spec.jobTemplate.spec.template.spec.volumes
+          content:
+            name: nats-auth
+            secret:
+              secretName: spine-nats-users
+              items:
+                - { key: observer-user, path: user }
+                - { key: observer, path: password }
+
+  - it: on, a creds Secret replaces the user and password files
+    documentIndex: 2
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        driftCheck:
+          enabled: true
+          pushgateway: "http://pushgateway:9091"
+          credsSecret: { name: obs-creds, key: obs.creds }
+        streams:
+          AUDIT: { subjects: ["audit.events.>"], retention: limits, storage: file }
+    asserts:
+      - matchRegex:
+          path: data["drift.json"]
+          pattern: '"creds_file": "/etc/nats-creds/obs.creds"'
+      - notMatchRegex:
+          path: data["drift.json"]
+          pattern: user_file
+
+  - it: on, a drift check without a pushgateway is refused
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        driftCheck: { enabled: true }
+        streams:
+          AUDIT: { subjects: ["audit.events.>"], retention: limits, storage: file }
+    asserts:
+      - failedTemplate:
+          errorPattern: "jetstream.driftCheck needs pushgateway"
+
+  - it: on, authSecret and credsSecret together are refused
+    set:
+      <<: *defaults
+      jetstream:
+        enabled: true
+        driftCheck: { enabled: true, pushgateway: "http://gw:9091", authSecret: { name: a }, credsSecret: { name: c } }
+        streams:
+          AUDIT: { subjects: ["audit.events.>"], retention: limits, storage: file }
+    asserts:
+      - failedTemplate:
+          errorPattern: "authSecret or credsSecret, not both"

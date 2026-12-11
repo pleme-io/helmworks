@@ -130,6 +130,9 @@ server:
 
   accounts: {}
   systemAccount: ""
+  permissions:
+    enabled: false
+    roles: {}
 
   # JetStream — the durable queue layer.
   jetstream:
@@ -295,6 +298,11 @@ prometheusRules:
     replicaLagMessages: 1000
     storageRatio: 0.8
     storageFor: 15m
+  streamDrift:
+    enabled: false
+    driftFor: 0s
+    staleFor: 5m
+    staleAfterSeconds: 7200
   groups:
     - name: pleme-nats-availability
       interval: 30s

@@ -285,6 +285,9 @@ data:
   {{- end }}
   {{- end }}
 {{ include "pleme-lib.jetstream-init-job" (dict "ctx" . "configMapName" $cmName) }}
+{{- if ((.Values.jetstream).driftCheck).enabled }}
+{{ include "pleme-lib.jetstream-drift-check" . }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- end }}
@@ -519,4 +522,145 @@ for f in /configs/consumer-*.json; do
   fi
 done
 echo "Done."
+{{- end -}}
+
+{{- define "pleme-lib.jetstream.driftConfig" -}}
+{{- $js := .Values.jetstream -}}
+{{- $dc := $js.driftCheck -}}
+{{- $streams := list -}}
+{{- range $name, $cfg := $js.streams -}}
+{{- $s := dict "name" (toString $name) "retention" (toString $cfg.retention) "discard" (toString (default "old" $cfg.discard)) "max_age" (include "pleme-lib.duration-ns" (default "0s" $cfg.maxAge) | int64) "num_replicas" (int (default 1 $cfg.replicas)) "deny_delete" (and (hasKey $cfg "denyDelete") $cfg.denyDelete | default false) "deny_purge" (and (hasKey $cfg "denyPurge") $cfg.denyPurge | default false) -}}
+{{- $streams = append $streams $s -}}
+{{- end -}}
+{{- $out := dict "url" (default "nats://pleme-nats.nats.svc:4222" $js.serverUrl) "pushgateway" $dc.pushgateway "job" (default (printf "%s-stream-drift" (include "pleme-lib.fullname" . | trunc 48 | trimSuffix "-")) $dc.job) "timeout_ms" (int (default 10000 $dc.timeoutMs)) "streams" $streams -}}
+{{- with $dc.authSecret -}}
+{{- $_ := set $out "user_file" "/etc/nats-auth/user" -}}
+{{- $_ := set $out "password_file" "/etc/nats-auth/password" -}}
+{{- end -}}
+{{- with $dc.credsSecret -}}
+{{- $_ := set $out "creds_file" (printf "/etc/nats-creds/%s" (.key | default "nats.creds")) -}}
+{{- end -}}
+{{- toPrettyJson $out -}}
+{{- end -}}
+
+{{- define "pleme-lib.jetstream-drift-check" -}}
+{{- $dc := .Values.jetstream.driftCheck -}}
+{{- if not $dc.pushgateway }}
+{{- fail "pleme-lib.jetstream: jetstream.driftCheck needs pushgateway, where the drift metric is pushed for the alert to read" }}
+{{- end }}
+{{- if and $dc.authSecret (not ($dc.authSecret).name) }}
+{{- fail "pleme-lib.jetstream: jetstream.driftCheck.authSecret needs name, the Secret holding the user and password of a role that may read STREAM.INFO" }}
+{{- end }}
+{{- if and $dc.credsSecret (not ($dc.credsSecret).name) }}
+{{- fail "pleme-lib.jetstream: jetstream.driftCheck.credsSecret needs name, the Secret holding the .creds file" }}
+{{- end }}
+{{- if and $dc.authSecret $dc.credsSecret }}
+{{- fail "pleme-lib.jetstream: jetstream.driftCheck takes authSecret or credsSecret, not both" }}
+{{- end }}
+{{- $name := printf "%s-jetstream-drift" (include "pleme-lib.fullname" . | trunc 36 | trimSuffix "-") }}
+{{- $config := include "pleme-lib.jetstream.driftConfig" . }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "pleme-lib.namespace" . }}
+  labels:
+    {{- include "pleme-lib.labels" . | nindent 4 }}
+    pleme.io/jetstream-drift: "true"
+data:
+  drift.json: |
+    {{- $config | nindent 4 }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "pleme-lib.namespace" . }}
+  labels:
+    {{- include "pleme-lib.labels" . | nindent 4 }}
+    pleme.io/jetstream-drift: "true"
+spec:
+  schedule: {{ default "*/5 * * * *" $dc.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: {{ default 120 $dc.activeDeadlineSeconds }}
+      template:
+        metadata:
+          labels:
+            {{- include "pleme-lib.selectorLabels" . | nindent 12 }}
+            app.kubernetes.io/component: jetstream-drift
+          annotations:
+            checksum/drift-config: {{ $config | sha256sum }}
+        spec:
+          restartPolicy: Never
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.podSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $dc.nodeSelector }}
+          nodeSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $dc.tolerations }}
+          tolerations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          containers:
+            - name: drift
+              image: "{{ default "ghcr.io/pleme-io/kakitome-verify" ($dc.image).repository }}:{{ default "0.1.0" ($dc.image).tag }}"
+              imagePullPolicy: {{ default "IfNotPresent" ($dc.image).pullPolicy }}
+              args: ["drift", "--config", "/etc/kakitome-drift/drift.json"]
+              {{- with .Values.securityContext }}
+              securityContext:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+                limits:
+                  cpu: 100m
+                  memory: 64Mi
+              volumeMounts:
+                - name: drift-config
+                  mountPath: /etc/kakitome-drift
+                  readOnly: true
+                {{- if $dc.authSecret }}
+                - name: nats-auth
+                  mountPath: /etc/nats-auth
+                  readOnly: true
+                {{- end }}
+                {{- if $dc.credsSecret }}
+                - name: nats-creds
+                  mountPath: /etc/nats-creds
+                  readOnly: true
+                {{- end }}
+          volumes:
+            - name: drift-config
+              configMap:
+                name: {{ $name }}
+            {{- with $dc.authSecret }}
+            - name: nats-auth
+              secret:
+                secretName: {{ .name }}
+                items:
+                  - key: {{ default "user" .userKey }}
+                    path: user
+                  - key: {{ default "password" .passwordKey }}
+                    path: password
+            {{- end }}
+            {{- with $dc.credsSecret }}
+            - name: nats-creds
+              secret:
+                secretName: {{ .name }}
+            {{- end }}
 {{- end -}}
