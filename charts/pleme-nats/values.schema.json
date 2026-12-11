@@ -851,6 +851,15 @@
           "default": false,
           "type": "boolean"
         },
+        "dlqSubjects": {
+          "default": [],
+          "description": "sink: literal subjects it may publish dead letters to.",
+          "items": {
+            "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
         "durables": {
           "default": [],
           "items": {
@@ -870,6 +879,20 @@
             }
           ],
           "description": "producer: publish to subjects, read stream info. sink: pull and ack the named durables, read their info. observer: read stream info. admin: every subject, the only kind that may update, purge or delete a stream."
+        },
+        "kvBuckets": {
+          "default": [],
+          "description": "sink: KV buckets it reads and writes (its own cut or checkpoint store). Created by an admin, never by the sink.",
+          "items": {
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "readMessages": {
+          "default": false,
+          "description": "sink: also read single messages of its stream by sequence (STREAM.MSG.GET, DIRECT.GET).",
+          "type": "boolean"
         },
         "stream": {
           "default": null,

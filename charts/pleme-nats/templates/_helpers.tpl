@@ -245,6 +245,16 @@ oci
 {{- fail (printf "pleme-nats: server.permissions.roles.%s (sink) durable %q may not contain '.', '*', '>', '/', '\\' or whitespace" $rname (toString $durable)) }}
 {{- end }}
 {{- end }}
+{{- range $bucket := ($role.kvBuckets | default list) }}
+{{- if not (regexMatch "^[A-Za-z0-9_-]+$" (toString $bucket)) }}
+{{- fail (printf "pleme-nats: server.permissions.roles.%s (sink) kvBucket %q must be a KV bucket name (letters, digits, '-', '_')" $rname (toString $bucket)) }}
+{{- end }}
+{{- end }}
+{{- range $subject := ($role.dlqSubjects | default list) }}
+{{- if or (not (regexMatch "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$" (toString $subject))) (hasPrefix "_INBOX" (toString $subject)) }}
+{{- fail (printf "pleme-nats: server.permissions.roles.%s (sink) dlqSubject %q must be a literal subject (no wildcard, no $ or _INBOX prefix)" $rname (toString $subject)) }}
+{{- end }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- range $aname, $acct := (.Values.server.accounts | default dict) }}
@@ -288,6 +298,13 @@ oci
 {{- $pub = concat $pub (list (printf "$JS.API.CONSUMER.CREATE.%s.%s" $stream $d) (printf "$JS.API.CONSUMER.CREATE.%s.%s.>" $stream $d) (printf "$JS.API.CONSUMER.DURABLE.CREATE.%s.%s" $stream $d)) -}}
 {{- end -}}
 {{- end -}}
+{{- if .readMessages -}}
+{{- $pub = concat $pub (list (printf "$JS.API.STREAM.MSG.GET.%s" $stream) (printf "$JS.API.DIRECT.GET.%s" $stream) (printf "$JS.API.DIRECT.GET.%s.>" $stream)) -}}
+{{- end -}}
+{{- range $b := (.kvBuckets | default list) -}}
+{{- $pub = concat $pub (list (printf "$KV.%s.>" $b) (printf "$JS.API.STREAM.INFO.KV_%s" $b) (printf "$JS.API.STREAM.MSG.GET.KV_%s" $b) (printf "$JS.API.DIRECT.GET.KV_%s" $b) (printf "$JS.API.DIRECT.GET.KV_%s.>" $b)) -}}
+{{- end -}}
+{{- $pub = concat $pub (.dlqSubjects | default list) -}}
 {{- end -}}
 {{- end -}}
 { publish: { allow: {{ include "pleme-nats.subjectList" $pub }} }, subscribe: { allow: {{ include "pleme-nats.subjectList" $sub }} } }

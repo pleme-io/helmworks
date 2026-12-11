@@ -276,6 +276,21 @@ pub struct Role {
     pub inbox_prefix: Option<String>,
     #[serde(default)]
     pub create_durables: bool,
+    #[serde(default)]
+    #[schemars(
+        description = "sink: also read single messages of its stream by sequence (STREAM.MSG.GET, DIRECT.GET)."
+    )]
+    pub read_messages: bool,
+    #[serde(default)]
+    #[schemars(
+        description = "sink: KV buckets it reads and writes (its own cut or checkpoint store). Created by an admin, never by the sink."
+    )]
+    #[schemars(inner(regex(pattern = "^[A-Za-z0-9_-]+$")))]
+    pub kv_buckets: Vec<String>,
+    #[serde(default)]
+    #[schemars(description = "sink: literal subjects it may publish dead letters to.")]
+    #[schemars(inner(regex(pattern = "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$")))]
+    pub dlq_subjects: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]

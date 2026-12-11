@@ -270,3 +270,46 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: 'audit-observer needs stream'
+
+  - it: a sink reads single messages, its KV buckets and publishes its dead letters, and still reaches no stream admin
+    set:
+      <<: *spine
+      server.permissions.roles:
+        audit-producer: {kind: producer, stream: AUDIT, subjects: ["audit.events.>"]}
+        audit-sink: {kind: sink, stream: AUDIT, durables: [clickhouse], readMessages: true, kvBuckets: [cuts], dlqSubjects: [audit.dlq.clickhouse]}
+        audit-observer: {kind: observer, stream: AUDIT}
+        audit-admin: {kind: admin}
+      server.permissions.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: '\{ user: "sink", password: \$NATS_ACCOUNT_SPINE_1, permissions: \{ publish: \{ allow: \["\$JS\.API\.INFO", "\$JS\.API\.STREAM\.INFO\.AUDIT", "\$JS\.API\.CONSUMER\.INFO\.AUDIT\.clickhouse", "\$JS\.API\.CONSUMER\.MSG\.NEXT\.AUDIT\.clickhouse", "\$JS\.ACK\.AUDIT\.clickhouse\.>", "\$JS\.API\.STREAM\.MSG\.GET\.AUDIT", "\$JS\.API\.DIRECT\.GET\.AUDIT", "\$JS\.API\.DIRECT\.GET\.AUDIT\.>", "\$KV\.cuts\.>", "\$JS\.API\.STREAM\.INFO\.KV_cuts", "\$JS\.API\.STREAM\.MSG\.GET\.KV_cuts", "\$JS\.API\.DIRECT\.GET\.KV_cuts", "\$JS\.API\.DIRECT\.GET\.KV_cuts\.>", "audit\.dlq\.clickhouse"\] \}, subscribe: \{ allow: \["_INBOX\.>"\] \} \} \}'
+      - notMatchRegex:
+          path: data["nats.conf"]
+          pattern: 'user: "sink"[^\n]*(STREAM\.(UPDATE|DELETE|PURGE|CREATE)|MSG\.DELETE|CONSUMER\.(CREATE|DELETE))'
+
+  - it: a sink KV bucket with a wildcard is refused
+    set:
+      <<: *spine
+      server.permissions.roles:
+        audit-producer: {kind: producer, stream: AUDIT, subjects: ["audit.events.>"]}
+        audit-sink: {kind: sink, stream: AUDIT, durables: [clickhouse], kvBuckets: [">"]}
+        audit-observer: {kind: observer, stream: AUDIT}
+        audit-admin: {kind: admin}
+      server.permissions.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'kvBuckets/0.*does not match pattern'
+
+  - it: a sink dead-letter subject that reaches the JetStream API is refused
+    set:
+      <<: *spine
+      server.permissions.roles:
+        audit-producer: {kind: producer, stream: AUDIT, subjects: ["audit.events.>"]}
+        audit-sink: {kind: sink, stream: AUDIT, durables: [clickhouse], dlqSubjects: ["$JS.API.STREAM.DELETE.AUDIT"]}
+        audit-observer: {kind: observer, stream: AUDIT}
+        audit-admin: {kind: admin}
+      server.permissions.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'dlqSubjects/0.*does not match pattern'
