@@ -4,6 +4,8 @@ templates:
 release:
   name: factory
   namespace: default
+values:
+  - native-values.yaml
 tests:
   - it: renders nothing by default
     asserts:

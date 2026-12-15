@@ -7,12 +7,12 @@ release:
 tests:
   - it: the integrations release
     values:
-      - ../ci/live-values.yaml
+      - ../../charts/factory/ci/live-values.yaml
     asserts:
       - matchSnapshot: {}
 
   - it: the plane release
     values:
-      - ../ci/plane-values.yaml
+      - ../../charts/factory/ci/plane-values.yaml
     asserts:
       - matchSnapshot: {}

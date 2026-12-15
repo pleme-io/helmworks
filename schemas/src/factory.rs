@@ -9,8 +9,12 @@ use std::collections::BTreeMap;
 pub struct FactoryValues {
     pub factory: Identity,
     pub engenho: Engenho,
-    #[serde(default)]
-    pub placement: Placement,
+    #[schemars(description = "Where the release runs: placement.runtime (engenho-native or kubernetes-oci) is declared per release and never inferred, so a release without it is refused at render; cloud names the cloud under a kubernetes-oci cluster.")]
+    pub placement: crate::protocols::Placement,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observable: Option<crate::protocols::Observable>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evented: Option<crate::protocols::Evented>,
     #[serde(default)]
     #[schemars(description = "The node a scheduled program's pod is pinned to (spec.nodeName).")]
     pub node: String,
@@ -22,6 +26,8 @@ pub struct FactoryValues {
     pub models: Models,
     #[serde(default, rename = "engenho-unit")]
     pub engenho_unit: BTreeMap<String, Value>,
+    #[serde(default, rename = "pleme-lib")]
+    pub pleme_lib: BTreeMap<String, Value>,
     #[serde(default)]
     pub global: BTreeMap<String, Value>,
 }
@@ -49,22 +55,6 @@ pub struct Engenho {
         description = "The engenho closure; the image is nix:<package> and the command its bin/engenho. Required once any program is enabled."
     )]
     pub package: String,
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
-#[schemars(description = "Where the release's programs run. One set of values renders on either runtime; only the workload shape changes.")]
-pub struct Placement {
-    #[serde(default)]
-    pub runtime: Runtime,
-}
-
-#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "kebab-case")]
-#[schemars(description = "engenho-native: each program is its Nix closure run by engenho unit-run (a DaemonSet, or a CronJob pinned to node). kubernetes-oci: each program is a Deployment or CronJob from the OCI image substrate builds of the same Nix, configured by ConfigMap and Secret references.")]
-pub enum Runtime {
-    #[default]
-    EngenhoNative,
-    KubernetesOci,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -434,7 +424,7 @@ mod tests {
     fn every_owned_object_is_closed() {
         let v = schema();
         assert_eq!(v["additionalProperties"], Value::Bool(false));
-        for name in ["Placement", "Oci", "Image", "ConfigRefs", "Port", "Identity", "Programs", "Program_for_NoStages", "Program_for_ResearchStages", "Skills", "Models", "Route", "Model", "Providers", "RoleSettings"] {
+        for name in ["RuntimePlacement", "Oci", "Image", "ConfigRefs", "Port", "Identity", "Programs", "Program_for_NoStages", "Program_for_ResearchStages", "Skills", "Models", "Route", "Model", "Providers", "RoleSettings"] {
             assert_eq!(v["definitions"][name]["additionalProperties"], Value::Bool(false), "{name}");
         }
     }
@@ -482,10 +472,12 @@ mod tests {
     }
 
     #[test]
-    fn the_runtime_set_is_closed_and_defaults_to_engenho_native() {
+    fn the_runtime_set_is_closed_and_never_defaulted() {
         let v = schema();
-        assert_eq!(v["definitions"]["Runtime"]["enum"], json!(["engenho-native", "kubernetes-oci"]));
-        assert_eq!(v["properties"]["placement"]["default"]["runtime"], "engenho-native");
+        assert_eq!(v["definitions"]["PlacementRuntime"]["enum"], json!(["engenho-native", "kubernetes-oci"]));
+        assert_eq!(v["definitions"]["Cloud"]["enum"], json!(["none", "aws", "gcp", "azure"]));
+        assert!(v["properties"]["placement"]["default"].is_null());
+        assert!(!v["properties"]["observable"].is_null() && !v["properties"]["evented"].is_null());
     }
 
     #[test]

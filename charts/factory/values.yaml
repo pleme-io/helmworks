@@ -6,7 +6,7 @@ engenho:
   package: ""
 
 placement:
-  runtime: engenho-native
+  cloud: none
 
 node: ""
 
@@ -29,6 +29,83 @@ programs:
   factory-smoke-push: { enabled: false }
   factory-research: { enabled: false }
   factory-maintain: { enabled: false }
+
+
+observable:
+  enabled: false
+  service: factory
+  metrics:
+    port: 9100
+  rules: []
+  bind:
+    engenhoNative:
+      host: ""
+    kubernetesOci:
+      portName: metrics
+
+evented:
+  enabled: false
+  service: factory
+  streams:
+    FACTORY:
+      subjects:
+        - "factory.>"
+        - "eco.spec.>"
+      retention: limits
+      storage: file
+      maxBytes: "5GB"
+      maxAge: "2160h"
+  consumers:
+    FACTORY:
+      factory-judge:
+        ackPolicy: explicit
+        filterSubjects:
+          - "eco.spec.classified"
+          - "factory.regen.>"
+          - "factory.gate.>"
+          - "factory.smoke.>"
+          - "factory.publish.>"
+          - "factory.env.>"
+          - "factory.cost.>"
+      factory-judge-control:
+        ackPolicy: explicit
+        filterSubjects:
+          - "factory.control.action.integrations"
+      factory-orchestrate:
+        ackPolicy: explicit
+        filterSubjects:
+          - "eco.spec.classified"
+      factory-orchestrate-control:
+        ackPolicy: explicit
+        filterSubjects:
+          - "factory.control.action.integrations"
+      factory-regen:
+        ackPolicy: explicit
+        filterSubjects:
+          - "factory.regen.decided.>"
+      factory-report:
+        ackPolicy: explicit
+        filterSubjects:
+          - "eco.spec.classified"
+          - "factory.regen.decided.>"
+          - "factory.regen.landed.>"
+          - "factory.ask.decided.>"
+      factory-tikkun:
+        ackPolicy: explicit
+        filterSubjects:
+          - "factory.workorder.>"
+          - "factory.socket.ledger.>"
+          - "factory.tikkun.compare.>"
+          - "factory.replay.workorder.attempt.>"
+      factory-tikkun-round:
+        ackPolicy: explicit
+        filterSubjects:
+          - "factory.tikkun.round.plan"
+  bind:
+    engenhoNative:
+      serverUrl: nats://127.0.0.1:4222
+    kubernetesOci:
+      serverUrl: nats://pleme-nats.nats.svc:4222
 
 skills:
   enabled: false

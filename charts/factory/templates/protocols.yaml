@@ -1,0 +1,2 @@
+{{- include "pleme-lib.protocol.observable.v1" . }}
+{{- include "pleme-lib.protocol.evented.v1" . }}

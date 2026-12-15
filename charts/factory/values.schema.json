@@ -26,6 +26,16 @@
       },
       "type": "object"
     },
+    "Cloud": {
+      "description": "The cloud the release's nodes or cluster live on: none for owned hardware (an engenho node, a home cluster), aws (EKS), gcp (GKE), azure (AKS).",
+      "enum": [
+        "none",
+        "aws",
+        "gcp",
+        "azure"
+      ],
+      "type": "string"
+    },
     "ConfigRefs": {
       "additionalProperties": false,
       "description": "Where the program's settings come from in place of its unit file: every key becomes an environment variable (envFrom), so the program reads the names its unit sets today.",
@@ -42,6 +52,84 @@
         }
       },
       "type": "object"
+    },
+    "Consumer": {
+      "additionalProperties": false,
+      "properties": {
+        "ackPolicy": {
+          "type": "string"
+        },
+        "ackWait": {
+          "type": "string"
+        },
+        "deliverPolicy": {
+          "type": "string"
+        },
+        "filterSubject": {
+          "type": "string"
+        },
+        "filterSubjects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "inactiveThreshold": {
+          "type": "string"
+        },
+        "maxAckPending": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "maxBatch": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "maxDeliver": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "maxExpires": {
+          "type": "string"
+        },
+        "maxWaiting": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "replayPolicy": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Dashboard": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "json": {
+          "type": "string"
+        },
+        "name": {
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,40}[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "Discard": {
+      "enum": [
+        "old",
+        "new"
+      ],
+      "type": "string"
     },
     "Egress": {
       "enum": [
@@ -62,6 +150,121 @@
         }
       },
       "type": "object"
+    },
+    "Evented": {
+      "additionalProperties": false,
+      "description": "Protocol evented v1: the workload's JetStream streams and durable consumers exist with this spec before it runs, and NATS_URL names the broker, on every placement.",
+      "properties": {
+        "bind": {
+          "$ref": "#/definitions/EventedBind"
+        },
+        "consumers": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "$ref": "#/definitions/Consumer"
+            },
+            "type": "object"
+          },
+          "type": "object"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "publishes": {
+          "description": "Subjects the workload publishes on.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "service": {
+          "pattern": "^$|^[a-z0-9]([a-z0-9-]{0,50}[a-z0-9])?$",
+          "type": "string"
+        },
+        "streams": {
+          "additionalProperties": {
+            "$ref": "#/definitions/Stream"
+          },
+          "type": "object"
+        },
+        "subscribes": {
+          "description": "Subjects the workload reads.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "EventedBind": {
+      "additionalProperties": false,
+      "description": "Per-placement bindings; only the one for placement.runtime is read.",
+      "properties": {
+        "engenhoNative": {
+          "$ref": "#/definitions/EventedEngenho"
+        },
+        "kubernetesOci": {
+          "$ref": "#/definitions/EventedKubernetes"
+        }
+      },
+      "type": "object"
+    },
+    "EventedEngenho": {
+      "additionalProperties": false,
+      "properties": {
+        "serverUrl": {
+          "description": "The node's NATS. Required.",
+          "pattern": "^$|^(nats|tls)://[^ ]+$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "EventedKubernetes": {
+      "additionalProperties": false,
+      "properties": {
+        "clusterSize": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "credsSecret": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "driftCheck": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "init": {
+          "additionalProperties": true,
+          "description": "pleme-lib.jetstream's jetstreamInit: the init Job's image, wait and hook phase.",
+          "type": "object"
+        },
+        "nkeySecret": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "serverUrl": {
+          "description": "The cluster's NATS (a pleme-nats release). Required.",
+          "pattern": "^$|^(nats|tls)://[^ ]+$",
+          "type": "string"
+        },
+        "tls": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "Flavor": {
+      "enum": [
+        "vm",
+        "prometheus"
+      ],
+      "type": "string"
     },
     "Grade": {
       "description": "A model grade, lowest first.",
@@ -244,6 +447,118 @@
       ],
       "type": "object"
     },
+    "Observable": {
+      "additionalProperties": false,
+      "description": "Protocol observable v1: the workload is scraped, its stdout reaches the logs store, its rules are evaluated and its dashboards are provisioned, on every placement.",
+      "properties": {
+        "bind": {
+          "$ref": "#/definitions/ObservableBind"
+        },
+        "dashboards": {
+          "items": {
+            "$ref": "#/definitions/Dashboard"
+          },
+          "type": "array"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "logs": {
+          "$ref": "#/definitions/Toggle"
+        },
+        "metrics": {
+          "$ref": "#/definitions/ObservableMetrics"
+        },
+        "rules": {
+          "description": "Rule groups in the vmalert and PrometheusRule shape: {name, rules: [...]}.",
+          "items": {
+            "$ref": "#/definitions/RuleGroup"
+          },
+          "type": "array"
+        },
+        "service": {
+          "description": "The service name every signal carries (scrape job, OTEL_SERVICE_NAME). Empty: the release fullname.",
+          "pattern": "^$|^[a-z0-9]([a-z0-9-]{0,50}[a-z0-9])?$",
+          "type": "string"
+        },
+        "traces": {
+          "$ref": "#/definitions/Toggle"
+        }
+      },
+      "type": "object"
+    },
+    "ObservableBind": {
+      "additionalProperties": false,
+      "description": "Per-placement bindings; only the one for placement.runtime is read.",
+      "properties": {
+        "engenhoNative": {
+          "$ref": "#/definitions/ObservableEngenho"
+        },
+        "kubernetesOci": {
+          "$ref": "#/definitions/ObservableKubernetes"
+        }
+      },
+      "type": "object"
+    },
+    "ObservableEngenho": {
+      "additionalProperties": false,
+      "properties": {
+        "host": {
+          "description": "The address the node's metrics store scrapes the process at (host:port is this host and metrics.port). Required when metrics are on.",
+          "type": "string"
+        },
+        "otlp": {
+          "pattern": "^$|^https?://[^ ]+$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ObservableKubernetes": {
+      "additionalProperties": false,
+      "properties": {
+        "flavor": {
+          "$ref": "#/definitions/Flavor"
+        },
+        "otlp": {
+          "pattern": "^$|^https?://[^ ]+$",
+          "type": "string"
+        },
+        "portName": {
+          "description": "The Service port name that serves metrics.port. Required when metrics are on.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ObservableMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "interval": {
+          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "type": "string"
+        },
+        "path": {
+          "pattern": "^/",
+          "type": "string"
+        },
+        "port": {
+          "description": "The port the process serves metrics on.",
+          "format": "uint32",
+          "maximum": 65535.0,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "scrapeTimeout": {
+          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "Oci": {
       "additionalProperties": false,
       "description": "The program's kubernetes-oci shape: the image substrate builds from the program's Nix, how it starts, and where its configuration comes from. Read only under placement.runtime kubernetes-oci.",
@@ -289,20 +604,13 @@
       ],
       "type": "object"
     },
-    "Placement": {
-      "additionalProperties": false,
-      "description": "Where the release's programs run. One set of values renders on either runtime; only the workload shape changes.",
-      "properties": {
-        "runtime": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/Runtime"
-            }
-          ],
-          "default": "engenho-native"
-        }
-      },
-      "type": "object"
+    "PlacementRuntime": {
+      "description": "Where a release runs. engenho-native: a host process from a Nix closure on an engenho node (image nix:<closure>, no container runtime). kubernetes-oci: a pod from an OCI image that substrate builds from the same Nix, on any Kubernetes cluster.",
+      "enum": [
+        "engenho-native",
+        "kubernetes-oci"
+      ],
+      "type": "string"
     },
     "Port": {
       "additionalProperties": false,
@@ -621,6 +929,14 @@
       ],
       "type": "object"
     },
+    "Retention": {
+      "enum": [
+        "limits",
+        "interest",
+        "workqueue"
+      ],
+      "type": "string"
+    },
     "RoleSettings": {
       "additionalProperties": false,
       "properties": {
@@ -709,13 +1025,60 @@
       ],
       "type": "object"
     },
-    "Runtime": {
-      "description": "engenho-native: each program is its Nix closure run by engenho unit-run (a DaemonSet, or a CronJob pinned to node). kubernetes-oci: each program is a Deployment or CronJob from the OCI image substrate builds of the same Nix, configured by ConfigMap and Secret references.",
-      "enum": [
-        "engenho-native",
-        "kubernetes-oci"
+    "RuleGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "interval": {
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "rules": {
+          "items": true,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "rules"
       ],
-      "type": "string"
+      "type": "object"
+    },
+    "RuntimePlacement": {
+      "additionalProperties": false,
+      "description": "Where the release runs and how its pods are isolated. runtime is chosen per release and never inferred: a protocol refuses to render without it. The isolation keys (enabled, nodeSelector, tolerations, affinity, provisioner) are pleme-lib.placement's.",
+      "properties": {
+        "affinity": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "cloud": {
+          "$ref": "#/definitions/Cloud"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "nodeSelector": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "provisioner": {
+          "type": "string"
+        },
+        "runtime": {
+          "$ref": "#/definitions/PlacementRuntime"
+        },
+        "tolerations": {
+          "items": true,
+          "type": "array"
+        }
+      },
+      "type": "object"
     },
     "Skills": {
       "additionalProperties": false,
@@ -739,6 +1102,88 @@
         "enabled"
       ],
       "type": "object"
+    },
+    "Storage": {
+      "enum": [
+        "file",
+        "memory"
+      ],
+      "type": "string"
+    },
+    "Stream": {
+      "additionalProperties": false,
+      "properties": {
+        "allowDirect": {
+          "type": "boolean"
+        },
+        "compression": {
+          "type": "string"
+        },
+        "denyDelete": {
+          "type": "boolean"
+        },
+        "denyPurge": {
+          "type": "boolean"
+        },
+        "discard": {
+          "$ref": "#/definitions/Discard"
+        },
+        "discardNewPerSubject": {
+          "type": "boolean"
+        },
+        "duplicateWindow": {
+          "type": "string"
+        },
+        "maxAge": {
+          "type": "string"
+        },
+        "maxBytes": {
+          "type": "string"
+        },
+        "maxMsgSize": {
+          "type": "string"
+        },
+        "maxMsgs": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "maxMsgsPerSubject": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "replicas": {
+          "format": "uint32",
+          "maximum": 5.0,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "retention": {
+          "$ref": "#/definitions/Retention"
+        },
+        "storage": {
+          "$ref": "#/definitions/Storage"
+        },
+        "subjects": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "Toggle": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
     }
   },
   "properties": {
@@ -749,6 +1194,9 @@
       "additionalProperties": true,
       "default": {},
       "type": "object"
+    },
+    "evented": {
+      "$ref": "#/definitions/Evented"
     },
     "factory": {
       "$ref": "#/definitions/Identity"
@@ -771,15 +1219,21 @@
       "description": "The node a scheduled program's pod is pinned to (spec.nodeName).",
       "type": "string"
     },
+    "observable": {
+      "$ref": "#/definitions/Observable"
+    },
     "placement": {
       "allOf": [
         {
-          "$ref": "#/definitions/Placement"
+          "$ref": "#/definitions/RuntimePlacement"
         }
       ],
-      "default": {
-        "runtime": "engenho-native"
-      }
+      "description": "Where the release runs: placement.runtime (engenho-native or kubernetes-oci) is declared per release and never inferred, so a release without it is refused at render; cloud names the cloud under a kubernetes-oci cluster."
+    },
+    "pleme-lib": {
+      "additionalProperties": true,
+      "default": {},
+      "type": "object"
     },
     "programs": {
       "$ref": "#/definitions/Programs"
@@ -792,6 +1246,7 @@
     "engenho",
     "factory",
     "models",
+    "placement",
     "programs",
     "skills"
   ],

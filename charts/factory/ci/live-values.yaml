@@ -1,3 +1,5 @@
+placement:
+  runtime: engenho-native
 factory:
   name: integrations
   declaration: modules/pleme/nixos/factory/declarations/integrations.json

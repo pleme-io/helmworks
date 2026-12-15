@@ -1,3 +1,5 @@
+placement:
+  runtime: engenho-native
 factory:
   name: plane
 engenho:

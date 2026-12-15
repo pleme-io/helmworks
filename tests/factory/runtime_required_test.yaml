@@ -1,0 +1,22 @@
+suite: placement.runtime is required
+templates:
+  - templates/programs.yaml
+  - templates/protocols.yaml
+tests:
+  - it: a release with no placement.runtime is refused, never inferred
+    template: templates/programs.yaml
+    set:
+      factory.name: integrations
+      programs.factory-judge: { enabled: true }
+    asserts:
+      - failedTemplate:
+          errorPattern: "placement.runtime must be engenho-native or kubernetes-oci"
+
+  - it: refuses a release whose placement.runtime is unset once a protocol is on
+    template: templates/protocols.yaml
+    set:
+      evented.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "placement.runtime must be engenho-native or kubernetes-oci"
+

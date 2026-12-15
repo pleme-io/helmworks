@@ -1,0 +1,60 @@
+suite: factory protocols (observable v1, evented v1)
+templates:
+  - templates/protocols.yaml
+values:
+  - native-values.yaml
+tests:
+  - it: renders nothing while both protocols are off, as plo runs
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: "engenho-native: the FACTORY stream and its durables go to the node's NATS"
+    set:
+      evented.enabled: true
+    documentSelector:
+      path: metadata.name
+      value: factory-evented
+    asserts:
+      - isKind:
+          of: ConfigMap
+      - equal:
+          path: metadata.labels["protocols.pleme.io/runtime"]
+          value: engenho-native
+      - matchRegex:
+          path: data["binding.json"]
+          pattern: '"serverUrl":"nats://127.0.0.1:4222"'
+      - matchRegex:
+          path: data["contract.json"]
+          pattern: '"subjects":\["factory.>","eco.spec.>"\]'
+
+  - it: "kubernetes-oci: the same stream binds to the cluster's pleme-nats"
+    set:
+      placement.runtime: kubernetes-oci
+      evented.enabled: true
+    documentSelector:
+      path: metadata.name
+      value: factory-evented
+    asserts:
+      - matchRegex:
+          path: data["binding.json"]
+          pattern: '"serverUrl":"nats://pleme-nats.nats.svc:4222"'
+
+  - it: "engenho-native: observable scrapes the node's exporter at host:9100"
+    set:
+      observable.enabled: true
+      observable.bind.engenhoNative.host: plo
+    documentSelector:
+      path: metadata.name
+      value: factory-observable
+    asserts:
+      - matchRegex:
+          path: data["scrape.json"]
+          pattern: '"factory":\["plo:9100"\]'
+
+  - it: observable on engenho-native needs the node host
+    set:
+      observable.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "observable.bind.engenhoNative.host is required"

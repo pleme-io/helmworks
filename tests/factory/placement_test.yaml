@@ -1,8 +1,10 @@
 suite: placement
 templates:
   - templates/programs.yaml
+values:
+  - native-values.yaml
 tests:
-  - it: engenho-native is the default and renders the engenho-unit DaemonSet
+  - it: engenho-native renders the engenho-unit DaemonSet
     set:
       factory.name: integrations
       engenho.package: /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-engenho
@@ -80,3 +82,29 @@ tests:
       placement.runtime: docker
     asserts:
       - failedTemplate: {}
+
+  - it: "kubernetes-oci: the protocol env (NATS_URL, OTEL_SERVICE_NAME) reaches the container"
+    set:
+      placement.runtime: kubernetes-oci
+      factory.name: integrations
+      evented.enabled: true
+      programs.factory-judge:
+        enabled: true
+        oci: { image: { repository: ghcr.io/pleme-io/factory-judge } }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value: [{ name: NATS_URL, value: "nats://pleme-nats.nats.svc:4222" }]
+
+  - it: "engenho-native: the protocol env reaches the unit-run container only when a protocol is on"
+    set:
+      factory.name: integrations
+      engenho.package: /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-engenho
+      evented.enabled: true
+      programs.factory-judge:
+        enabled: true
+        unit: /nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-unit-factory-judge.service/factory-judge.service
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value: [{ name: NATS_URL, value: "nats://127.0.0.1:4222" }]

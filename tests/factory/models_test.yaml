@@ -6,6 +6,8 @@ release:
   namespace: default
 set:
   factory.name: plane
+values:
+  - native-values.yaml
 tests:
   - it: renders nothing by default
     asserts:

@@ -5,9 +5,9 @@
 
 {{/*
 engenho-unit.daemonset: one unit run as an engenho workload, from a dict
-{name, namespace, unit, package, user, group, slice, resources}. The chart's
+{name, namespace, unit, package, user, group, slice, resources, env}. The chart's
 own DaemonSet and every program of an umbrella chart render through it, so the
-workload has one shape. slice and resources are optional: absent, the object
+workload has one shape. slice, resources and env (a container env list) are optional: absent, the object
 is the one the chart rendered before they existed.
 */}}
 {{- define "engenho-unit.daemonset" -}}
@@ -52,6 +52,10 @@ spec:
             - --group
             - {{ default . $.group }}
             {{- end }}
+          {{- with .env }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- with .resources }}
           resources:
             {{- toYaml . | nindent 12 }}
@@ -110,6 +114,10 @@ spec:
                 - --group
                 - {{ default . $.group }}
                 {{- end }}
+              {{- with .env }}
+              env:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
               {{- with .resources }}
               resources:
                 {{- toYaml . | nindent 16 }}

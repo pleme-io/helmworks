@@ -15,6 +15,10 @@
   args:
     {{- toYaml . | nindent 4 }}
   {{- end }}
+  {{- with .env }}
+  env:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   {{- with $o.config }}
   {{- if or .configMap .secret }}
   envFrom:

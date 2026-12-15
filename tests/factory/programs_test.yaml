@@ -5,7 +5,7 @@ release:
   name: factory
   namespace: default
 values:
-  - ../ci/live-values.yaml
+  - ../../charts/factory/ci/live-values.yaml
 tests:
   - it: renders nothing with every program off
     set:
