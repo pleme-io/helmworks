@@ -851,6 +851,12 @@
       ],
       "type": "string"
     },
+    "NodeSecretBinding": {
+      "enum": [
+        "node-file"
+      ],
+      "type": "string"
+    },
     "Observable": {
       "additionalProperties": false,
       "description": "Protocol observable v1: the workload is scraped, its stdout reaches the logs store, its rules are evaluated and its dashboards are provisioned, on every placement.",
@@ -962,6 +968,12 @@
         }
       },
       "type": "object"
+    },
+    "OciSecretBinding": {
+      "enum": [
+        "external-secret"
+      ],
+      "type": "string"
     },
     "Peer": {
       "anyOf": [
@@ -1198,6 +1210,66 @@
         "tolerations": {
           "items": true,
           "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "SecretConsuming": {
+      "additionalProperties": false,
+      "description": "Protocol secret-consuming v1: every secretRefs entry is a read-only file at its path, on every placement, and never a literal in values. engenho-native: the node places the file from the store reference; kubernetes-oci: an ExternalSecret materializes it.",
+      "properties": {
+        "bind": {
+          "$ref": "#/definitions/SecretConsumingBind"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "service": {
+          "pattern": "^$|^[a-z0-9]([a-z0-9-]{0,50}[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "SecretConsumingBind": {
+      "additionalProperties": false,
+      "description": "Per-placement bindings; only the one for placement.runtime is read.",
+      "properties": {
+        "engenhoNative": {
+          "$ref": "#/definitions/SecretNodeBind"
+        },
+        "kubernetesOci": {
+          "$ref": "#/definitions/SecretOciBind"
+        }
+      },
+      "type": "object"
+    },
+    "SecretNodeBind": {
+      "additionalProperties": false,
+      "properties": {
+        "binding": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeSecretBinding"
+            }
+          ],
+          "default": "node-file",
+          "description": "node-file: the node writes each reference's value to path/file, read-only, before the process starts."
+        }
+      },
+      "type": "object"
+    },
+    "SecretOciBind": {
+      "additionalProperties": false,
+      "properties": {
+        "binding": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/OciSecretBinding"
+            }
+          ],
+          "default": "external-secret",
+          "description": "external-secret: one ExternalSecret per reference, mounted read-only at its path."
         }
       },
       "type": "object"
@@ -1806,6 +1878,9 @@
       "type": "string"
     },
     "scrapeTriad": true,
+    "secretConsuming": {
+      "$ref": "#/definitions/SecretConsuming"
+    },
     "secretRefs": {
       "items": {
         "$ref": "#/definitions/SecretRef"

@@ -291,3 +291,47 @@ pub struct CounterGap {
     pub severity: Option<String>,
     pub summary: Option<String>,
 }
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(description = "Protocol secret-consuming v1: every secretRefs entry is a read-only file at its path, on every placement, and never a literal in values. engenho-native: the node places the file from the store reference; kubernetes-oci: an ExternalSecret materializes it.")]
+pub struct SecretConsuming {
+    pub enabled: Option<bool>,
+    #[schemars(regex(pattern = "^$|^[a-z0-9]([a-z0-9-]{0,50}[a-z0-9])?$"))]
+    pub service: Option<String>,
+    pub bind: Option<SecretConsumingBind>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(description = "Per-placement bindings; only the one for placement.runtime is read.")]
+pub struct SecretConsumingBind {
+    pub engenho_native: Option<SecretNodeBind>,
+    pub kubernetes_oci: Option<SecretOciBind>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum NodeSecretBinding {
+    NodeFile,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum OciSecretBinding {
+    ExternalSecret,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SecretNodeBind {
+    #[schemars(description = "node-file: the node writes each reference's value to path/file, read-only, before the process starts.")]
+    pub binding: Option<NodeSecretBinding>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SecretOciBind {
+    #[schemars(description = "external-secret: one ExternalSecret per reference, mounted read-only at its path.")]
+    pub binding: Option<OciSecretBinding>,
+}

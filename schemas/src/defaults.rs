@@ -19,6 +19,8 @@ pub const HOUSE: &[HouseDefault] = &[
     HouseDefault { path: "alerting.severity", definition: "Alerting", value: || json!("normal") },
     HouseDefault { path: "alerting.gapFor", definition: "Alerting", value: || json!("10m") },
     HouseDefault { path: "alerting.gapWindow", definition: "Alerting", value: || json!("1h") },
+    HouseDefault { path: "secretConsuming.bind.engenhoNative.binding", definition: "SecretNodeBind", value: || json!("node-file") },
+    HouseDefault { path: "secretConsuming.bind.kubernetesOci.binding", definition: "SecretOciBind", value: || json!("external-secret") },
 ];
 
 fn leaf(path: &str) -> &str {

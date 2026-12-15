@@ -392,3 +392,51 @@ data:
 {{ include "pleme-lib.protocol.contract.v1" (dict "root" . "service" $r.service "protocol" "alerting" "placement" $r.placement "contract" $r.contract "binding" $r.binding) }}
 {{- end -}}
 {{- end -}}
+
+{{- define "pleme-lib.protocol.secret-consuming.resolved.v1" -}}
+{{- $s := .Values.secretConsuming | default dict -}}
+{{- $d := include "pleme-lib.defaults.v1" . | fromJson -}}
+{{- $pl := include "pleme-lib.protocol.placement.v1" . | fromJson -}}
+{{- $service := $s.service | default (include "pleme-lib.fullname" .) -}}
+{{- if not (regexMatch "^[a-z0-9]([a-z0-9-]{0,50}[a-z0-9])?$" $service) -}}
+{{- fail (printf "secretConsuming.service %q must be a DNS label of at most 52 characters" $service) -}}
+{{- end -}}
+{{- $entries := include "pleme-lib.secret-ref.entries" . | fromYamlArray -}}
+{{- if empty $entries -}}
+{{- fail "secretConsuming is on but secretRefs is empty: an empty contract promises nothing" -}}
+{{- end -}}
+{{- $native := eq $pl.runtime "engenho-native" -}}
+{{- $key := ternary "engenhoNative" "kubernetesOci" $native -}}
+{{- $b := include "pleme-lib.protocol.bind.v1" (dict "runtime" $pl.runtime "bind" $s.bind) | fromJson -}}
+{{- $binding := $b.binding | default (index $d (printf "secretConsuming.bind.%s.binding" $key)) -}}
+{{- $allowed := ternary (list "node-file") (list "external-secret") $native -}}
+{{- if not (has $binding $allowed) -}}
+{{- fail (printf "secretConsuming.bind.%s.binding must be %s, got %q" $key (join " or " $allowed) $binding) -}}
+{{- end -}}
+{{- $secrets := list -}}
+{{- $files := list -}}
+{{- range $e := $entries -}}
+{{- $secrets = append $secrets (dict "name" $e.secret "path" $e.path "file" $e.file) -}}
+{{- $f := dict "name" $e.secret "store" $e.ref.store "key" $e.ref.key "path" $e.path "file" $e.file -}}
+{{- with $e.ref.property -}}{{- $_ := set $f "property" . -}}{{- end -}}
+{{- $files = append $files $f -}}
+{{- end -}}
+{{- $contract := dict "protocol" "secret-consuming" "version" "v1" "service" $service "secrets" $secrets -}}
+{{- $out := dict "runtime" $pl.runtime "cloud" $pl.cloud "binding" $binding -}}
+{{- toJson (dict "placement" $pl "service" $service "contract" $contract "binding" $out "files" $files) -}}
+{{- end -}}
+
+{{- define "pleme-lib.protocol.secret-consuming.v1" -}}
+{{- if (.Values.secretConsuming).enabled -}}
+{{- $r := include "pleme-lib.protocol.secret-consuming.resolved.v1" . | fromJson -}}
+{{- $files := dict -}}
+{{- if eq $r.binding.binding "node-file" -}}
+{{- $_ := set $files "secrets.json" (toRawJson $r.files) -}}
+{{- end }}
+---
+{{ include "pleme-lib.protocol.contract.v1" (dict "root" . "service" $r.service "protocol" "secret-consuming" "placement" $r.placement "contract" $r.contract "binding" $r.binding "files" $files) }}
+{{- if eq $r.binding.binding "external-secret" }}
+{{ include "pleme-lib.secret-ref" . }}
+{{- end -}}
+{{- end -}}
+{{- end -}}

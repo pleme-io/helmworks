@@ -522,6 +522,14 @@ alerting:
   witnesses: []
   counterGaps: []
 
+secretConsuming:
+  enabled: false
+  bind:
+    engenhoNative:
+      binding: node-file
+    kubernetesOci:
+      binding: external-secret
+
 # -- Additional labels for all resources
 additionalLabels: {}
 

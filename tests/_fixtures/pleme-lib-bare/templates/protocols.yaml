@@ -1,3 +1,4 @@
 {{- include "pleme-lib.protocol.observable.v1" . }}
 {{- include "pleme-lib.protocol.evented.v1" . }}
 {{- include "pleme-lib.protocol.alerting.v1" . }}
+{{- include "pleme-lib.protocol.secret-consuming.v1" . }}

@@ -121,6 +121,7 @@ pub struct PlemeLibValues {
     pub observable: Option<crate::protocols::Observable>,
     pub evented: Option<crate::protocols::Evented>,
     pub alerting: Option<crate::protocols::Alerting>,
+    pub secret_consuming: Option<crate::protocols::SecretConsuming>,
     pub queue_worker: Option<Value>,
     pub resilience: Option<Value>,
     pub respiro: Option<Value>,
@@ -665,10 +666,10 @@ mod tests {
     #[test]
     fn each_protocol_closes_and_binds_once_per_runtime() {
         let v = schema();
-        for name in ["Observable", "ObservableBind", "ObservableMetrics", "Evented", "EventedBind", "Stream", "Consumer", "Alerting", "Witness", "CounterGap"] {
+        for name in ["Observable", "ObservableBind", "ObservableMetrics", "Evented", "EventedBind", "Stream", "Consumer", "Alerting", "Witness", "CounterGap", "SecretConsuming", "SecretConsumingBind", "SecretNodeBind", "SecretOciBind"] {
             assert_eq!(v["definitions"][name]["additionalProperties"], Value::Bool(false), "{name}");
         }
-        for bind in ["ObservableBind", "EventedBind"] {
+        for bind in ["ObservableBind", "EventedBind", "SecretConsumingBind"] {
             let props = v["definitions"][bind]["properties"].as_object().unwrap();
             let keys: Vec<&String> = props.keys().collect();
             assert_eq!(keys, ["engenhoNative", "kubernetesOci"], "{bind}");
