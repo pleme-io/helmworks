@@ -78,7 +78,23 @@ pub struct PlemeLibValues {
     pub auto_approve: Option<Value>,
     pub automount_service_account_token: Option<bool>,
     pub breathability: Option<Value>,
-    pub concurrency_policy: Option<String>,
+    pub concurrency_policy: Option<ConcurrencyPolicy>,
+    #[schemars(description = "Retries of a Job's pod before the Job fails (pleme-lib.job.v1, pleme-lib.cronjob.v1).")]
+    pub backoff_limit: Option<u32>,
+    pub successful_jobs_history_limit: Option<u32>,
+    pub failed_jobs_history_limit: Option<u32>,
+    pub starting_deadline_seconds: Option<u32>,
+    pub active_deadline_seconds: Option<u32>,
+    pub ttl_seconds_after_finished: Option<u32>,
+    #[schemars(length(min = 1))]
+    pub time_zone: Option<String>,
+    pub suspend: Option<bool>,
+    #[schemars(range(min = 1))]
+    pub completions: Option<u32>,
+    #[schemars(range(min = 1))]
+    pub parallelism: Option<u32>,
+    #[schemars(description = "The pod restart policy of a Job or CronJob pod.")]
+    pub restart_policy: Option<RestartPolicy>,
     pub config: Option<Value>,
     pub crossplane: Option<Value>,
     pub csi_provider: Option<Value>,
@@ -159,6 +175,20 @@ pub enum IntOrString {
     Name(String),
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[schemars(description = "What a CronJob does when a run is due while the last one still runs.")]
+pub enum ConcurrencyPolicy {
+    Allow,
+    Forbid,
+    Replace,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+pub enum RestartPolicy {
+    OnFailure,
+    Never,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub enum ProbeType {
     HTTPGet,
@@ -169,6 +199,12 @@ pub enum ProbeType {
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Health {
+    #[schemars(description = "Off: the container carries no liveness, readiness or startup probe. Unset: on.")]
+    pub enabled: Option<bool>,
+    #[schemars(description = "A liveness probe as the container spec spells it; it replaces the typed one.")]
+    pub liveness_probe: Option<Open>,
+    #[schemars(description = "A readiness probe as the container spec spells it; it replaces the typed one.")]
+    pub readiness_probe: Option<Open>,
     pub battery: Option<bool>,
     pub r#type: Option<ProbeType>,
     pub path: Option<String>,
@@ -535,6 +571,7 @@ fn splice_rules(schema: &mut Value) {
 pub fn schema() -> Value {
     let mut value = strict_schema_value::<PlemeLibValues>();
     splice_rules(&mut value);
+    crate::defaults::apply(&mut value);
     value
 }
 

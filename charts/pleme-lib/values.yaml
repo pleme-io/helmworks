@@ -506,6 +506,12 @@ command: []
 # -- Container args override
 args: []
 
+concurrencyPolicy: Forbid
+backoffLimit: 2
+successfulJobsHistoryLimit: 1
+failedJobsHistoryLimit: 3
+restartPolicy: OnFailure
+
 # -- Additional labels for all resources
 additionalLabels: {}
 

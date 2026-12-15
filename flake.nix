@@ -160,7 +160,12 @@
           valuesSchema = pkgs.rustPlatform.buildRustPackage {
             pname = "helmworks-values-schema";
             version = "0.1.0";
-            src = ./schemas;
+            src = pkgs.lib.fileset.toSource {
+              root = ./.;
+              fileset = pkgs.lib.fileset.unions [ ./schemas ./charts/pleme-lib/values.yaml ];
+            };
+            cargoRoot = "schemas";
+            buildAndTestSubdir = "schemas";
             cargoLock.lockFile = ./schemas/Cargo.lock;
           };
 

@@ -1,0 +1,21 @@
+nameOverride: conf-app
+image:
+  repository: ghcr.io/conf/app
+  digest: sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+command: [/bin/conf]
+args: [--once]
+env:
+  - name: CONF
+    value: "1"
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+health:
+  enabled: false
+volumes:
+  - name: scratch
+    emptyDir: {}
+volumeMounts:
+  - name: scratch
+    mountPath: /scratch

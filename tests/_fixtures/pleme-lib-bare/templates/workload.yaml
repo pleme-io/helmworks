@@ -1,0 +1,9 @@
+{{- if eq (toString .Values.workloadKind) "cronjob" }}
+{{- include "pleme-lib.cronjob.v1" . }}
+{{- else if eq (toString .Values.workloadKind) "job" }}
+{{- include "pleme-lib.job.v1" . }}
+{{- else if eq (toString .Values.workloadKind) "daemonset" }}
+{{- include "pleme-lib.daemonset.v1" . }}
+{{- else if eq (toString .Values.workloadKind) "deployment" }}
+{{- include "pleme-lib.deployment" . }}
+{{- end }}

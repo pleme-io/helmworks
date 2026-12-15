@@ -1,0 +1,64 @@
+suite: workload kinds v1 conformance (deployment, daemonset, job, cronjob take one value set)
+templates:
+  - templates/workload.yaml
+release:
+  name: conf
+  namespace: conf
+values:
+  - workload-conformance.yaml
+tests:
+  - it: "deployment: the container the value set promises"
+    set:
+      workloadKind: deployment
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0]
+          value: &container
+            name: conf-app
+            image: ghcr.io/conf/app@sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+            imagePullPolicy: IfNotPresent
+            command: [/bin/conf]
+            args: [--once]
+            env: [{ name: CONF, value: "1" }]
+            resources: { requests: { cpu: 10m, memory: 32Mi } }
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: [ALL] }
+              seccompProfile: { type: RuntimeDefault }
+            volumeMounts: [{ name: scratch, mountPath: /scratch }]
+      - equal:
+          path: spec.template.spec.securityContext
+          value: &pod
+            runAsNonRoot: true
+            runAsUser: 1000
+            fsGroup: 1000
+            seccompProfile: { type: RuntimeDefault }
+      - equal:
+          path: spec.template.spec.volumes
+          value: &volumes [{ name: scratch, emptyDir: {} }]
+
+  - it: "daemonset: the same container, pod and volumes"
+    set:
+      workloadKind: daemonset
+    asserts:
+      - equal: { path: 'spec.template.spec.containers[0]', value: *container }
+      - equal: { path: spec.template.spec.securityContext, value: *pod }
+      - equal: { path: spec.template.spec.volumes, value: *volumes }
+
+  - it: "job: the same container, pod and volumes"
+    set:
+      workloadKind: job
+    asserts:
+      - equal: { path: 'spec.template.spec.containers[0]', value: *container }
+      - equal: { path: spec.template.spec.securityContext, value: *pod }
+      - equal: { path: spec.template.spec.volumes, value: *volumes }
+
+  - it: "cronjob: the same container, pod and volumes"
+    set:
+      workloadKind: cronjob
+      schedule: "*/5 * * * *"
+    asserts:
+      - equal: { path: 'spec.jobTemplate.spec.template.spec.containers[0]', value: *container }
+      - equal: { path: spec.jobTemplate.spec.template.spec.securityContext, value: *pod }
+      - equal: { path: spec.jobTemplate.spec.template.spec.volumes, value: *volumes }

@@ -1,5 +1,5 @@
 use helm_forge::values_schema::{emit, render, Mode, Outcome};
-use helmworks_values_schema::CHARTS;
+use helmworks_values_schema::{defaults, CHARTS};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -14,9 +14,12 @@ fn main() -> ExitCode {
     let mode = Mode::from_args(&args);
     let dir = charts_dir(&args);
     let mut stale = false;
-    for entry in CHARTS {
-        let path = dir.join(entry.chart).join("values.schema.json");
-        let rendered = render(&(entry.generate)());
+    let mut files: Vec<(PathBuf, String)> = CHARTS
+        .iter()
+        .map(|entry| (dir.join(entry.chart).join("values.schema.json"), render(&(entry.generate)())))
+        .collect();
+    files.push((dir.join("pleme-lib/templates/_defaults.tpl"), defaults::template()));
+    for (path, rendered) in files {
         match emit(&path, &rendered, mode) {
             Ok(Outcome::Fresh) => println!("fresh    {}", path.display()),
             Ok(Outcome::Written) => println!("written  {}", path.display()),

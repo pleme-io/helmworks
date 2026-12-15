@@ -236,6 +236,15 @@
       },
       "type": "object"
     },
+    "ConcurrencyPolicy": {
+      "description": "What a CronJob does when a run is due while the last one still runs.",
+      "enum": [
+        "Allow",
+        "Forbid",
+        "Replace"
+      ],
+      "type": "string"
+    },
     "Consumer": {
       "additionalProperties": false,
       "properties": {
@@ -474,6 +483,10 @@
         "battery": {
           "type": "boolean"
         },
+        "enabled": {
+          "description": "Off: the container carries no liveness, readiness or startup probe. Unset: on.",
+          "type": "boolean"
+        },
         "execCommand": {
           "items": {
             "type": "string"
@@ -500,6 +513,11 @@
           "maximum": 4294967295,
           "minimum": 0.0,
           "type": "integer"
+        },
+        "livenessProbe": {
+          "additionalProperties": true,
+          "description": "A liveness probe as the container spec spells it; it replaces the typed one.",
+          "type": "object"
         },
         "livenessTimeout": {
           "format": "uint32",
@@ -530,6 +548,11 @@
           "maximum": 4294967295,
           "minimum": 0.0,
           "type": "integer"
+        },
+        "readinessProbe": {
+          "additionalProperties": true,
+          "description": "A readiness probe as the container spec spells it; it replaces the typed one.",
+          "type": "object"
         },
         "readinessTimeout": {
           "format": "uint32",
@@ -964,6 +987,13 @@
       ],
       "type": "object"
     },
+    "RestartPolicy": {
+      "enum": [
+        "OnFailure",
+        "Never"
+      ],
+      "type": "string"
+    },
     "Retention": {
       "enum": [
         "limits",
@@ -1338,6 +1368,12 @@
     "access": {
       "$ref": "#/definitions/Access"
     },
+    "activeDeadlineSeconds": {
+      "format": "uint32",
+      "maximum": 4294967295,
+      "minimum": 0.0,
+      "type": "integer"
+    },
     "additionalLabels": {
       "additionalProperties": {
         "type": "string"
@@ -1370,6 +1406,14 @@
     "autoscaling": {
       "$ref": "#/definitions/Autoscaling"
     },
+    "backoffLimit": {
+      "default": 2,
+      "description": "Retries of a Job's pod before the Job fails (pleme-lib.job.v1, pleme-lib.cronjob.v1).",
+      "format": "uint32",
+      "maximum": 4294967295,
+      "minimum": 0.0,
+      "type": "integer"
+    },
     "breathability": true,
     "breathe": {
       "additionalProperties": true,
@@ -1381,12 +1425,19 @@
       },
       "type": "array"
     },
+    "completions": {
+      "format": "uint32",
+      "maximum": 4294967295,
+      "minimum": 1.0,
+      "type": "integer"
+    },
     "compliance": {
       "additionalProperties": true,
       "type": "object"
     },
     "concurrencyPolicy": {
-      "type": "string"
+      "$ref": "#/definitions/ConcurrencyPolicy",
+      "default": "Forbid"
     },
     "config": true,
     "configMaps": {
@@ -1418,6 +1469,13 @@
     },
     "externalSecret": {
       "$ref": "#/definitions/ExternalSecret"
+    },
+    "failedJobsHistoryLimit": {
+      "default": 3,
+      "format": "uint32",
+      "maximum": 4294967295,
+      "minimum": 0.0,
+      "type": "integer"
     },
     "finops": true,
     "flux": {
@@ -1501,6 +1559,12 @@
     "observable": {
       "$ref": "#/definitions/Observable"
     },
+    "parallelism": {
+      "format": "uint32",
+      "maximum": 4294967295,
+      "minimum": 1.0,
+      "type": "integer"
+    },
     "park": true,
     "pdb": {
       "additionalProperties": true,
@@ -1571,6 +1635,15 @@
       "type": "object"
     },
     "respiro": true,
+    "restartPolicy": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/RestartPolicy"
+        }
+      ],
+      "default": "OnFailure",
+      "description": "The pod restart policy of a Job or CronJob pod."
+    },
     "runtime": {
       "$ref": "#/definitions/Runtime"
     },
@@ -1613,6 +1686,12 @@
       "items": true,
       "type": "array"
     },
+    "startingDeadlineSeconds": {
+      "format": "uint32",
+      "maximum": 4294967295,
+      "minimum": 0.0,
+      "type": "integer"
+    },
     "startupProbe": {
       "$ref": "#/definitions/StartupProbe"
     },
@@ -1620,6 +1699,16 @@
     "strategy": {
       "additionalProperties": true,
       "type": "object"
+    },
+    "successfulJobsHistoryLimit": {
+      "default": 1,
+      "format": "uint32",
+      "maximum": 4294967295,
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "suspend": {
+      "type": "boolean"
     },
     "telemetry": {
       "$ref": "#/definitions/Telemetry"
@@ -1630,6 +1719,10 @@
       "minimum": 0.0,
       "type": "integer"
     },
+    "timeZone": {
+      "minLength": 1,
+      "type": "string"
+    },
     "tolerations": {
       "items": true,
       "type": "array"
@@ -1639,6 +1732,12 @@
       "type": "array"
     },
     "trust": true,
+    "ttlSecondsAfterFinished": {
+      "format": "uint32",
+      "maximum": 4294967295,
+      "minimum": 0.0,
+      "type": "integer"
+    },
     "updateStrategy": true,
     "vm": true,
     "vmScrape": {
