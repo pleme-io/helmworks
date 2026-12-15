@@ -1,0 +1,126 @@
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+#[schemars(rename = "PlacementRuntime")]
+#[schemars(description = "Where a release runs. engenho-native: a host process from a Nix closure on an engenho node (image nix:<closure>, no container runtime). kubernetes-oci: a pod from an OCI image that substrate builds from the same Nix, on any Kubernetes cluster.")]
+pub enum Runtime {
+    EngenhoNative,
+    KubernetesOci,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+#[schemars(description = "The cloud the release's nodes or cluster live on: none for owned hardware (an engenho node, a home cluster), aws (EKS), gcp (GKE), azure (AKS).")]
+pub enum Cloud {
+    #[default]
+    None,
+    Aws,
+    Gcp,
+    Azure,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(rename = "RuntimePlacement")]
+#[schemars(description = "Where the release runs and how its pods are isolated. runtime is chosen per release and never inferred: a protocol refuses to render without it. The isolation keys (enabled, nodeSelector, tolerations, affinity, provisioner) are pleme-lib.placement's.")]
+pub struct Placement {
+    pub runtime: Option<Runtime>,
+    pub cloud: Option<Cloud>,
+    pub enabled: Option<bool>,
+    pub node_selector: Option<BTreeMap<String, String>>,
+    pub tolerations: Option<Vec<Value>>,
+    pub affinity: Option<BTreeMap<String, Value>>,
+    pub provisioner: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(description = "Protocol observable v1: the workload is scraped, its stdout reaches the logs store, its rules are evaluated and its dashboards are provisioned, on every placement.")]
+pub struct Observable {
+    pub enabled: Option<bool>,
+    #[schemars(regex(pattern = "^$|^[a-z0-9]([a-z0-9-]{0,50}[a-z0-9])?$"), description = "The service name every signal carries (scrape job, OTEL_SERVICE_NAME). Empty: the release fullname.")]
+    pub service: Option<String>,
+    pub metrics: Option<ObservableMetrics>,
+    pub logs: Option<Toggle>,
+    pub traces: Option<Toggle>,
+    #[schemars(description = "Rule groups in the vmalert and PrometheusRule shape: {name, rules: [...]}.")]
+    pub rules: Option<Vec<RuleGroup>>,
+    pub dashboards: Option<Vec<Dashboard>>,
+    pub bind: Option<ObservableBind>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ObservableMetrics {
+    pub enabled: Option<bool>,
+    #[schemars(range(min = 1, max = 65535), description = "The port the process serves metrics on.")]
+    pub port: Option<u32>,
+    #[schemars(regex(pattern = "^/"))]
+    pub path: Option<String>,
+    #[schemars(regex(pattern = "^[0-9]+(ms|s|m|h)$"))]
+    pub interval: Option<String>,
+    #[schemars(regex(pattern = "^[0-9]+(ms|s|m|h)$"))]
+    pub scrape_timeout: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct Toggle {
+    pub enabled: Option<bool>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct RuleGroup {
+    #[schemars(length(min = 1))]
+    pub name: String,
+    #[schemars(length(min = 1))]
+    pub rules: Vec<Value>,
+    pub interval: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+pub struct Dashboard {
+    #[schemars(regex(pattern = "^[a-z0-9]([a-z0-9-]{0,40}[a-z0-9])?$"))]
+    pub name: String,
+    pub json: Option<String>,
+    pub file: Option<String>,
+    pub folder: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(description = "Per-placement bindings; only the one for placement.runtime is read.")]
+pub struct ObservableBind {
+    pub engenho_native: Option<ObservableEngenho>,
+    pub kubernetes_oci: Option<ObservableKubernetes>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ObservableEngenho {
+    #[schemars(description = "The address the node's metrics store scrapes the process at (host:port is this host and metrics.port). Required when metrics are on.")]
+    pub host: Option<String>,
+    #[schemars(regex(pattern = "^$|^https?://[^ ]+$"))]
+    pub otlp: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ObservableKubernetes {
+    pub flavor: Option<Flavor>,
+    #[schemars(description = "The Service port name that serves metrics.port. Required when metrics are on.")]
+    pub port_name: Option<String>,
+    #[schemars(regex(pattern = "^$|^https?://[^ ]+$"))]
+    pub otlp: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum Flavor {
+    Vm,
+    Prometheus,
+}
+

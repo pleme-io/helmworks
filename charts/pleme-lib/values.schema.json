@@ -208,6 +208,16 @@
       ],
       "type": "object"
     },
+    "Cloud": {
+      "description": "The cloud the release's nodes or cluster live on: none for owned hardware (an engenho node, a home cluster), aws (EKS), gcp (GKE), azure (AKS).",
+      "enum": [
+        "none",
+        "aws",
+        "gcp",
+        "azure"
+      ],
+      "type": "string"
+    },
     "Component": {
       "additionalProperties": false,
       "properties": {
@@ -224,6 +234,28 @@
           "type": "string"
         }
       },
+      "type": "object"
+    },
+    "Dashboard": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "json": {
+          "type": "string"
+        },
+        "name": {
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,40}[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
       "type": "object"
     },
     "DownwardApi": {
@@ -264,6 +296,13 @@
         }
       },
       "type": "object"
+    },
+    "Flavor": {
+      "enum": [
+        "vm",
+        "prometheus"
+      ],
+      "type": "string"
     },
     "Health": {
       "additionalProperties": false,
@@ -506,6 +545,118 @@
       ],
       "type": "string"
     },
+    "Observable": {
+      "additionalProperties": false,
+      "description": "Protocol observable v1: the workload is scraped, its stdout reaches the logs store, its rules are evaluated and its dashboards are provisioned, on every placement.",
+      "properties": {
+        "bind": {
+          "$ref": "#/definitions/ObservableBind"
+        },
+        "dashboards": {
+          "items": {
+            "$ref": "#/definitions/Dashboard"
+          },
+          "type": "array"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "logs": {
+          "$ref": "#/definitions/Toggle"
+        },
+        "metrics": {
+          "$ref": "#/definitions/ObservableMetrics"
+        },
+        "rules": {
+          "description": "Rule groups in the vmalert and PrometheusRule shape: {name, rules: [...]}.",
+          "items": {
+            "$ref": "#/definitions/RuleGroup"
+          },
+          "type": "array"
+        },
+        "service": {
+          "description": "The service name every signal carries (scrape job, OTEL_SERVICE_NAME). Empty: the release fullname.",
+          "pattern": "^$|^[a-z0-9]([a-z0-9-]{0,50}[a-z0-9])?$",
+          "type": "string"
+        },
+        "traces": {
+          "$ref": "#/definitions/Toggle"
+        }
+      },
+      "type": "object"
+    },
+    "ObservableBind": {
+      "additionalProperties": false,
+      "description": "Per-placement bindings; only the one for placement.runtime is read.",
+      "properties": {
+        "engenhoNative": {
+          "$ref": "#/definitions/ObservableEngenho"
+        },
+        "kubernetesOci": {
+          "$ref": "#/definitions/ObservableKubernetes"
+        }
+      },
+      "type": "object"
+    },
+    "ObservableEngenho": {
+      "additionalProperties": false,
+      "properties": {
+        "host": {
+          "description": "The address the node's metrics store scrapes the process at (host:port is this host and metrics.port). Required when metrics are on.",
+          "type": "string"
+        },
+        "otlp": {
+          "pattern": "^$|^https?://[^ ]+$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ObservableKubernetes": {
+      "additionalProperties": false,
+      "properties": {
+        "flavor": {
+          "$ref": "#/definitions/Flavor"
+        },
+        "otlp": {
+          "pattern": "^$|^https?://[^ ]+$",
+          "type": "string"
+        },
+        "portName": {
+          "description": "The Service port name that serves metrics.port. Required when metrics are on.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ObservableMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "interval": {
+          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "type": "string"
+        },
+        "path": {
+          "pattern": "^/",
+          "type": "string"
+        },
+        "port": {
+          "description": "The port the process serves metrics on.",
+          "format": "uint32",
+          "maximum": 65535.0,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "scrapeTimeout": {
+          "pattern": "^[0-9]+(ms|s|m|h)$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "Peer": {
       "anyOf": [
         {
@@ -559,6 +710,14 @@
         "sourceRef"
       ],
       "type": "object"
+    },
+    "PlacementRuntime": {
+      "description": "Where a release runs. engenho-native: a host process from a Nix closure on an engenho node (image nix:<closure>, no container runtime). kubernetes-oci: a pod from an OCI image that substrate builds from the same Nix, on any Kubernetes cluster.",
+      "enum": [
+        "engenho-native",
+        "kubernetes-oci"
+      ],
+      "type": "string"
     },
     "ProbeType": {
       "enum": [
@@ -641,6 +800,28 @@
       ],
       "type": "object"
     },
+    "RuleGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "interval": {
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "rules": {
+          "items": true,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "rules"
+      ],
+      "type": "object"
+    },
     "Runtime": {
       "additionalProperties": false,
       "properties": {
@@ -666,6 +847,39 @@
         "wasm"
       ],
       "type": "string"
+    },
+    "RuntimePlacement": {
+      "additionalProperties": false,
+      "description": "Where the release runs and how its pods are isolated. runtime is chosen per release and never inferred: a protocol refuses to render without it. The isolation keys (enabled, nodeSelector, tolerations, affinity, provisioner) are pleme-lib.placement's.",
+      "properties": {
+        "affinity": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "cloud": {
+          "$ref": "#/definitions/Cloud"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "nodeSelector": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "provisioner": {
+          "type": "string"
+        },
+        "runtime": {
+          "$ref": "#/definitions/PlacementRuntime"
+        },
+        "tolerations": {
+          "items": true,
+          "type": "array"
+        }
+      },
+      "type": "object"
     },
     "SecretRef": {
       "additionalProperties": false,
@@ -815,6 +1029,15 @@
         },
         "traces": {
           "$ref": "#/definitions/Signal"
+        }
+      },
+      "type": "object"
+    },
+    "Toggle": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
         }
       },
       "type": "object"
@@ -1027,6 +1250,9 @@
       "type": "object"
     },
     "observability": true,
+    "observable": {
+      "$ref": "#/definitions/Observable"
+    },
     "park": true,
     "pdb": {
       "additionalProperties": true,
@@ -1034,7 +1260,9 @@
     },
     "persistence": true,
     "pitr": true,
-    "placement": true,
+    "placement": {
+      "$ref": "#/definitions/RuntimePlacement"
+    },
     "placements": {
       "items": {
         "$ref": "#/definitions/Placement"

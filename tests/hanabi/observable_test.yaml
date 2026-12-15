@@ -1,0 +1,68 @@
+suite: hanabi implements protocol observable v1
+templates:
+  - templates/protocols.yaml
+  - templates/servicemonitor.yaml
+  - templates/prometheusrule.yaml
+  - templates/deployment.yaml
+values:
+  - ../../examples/hanabi.yaml
+release:
+  name: hanabi
+  namespace: web
+tests:
+  - it: keeps the legacy ServiceMonitor and adds nothing while observable is off
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: templates/protocols.yaml
+      - hasDocuments:
+          count: 1
+        template: templates/servicemonitor.yaml
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: { name: OTEL_SERVICE_NAME, value: hanabi }
+        template: templates/deployment.yaml
+
+  - it: "kubernetes-oci: the protocol scrapes the health port and the legacy monitors stand down"
+    set:
+      placement.runtime: kubernetes-oci
+      observable.enabled: true
+      prometheusRules: { enabled: true, groups: [ { name: legacy, rules: [ { alert: X, expr: up } ] } ] }
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: templates/servicemonitor.yaml
+      - hasDocuments:
+          count: 0
+        template: templates/prometheusrule.yaml
+      - hasDocuments:
+          count: 2
+        template: templates/protocols.yaml
+      - isKind:
+          of: VMServiceScrape
+        documentIndex: 1
+        template: templates/protocols.yaml
+      - equal:
+          path: spec.endpoints[0].port
+          value: health
+        documentIndex: 1
+        template: templates/protocols.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: OTEL_SERVICE_NAME, value: hanabi }
+        template: templates/deployment.yaml
+
+  - it: "engenho-native: the node scrapes the declared host and no operator CR renders"
+    set:
+      placement.runtime: engenho-native
+      observable.enabled: true
+      observable.bind.engenhoNative.host: 10.0.0.5
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: templates/protocols.yaml
+      - equal:
+          path: data["scrape.json"]
+          value: |
+            {"hanabi":["10.0.0.5:8080"]}
+        template: templates/protocols.yaml

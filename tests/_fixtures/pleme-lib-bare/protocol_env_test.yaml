@@ -1,0 +1,61 @@
+suite: pleme-lib bare-fixture, protocol env through pleme-lib.deployment
+templates:
+  - templates/deployment.yaml
+release:
+  name: t
+  namespace: testns
+defaults: &defaults
+  image.repository: ghcr.io/x/y
+  image.tag: "1.0.0"
+
+tests:
+  - it: adds no env while no protocol is on
+    set:
+      <<: *defaults
+      placement.runtime: kubernetes-oci
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].env
+
+  - it: "observable: OTEL_SERVICE_NAME on every placement"
+    set:
+      <<: *defaults
+      placement.runtime: engenho-native
+      observable: { enabled: true, service: svc, metrics: { enabled: false } }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - name: OTEL_SERVICE_NAME
+              value: svc
+
+  - it: "observable traces: the endpoint bound for the placement"
+    set:
+      <<: *defaults
+      placement.runtime: kubernetes-oci
+      observable:
+        enabled: true
+        service: svc
+        metrics: { enabled: false }
+        traces: { enabled: true }
+        bind:
+          engenhoNative: { otlp: "http://127.0.0.1:4318" }
+          kubernetesOci: { otlp: "http://otel.observability.svc:4318" }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - name: OTEL_SERVICE_NAME
+              value: svc
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel.observability.svc:4318
+
+  - it: refuses traces declared both under telemetry and observable
+    set:
+      <<: *defaults
+      placement.runtime: kubernetes-oci
+      telemetry: { traces: { endpoint: "http://otel:4318" } }
+      observable: { enabled: true, service: svc, metrics: { enabled: false } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "telemetry.traces and observable both set OTEL_SERVICE_NAME"

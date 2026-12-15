@@ -1,0 +1,174 @@
+suite: protocol evented v1 conformance (any implementing chart, every placement)
+templates:
+  - templates/protocols.yaml
+release:
+  name: conf
+  namespace: conf
+tests:
+  - it: renders nothing while the protocol is off
+    set:
+      placement.runtime: engenho-native
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: refuses a release whose placement.runtime is unset
+    set:
+      evented: { enabled: true, service: conf-svc, publishes: [conf.events.x], bind: { engenhoNative: { serverUrl: "nats://127.0.0.1:4222" } } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "placement.runtime must be engenho-native or kubernetes-oci"
+
+  - it: refuses an empty contract
+    set:
+      placement.runtime: engenho-native
+      evented: { enabled: true, service: conf-svc, bind: { engenhoNative: { serverUrl: "nats://127.0.0.1:4222" } } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "declares no stream, consumer, publish or subscribe subject"
+
+  - it: refuses a subject whose > is not the last token
+    set:
+      placement.runtime: kubernetes-oci
+      evented: { enabled: true, service: conf-svc, publishes: ["conf.>.x"], bind: { kubernetesOci: { serverUrl: "nats://nats:4222" } } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "evented.publishes: \"conf.>.x\" is not a NATS subject"
+
+  - it: refuses a partial wildcard token
+    set:
+      placement.runtime: kubernetes-oci
+      evented: { enabled: true, service: conf-svc, subscribes: ["conf.ev*"], bind: { kubernetesOci: { serverUrl: "nats://nats:4222" } } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "is not a NATS subject"
+
+  - it: refuses a missing broker for the placement even when the other is bound
+    set:
+      placement.runtime: kubernetes-oci
+      evented: { enabled: true, service: conf-svc, publishes: [conf.x], bind: { engenhoNative: { serverUrl: "nats://127.0.0.1:4222" } } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "evented.bind.kubernetesOci.serverUrl must be a nats:// or tls:// url"
+
+  - it: refuses a stream pleme-lib.jetstream refuses
+    set:
+      placement.runtime: engenho-native
+      evented:
+        enabled: true
+        service: conf-svc
+        streams: { CONF: { subjects: [conf.>], replicas: 9 } }
+        bind: { engenhoNative: { serverUrl: "nats://127.0.0.1:4222" } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "stream CONF replicas 9 is outside 1..5"
+
+  - it: "engenho-native: the contract, the node executor and the spec files"
+    set:
+      placement: { runtime: engenho-native }
+      evented: &evt
+        enabled: true
+        service: conf-svc
+        streams:
+          CONF:
+            subjects: [conf.>]
+            retention: limits
+            storage: file
+            maxAge: 24h
+            maxBytes: 64MB
+            duplicateWindow: 2m
+        consumers:
+          CONF:
+            conf-reader: { filterSubject: conf.events.>, ackWait: 30s, maxAckPending: 1 }
+        publishes: [conf.events.created]
+        subscribes: [conf.events.>]
+        bind:
+          engenhoNative: { serverUrl: "nats://127.0.0.1:4222" }
+          kubernetesOci: { serverUrl: "nats://nats-pleme-nats.nats.svc:4222" }
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: ConfigMap
+      - equal:
+          path: metadata.name
+          value: conf-svc-evented
+      - equal:
+          path: metadata.labels["protocols.pleme.io/evented"]
+          value: v1
+      - equal:
+          path: data["contract.json"]
+          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
+      - equal:
+          path: data["binding.json"]
+          value: '{"cloud":"none","executor":"node","runtime":"engenho-native","serverUrl":"nats://127.0.0.1:4222"}'
+      - matchRegex:
+          path: data["stream-CONF.json"]
+          pattern: '"max_age": 86400000000000,'
+      - matchRegex:
+          path: data["consumer-CONF-conf-reader.json"]
+          pattern: '"max_ack_pending": 1,'
+
+  - it: "engenho-native on each cloud: the same contract"
+    set:
+      placement: { runtime: engenho-native, cloud: gcp }
+      evented: *evt
+    asserts:
+      - equal:
+          path: data["contract.json"]
+          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
+      - equal:
+          path: metadata.labels["protocols.pleme.io/cloud"]
+          value: gcp
+
+  - it: "kubernetes-oci: the same contract, the init-job executor, the jetstream ConfigMap and Job"
+    set:
+      placement: { runtime: kubernetes-oci, cloud: aws }
+      evented: *evt
+    asserts:
+      - equal:
+          path: data["contract.json"]
+          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
+        documentIndex: 0
+      - equal:
+          path: data["binding.json"]
+          value: '{"cloud":"aws","executor":"init-job","runtime":"kubernetes-oci","serverUrl":"nats://nats-pleme-nats.nats.svc:4222"}'
+        documentIndex: 0
+      - notExists:
+          path: data["stream-CONF.json"]
+        documentIndex: 0
+      - isKind:
+          of: ConfigMap
+        documentIndex: 1
+      - equal:
+          path: metadata.labels["pleme.io/jetstream-config"]
+          value: "true"
+        documentIndex: 1
+      - matchRegex:
+          path: data["stream-CONF.json"]
+          pattern: '"max_age": 86400000000000,'
+        documentIndex: 1
+      - isKind:
+          of: Job
+        documentIndex: 2
+
+  - it: "kubernetes-oci on azure and none: the same contract"
+    set:
+      placement: { runtime: kubernetes-oci, cloud: azure }
+      evented: *evt
+    asserts:
+      - equal:
+          path: data["contract.json"]
+          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
+        documentIndex: 0
+
+  - it: "a publish-only contract renders no stream executor on either runtime"
+    set:
+      placement: { runtime: kubernetes-oci }
+      evented: { enabled: true, service: conf-svc, publishes: [conf.x], bind: { kubernetesOci: { serverUrl: "nats://nats:4222" } } }
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: data["binding.json"]
+          value: '{"cloud":"none","executor":"init-job","runtime":"kubernetes-oci","serverUrl":"nats://nats:4222"}'

@@ -101,7 +101,8 @@ pub struct PlemeLibValues {
     pub park: Option<Value>,
     pub persistence: Option<Value>,
     pub pitr: Option<Value>,
-    pub placement: Option<Value>,
+    pub placement: Option<crate::protocols::Placement>,
+    pub observable: Option<crate::protocols::Observable>,
     pub queue_worker: Option<Value>,
     pub resilience: Option<Value>,
     pub respiro: Option<Value>,
@@ -609,5 +610,29 @@ mod tests {
         let v = schema();
         let required = v["definitions"]["ChartRef"]["required"].as_array().unwrap();
         assert!(required.iter().any(|r| r == "version"));
+    }
+
+    #[test]
+    fn the_placement_runtime_and_cloud_are_closed_sets() {
+        let v = schema();
+        assert_eq!(
+            v["definitions"]["PlacementRuntime"]["enum"],
+            json!(["engenho-native", "kubernetes-oci"])
+        );
+        assert_eq!(v["definitions"]["Cloud"]["enum"], json!(["none", "aws", "gcp", "azure"]));
+        assert_eq!(v["definitions"]["RuntimePlacement"]["additionalProperties"], Value::Bool(false));
+    }
+
+    #[test]
+    fn each_protocol_closes_and_binds_once_per_runtime() {
+        let v = schema();
+        for name in ["Observable", "ObservableBind", "ObservableMetrics"] {
+            assert_eq!(v["definitions"][name]["additionalProperties"], Value::Bool(false), "{name}");
+        }
+        for bind in ["ObservableBind"] {
+            let props = v["definitions"][bind]["properties"].as_object().unwrap();
+            let keys: Vec<&String> = props.keys().collect();
+            assert_eq!(keys, ["engenhoNative", "kubernetesOci"], "{bind}");
+        }
     }
 }

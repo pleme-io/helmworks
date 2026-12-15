@@ -4,6 +4,7 @@ pub mod oci;
 pub mod pleme_cache;
 pub mod pleme_lib;
 pub mod pleme_nats;
+pub mod protocols;
 
 use serde_json::Value;
 

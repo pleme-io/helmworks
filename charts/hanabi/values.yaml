@@ -140,6 +140,18 @@ prometheusRules:
   enabled: false
   groups: []
 
+observable:
+  enabled: false
+  metrics:
+    port: 8080
+    path: /metrics
+  rules: []
+  dashboards: []
+  bind:
+    kubernetesOci:
+      flavor: vm
+      portName: health
+
 command: []
 args: []
 additionalLabels: {}

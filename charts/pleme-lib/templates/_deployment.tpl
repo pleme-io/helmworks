@@ -132,7 +132,8 @@ spec:
                 injects FIPS-mode env vars). Aggregated via dispatch. */ -}}
           {{- $overlayEnv := include "pleme-lib.overlay.dispatchAll" (list "podEnv" .) | trim }}
           {{- $telemetryEnv := include "pleme-lib.telemetry-export" . | trim }}
-          {{- if or (or (.Values.downwardApi).enabled (gt (len (.Values.env | default list)) 0)) $overlayEnv $telemetryEnv }}
+          {{- $protocolEnv := include "pleme-lib.protocol.env.v1" . | trim }}
+          {{- if or (or (.Values.downwardApi).enabled (gt (len (.Values.env | default list)) 0)) $overlayEnv $telemetryEnv $protocolEnv }}
           env:
             {{- if (.Values.downwardApi).enabled }}
             - name: POD_NAME
@@ -153,6 +154,9 @@ spec:
             {{- end }}
             {{- if $telemetryEnv }}
             {{- $telemetryEnv | nindent 12 }}
+            {{- end }}
+            {{- if $protocolEnv }}
+            {{- $protocolEnv | nindent 12 }}
             {{- end }}
             {{- with .Values.env }}
             {{- toYaml . | nindent 12 }}

@@ -1,0 +1,310 @@
+suite: protocol observable v1 conformance (any implementing chart, every placement)
+templates:
+  - templates/protocols.yaml
+release:
+  name: conf
+  namespace: conf
+tests:
+  - it: renders nothing while the protocol is off
+    set:
+      placement.runtime: kubernetes-oci
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: refuses a release whose placement.runtime is unset
+    set:
+      observable: { enabled: true, service: conf-svc, metrics: { port: 9100 } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "placement.runtime must be engenho-native or kubernetes-oci"
+
+  - it: refuses a runtime outside the closed set
+    set:
+      placement.runtime: docker
+      observable: { enabled: true, service: conf-svc, metrics: { port: 9100 } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "placement.runtime must be engenho-native or kubernetes-oci, got \"docker\""
+
+  - it: refuses a cloud outside the closed set
+    set:
+      placement: { runtime: kubernetes-oci, cloud: openstack }
+      observable: { enabled: true, service: conf-svc, metrics: { port: 9100 }, bind: { kubernetesOci: { portName: metrics } } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "placement.cloud must be one of none, aws, gcp, azure"
+
+  - it: refuses metrics without a port on every placement
+    set:
+      placement.runtime: engenho-native
+      observable: { enabled: true, service: conf-svc, metrics: { port: null }, bind: { engenhoNative: { host: 10.0.0.5 } } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "observable.metrics.port is required"
+
+  - it: refuses engenho-native metrics without the host the node scrapes
+    set:
+      placement.runtime: engenho-native
+      observable: { enabled: true, service: conf-svc, metrics: { port: 9100 } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "observable.bind.engenhoNative.host is required"
+
+  - it: refuses kubernetes-oci metrics without the Service port name
+    set:
+      placement.runtime: kubernetes-oci
+      observable: { enabled: true, service: conf-svc, metrics: { port: 9100 }, bind: { kubernetesOci: { portName: null } } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "observable.bind.kubernetesOci.portName is required"
+
+  - it: refuses traces without an OTLP endpoint for the placement
+    set:
+      placement.runtime: kubernetes-oci
+      observable: { enabled: true, service: conf-svc, metrics: { enabled: false }, traces: { enabled: true } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "observable.bind.kubernetesOci.otlp must name the OTLP/HTTP endpoint"
+
+  - it: refuses a dashboard with both json and file
+    set:
+      placement.runtime: engenho-native
+      observable: { enabled: true, service: conf-svc, metrics: { enabled: false }, dashboards: [ { name: d, json: "{}", file: x.json } ] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "observable.dashboards.d needs exactly one of json or file"
+
+  - it: "engenho-native, cloud none: the contract, the node binding, rules and the scrape job"
+    set: &engenho
+      placement: { runtime: engenho-native }
+      observable: &obs
+        enabled: true
+        service: conf-svc
+        metrics: { port: 9100 }
+        rules:
+          - name: conf-rules
+            rules:
+              - alert: ConfSilent
+                expr: absent(up{job="conf-svc"})
+                for: 10m
+        bind:
+          engenhoNative: { host: 10.0.0.5 }
+          kubernetesOci: { portName: metrics, flavor: vm }
+    asserts: &engenhoAsserts
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: ConfigMap
+      - equal:
+          path: metadata.name
+          value: conf-svc-observable
+      - equal:
+          path: metadata.labels["protocols.pleme.io/observable"]
+          value: v1
+      - equal:
+          path: metadata.labels["protocols.pleme.io/runtime"]
+          value: engenho-native
+      - equal:
+          path: data["contract.json"]
+          value: '{"dashboards":[],"logs":{"enabled":true,"sink":"stdout"},"metrics":{"enabled":true,"interval":"30s","path":"/metrics","port":9100,"scrapeTimeout":"10s"},"protocol":"observable","rules":["conf-rules"],"service":"conf-svc","traces":{"enabled":false},"version":"v1"}'
+      - equal:
+          path: data["scrape.json"]
+          value: |
+            {"conf-svc":["10.0.0.5:9100"]}
+      - equal:
+          path: data["rules.yaml"]
+          value: |
+            groups:
+            - name: conf-rules
+              rules:
+              - alert: ConfSilent
+                expr: absent(up{job="conf-svc"})
+                for: 10m
+
+  - it: "engenho-native, cloud aws: the same contract, the cloud recorded"
+    set:
+      placement: { runtime: engenho-native, cloud: aws }
+      observable: *obs
+    asserts:
+      - equal:
+          path: data["contract.json"]
+          value: '{"dashboards":[],"logs":{"enabled":true,"sink":"stdout"},"metrics":{"enabled":true,"interval":"30s","path":"/metrics","port":9100,"scrapeTimeout":"10s"},"protocol":"observable","rules":["conf-rules"],"service":"conf-svc","traces":{"enabled":false},"version":"v1"}'
+      - equal:
+          path: data["binding.json"]
+          value: '{"cloud":"aws","runtime":"engenho-native","stack":"node","target":"10.0.0.5:9100"}'
+      - equal:
+          path: metadata.labels["protocols.pleme.io/cloud"]
+          value: aws
+
+  - it: "engenho-native, cloud gcp: the same contract"
+    set:
+      placement: { runtime: engenho-native, cloud: gcp }
+      observable: *obs
+    asserts:
+      - equal:
+          path: data["contract.json"]
+          value: '{"dashboards":[],"logs":{"enabled":true,"sink":"stdout"},"metrics":{"enabled":true,"interval":"30s","path":"/metrics","port":9100,"scrapeTimeout":"10s"},"protocol":"observable","rules":["conf-rules"],"service":"conf-svc","traces":{"enabled":false},"version":"v1"}'
+
+  - it: "engenho-native, cloud azure: the same contract"
+    set:
+      placement: { runtime: engenho-native, cloud: azure }
+      observable: *obs
+    asserts:
+      - equal:
+          path: data["contract.json"]
+          value: '{"dashboards":[],"logs":{"enabled":true,"sink":"stdout"},"metrics":{"enabled":true,"interval":"30s","path":"/metrics","port":9100,"scrapeTimeout":"10s"},"protocol":"observable","rules":["conf-rules"],"service":"conf-svc","traces":{"enabled":false},"version":"v1"}'
+
+  - it: "kubernetes-oci, cloud none: the same contract"
+    set:
+      placement: { runtime: kubernetes-oci }
+      observable: *obs
+    asserts:
+      - equal:
+          path: data["contract.json"]
+          value: '{"dashboards":[],"logs":{"enabled":true,"sink":"stdout"},"metrics":{"enabled":true,"interval":"30s","path":"/metrics","port":9100,"scrapeTimeout":"10s"},"protocol":"observable","rules":["conf-rules"],"service":"conf-svc","traces":{"enabled":false},"version":"v1"}'
+        documentIndex: 0
+
+  - it: "kubernetes-oci, cloud gcp: the same contract, a VMServiceScrape and a VMRule"
+    set:
+      placement: { runtime: kubernetes-oci, cloud: gcp }
+      observable: *obs
+    asserts:
+      - hasDocuments:
+          count: 3
+      - equal:
+          path: data["contract.json"]
+          value: '{"dashboards":[],"logs":{"enabled":true,"sink":"stdout"},"metrics":{"enabled":true,"interval":"30s","path":"/metrics","port":9100,"scrapeTimeout":"10s"},"protocol":"observable","rules":["conf-rules"],"service":"conf-svc","traces":{"enabled":false},"version":"v1"}'
+        documentIndex: 0
+      - equal:
+          path: data["binding.json"]
+          value: '{"cloud":"gcp","portName":"metrics","runtime":"kubernetes-oci","stack":"vm"}'
+        documentIndex: 0
+      - notExists:
+          path: data["scrape.json"]
+        documentIndex: 0
+      - isKind:
+          of: VMServiceScrape
+        documentIndex: 1
+      - equal:
+          path: spec.endpoints[0]
+          value: { port: metrics, path: /metrics, interval: 30s, scrapeTimeout: 10s }
+        documentIndex: 1
+      - isKind:
+          of: VMRule
+        documentIndex: 2
+      - equal:
+          path: spec.groups[0].name
+          value: conf-rules
+        documentIndex: 2
+
+  - it: "kubernetes-oci, cloud azure: the same contract"
+    set:
+      placement: { runtime: kubernetes-oci, cloud: azure }
+      observable: *obs
+    asserts:
+      - equal:
+          path: data["contract.json"]
+          value: '{"dashboards":[],"logs":{"enabled":true,"sink":"stdout"},"metrics":{"enabled":true,"interval":"30s","path":"/metrics","port":9100,"scrapeTimeout":"10s"},"protocol":"observable","rules":["conf-rules"],"service":"conf-svc","traces":{"enabled":false},"version":"v1"}'
+        documentIndex: 0
+      - equal:
+          path: metadata.labels["protocols.pleme.io/cloud"]
+          value: azure
+        documentIndex: 0
+
+  - it: "kubernetes-oci, flavor prometheus: a ServiceMonitor and a PrometheusRule instead"
+    set:
+      placement: { runtime: kubernetes-oci }
+      observable:
+        enabled: true
+        service: conf-svc
+        metrics: { port: 9100 }
+        rules: [ { name: conf-rules, rules: [ { alert: ConfSilent, expr: absent(up) } ] } ]
+        bind: { kubernetesOci: { portName: metrics, flavor: prometheus } }
+    asserts:
+      - hasDocuments:
+          count: 3
+      - isKind:
+          of: ServiceMonitor
+        documentIndex: 1
+      - isKind:
+          of: PrometheusRule
+        documentIndex: 2
+
+  - it: "every placement: rules.yaml is the same bytes"
+    set:
+      placement: { runtime: kubernetes-oci, cloud: aws }
+      observable: *obs
+    asserts:
+      - equal:
+          path: data["rules.yaml"]
+          value: |
+            groups:
+            - name: conf-rules
+              rules:
+              - alert: ConfSilent
+                expr: absent(up{job="conf-svc"})
+                for: 10m
+        documentIndex: 0
+
+  - it: "metrics off: no scrape on either placement"
+    set:
+      placement: { runtime: engenho-native }
+      observable: { enabled: true, service: conf-svc, metrics: { enabled: false } }
+    asserts:
+      - hasDocuments:
+          count: 1
+      - notExists:
+          path: data["scrape.json"]
+      - equal:
+          path: data["binding.json"]
+          value: '{"cloud":"none","runtime":"engenho-native","stack":"node"}'
+
+  - it: "traces on: the binding carries the OTLP endpoint and the contract says so"
+    set:
+      placement: { runtime: engenho-native }
+      observable:
+        enabled: true
+        service: conf-svc
+        metrics: { enabled: false }
+        traces: { enabled: true }
+        bind: { engenhoNative: { otlp: "http://127.0.0.1:4318" } }
+    asserts:
+      - equal:
+          path: data["binding.json"]
+          value: '{"cloud":"none","otlp":"http://127.0.0.1:4318","runtime":"engenho-native","stack":"node"}'
+      - matchRegex:
+          path: data["contract.json"]
+          pattern: '"traces":\{"enabled":true\}'
+
+  - it: "dashboards: inside the contract on engenho-native, a sidecar ConfigMap on kubernetes-oci"
+    set:
+      placement: { runtime: kubernetes-oci }
+      observable:
+        enabled: true
+        service: conf-svc
+        metrics: { enabled: false }
+        dashboards: [ { name: overview, json: '{"title":"conf"}' } ]
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.labels.grafana_dashboard
+          value: "1"
+        documentIndex: 1
+
+  - it: "dashboards on engenho-native ride in the contract ConfigMap"
+    set:
+      placement: { runtime: engenho-native }
+      observable:
+        enabled: true
+        service: conf-svc
+        metrics: { enabled: false }
+        dashboards: [ { name: overview, json: '{"title":"conf"}' } ]
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: data["dashboard-overview.json"]
+          value: |
+            {"title":"conf"}
