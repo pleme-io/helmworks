@@ -1,0 +1,156 @@
+the integrations release:
+  1: |
+    apiVersion: apps/v1
+    kind: DaemonSet
+    metadata:
+      labels:
+        app.kubernetes.io/name: factory-judge
+      name: factory-judge
+      namespace: default
+    spec:
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: factory-judge
+      template:
+        metadata:
+          annotations:
+            kakoi.pleme.io/root: unit-run starts as root to become the unit's own account
+          labels:
+            app.kubernetes.io/name: factory-judge
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - command:
+                - /nix/store/k2mb6x2p27zv6j1inqcakazcba9p62l3-rust_engenho-0.53.197-x86_64-unknown-linux-musl/bin/engenho
+                - unit-run
+                - --unit
+                - /nix/store/ah3xfc2y73wmxz4z8zajdjgdxmr5w8vd-unit-factory-judge.service/factory-judge.service
+                - --user
+                - factory-judge
+                - --group
+                - factory-judge
+              image: nix:/nix/store/k2mb6x2p27zv6j1inqcakazcba9p62l3-rust_engenho-0.53.197-x86_64-unknown-linux-musl
+              name: factory-judge
+          restartPolicy: Always
+  2: |
+    apiVersion: apps/v1
+    kind: DaemonSet
+    metadata:
+      labels:
+        app.kubernetes.io/name: factory-orchestrate
+      name: factory-orchestrate
+      namespace: default
+    spec:
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: factory-orchestrate
+      template:
+        metadata:
+          annotations:
+            kakoi.pleme.io/root: unit-run starts as root to become the unit's own account
+          labels:
+            app.kubernetes.io/name: factory-orchestrate
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - command:
+                - /nix/store/k2mb6x2p27zv6j1inqcakazcba9p62l3-rust_engenho-0.53.197-x86_64-unknown-linux-musl/bin/engenho
+                - unit-run
+                - --unit
+                - /nix/store/jxw5j473wgafb00wpxcyzbp3inhfs5vd-unit-factory-orchestrate.service/factory-orchestrate.service
+              image: nix:/nix/store/k2mb6x2p27zv6j1inqcakazcba9p62l3-rust_engenho-0.53.197-x86_64-unknown-linux-musl
+              name: factory-orchestrate
+          restartPolicy: Always
+the plane release:
+  1: |
+    apiVersion: apps/v1
+    kind: DaemonSet
+    metadata:
+      labels:
+        app.kubernetes.io/name: factory-intake-gate
+      name: factory-intake-gate
+      namespace: default
+    spec:
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: factory-intake-gate
+      template:
+        metadata:
+          annotations:
+            kakoi.pleme.io/root: unit-run starts as root to become the unit's own account
+          labels:
+            app.kubernetes.io/name: factory-intake-gate
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - command:
+                - /nix/store/k2mb6x2p27zv6j1inqcakazcba9p62l3-rust_engenho-0.53.197-x86_64-unknown-linux-musl/bin/engenho
+                - unit-run
+                - --unit
+                - /nix/store/9iyv7v23f13lx199j7y2l5drv3j6cc69-unit-factory-intake-gate.service/factory-intake-gate.service
+              image: nix:/nix/store/k2mb6x2p27zv6j1inqcakazcba9p62l3-rust_engenho-0.53.197-x86_64-unknown-linux-musl
+              name: factory-intake-gate
+          restartPolicy: Always
+  2: |
+    apiVersion: apps/v1
+    kind: DaemonSet
+    metadata:
+      labels:
+        app.kubernetes.io/name: factory-intake-source
+      name: factory-intake-source
+      namespace: default
+    spec:
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: factory-intake-source
+      template:
+        metadata:
+          annotations:
+            kakoi.pleme.io/root: unit-run starts as root to become the unit's own account
+          labels:
+            app.kubernetes.io/name: factory-intake-source
+        spec:
+          automountServiceAccountToken: false
+          containers:
+            - command:
+                - /nix/store/k2mb6x2p27zv6j1inqcakazcba9p62l3-rust_engenho-0.53.197-x86_64-unknown-linux-musl/bin/engenho
+                - unit-run
+                - --unit
+                - /nix/store/6yqb9j8blxyfndr194hynmad9xvl2r28-unit-factory-intake-source.service/factory-intake-source.service
+              image: nix:/nix/store/k2mb6x2p27zv6j1inqcakazcba9p62l3-rust_engenho-0.53.197-x86_64-unknown-linux-musl
+              name: factory-intake-source
+          restartPolicy: Always
+  3: |
+    apiVersion: batch/v1
+    kind: CronJob
+    metadata:
+      labels:
+        app.kubernetes.io/name: factory-socket-session
+      name: factory-socket-session
+      namespace: default
+    spec:
+      concurrencyPolicy: Forbid
+      failedJobsHistoryLimit: 3
+      jobTemplate:
+        spec:
+          backoffLimit: 2
+          template:
+            metadata:
+              annotations:
+                kakoi.pleme.io/root: unit-run starts as root to become the unit's own account
+              labels:
+                app.kubernetes.io/name: factory-socket-session
+            spec:
+              automountServiceAccountToken: false
+              containers:
+                - command:
+                    - /nix/store/k2mb6x2p27zv6j1inqcakazcba9p62l3-rust_engenho-0.53.197-x86_64-unknown-linux-musl/bin/engenho
+                    - unit-run
+                    - --unit
+                    - /nix/store/00000000000000000000000000000000-unit-factory-socket-session.service/factory-socket-session.service
+                  image: nix:/nix/store/k2mb6x2p27zv6j1inqcakazcba9p62l3-rust_engenho-0.53.197-x86_64-unknown-linux-musl
+                  name: factory-socket-session
+              nodeName: plo
+              restartPolicy: OnFailure
+      schedule: '*/15 * * * *'
+      successfulJobsHistoryLimit: 1

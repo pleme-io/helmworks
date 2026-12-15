@@ -1,0 +1,102 @@
+suite: one release is one factory
+templates:
+  - templates/programs.yaml
+release:
+  name: factory
+  namespace: default
+tests:
+  - it: renders nothing by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: an enabled program needs the release's factory name
+    set:
+      engenho.package: /nix/store/00000000000000000000000000000000-engenho
+      programs.factory-judge: { enabled: true, unit: /nix/store/00000000000000000000000000000000-unit-x.service/x.service }
+    asserts:
+      - failedTemplate:
+          errorMessage: "factory.name is required: factory-judge is enabled and a release is one factory"
+
+  - it: a program of another factory is refused, scoped to that program
+    set:
+      factory.name: integrations
+      engenho.package: /nix/store/00000000000000000000000000000000-engenho
+      programs.factory-maintain: { enabled: true, unit: /nix/store/00000000000000000000000000000000-unit-x.service/x.service }
+    asserts:
+      - failedTemplate:
+          errorMessage: programs.factory-maintain belongs to factory integration-maintenance, not to this release's factory integrations
+
+  - it: every integrations program renders in the integrations release
+    set:
+      factory.name: integrations
+      engenho.package: /nix/store/00000000000000000000000000000000-engenho
+      programs.factory-orchestrate: { enabled: true, unit: /nix/store/00000000000000000000000000000000-unit-x.service/x.service }
+      programs.factory-judge: { enabled: true, unit: /nix/store/00000000000000000000000000000000-unit-x.service/x.service }
+      programs.factory-announce: { enabled: true, unit: /nix/store/00000000000000000000000000000000-unit-x.service/x.service }
+      programs.factory-observe: { enabled: true, unit: /nix/store/00000000000000000000000000000000-unit-x.service/x.service }
+      programs.factory-tikkun: { enabled: true, unit: /nix/store/00000000000000000000000000000000-unit-x.service/x.service }
+      programs.factory-tikkun-round: { enabled: true, unit: /nix/store/00000000000000000000000000000000-unit-x.service/x.service }
+      programs.factory-report: { enabled: true, unit: /nix/store/00000000000000000000000000000000-unit-x.service/x.service }
+      programs.factory-regen: { enabled: true, unit: /nix/store/00000000000000000000000000000000-unit-x.service/x.service }
+    asserts:
+      - hasDocuments:
+          count: 8
+
+  - it: every plane program renders in the plane release
+    set:
+      factory.name: plane
+      engenho.package: /nix/store/00000000000000000000000000000000-engenho
+      node: plo
+      programs.factory-intake-gate: { enabled: true, unit: /nix/store/00000000000000000000000000000000-unit-x.service/x.service }
+      programs.factory-intake-source: { enabled: true, unit: /nix/store/00000000000000000000000000000000-unit-x.service/x.service }
+      programs.factory-socket: { enabled: true, unit: /nix/store/00000000000000000000000000000000-unit-x.service/x.service }
+      programs.factory-socket-session: { enabled: true, unit: /nix/store/00000000000000000000000000000000-unit-x.service/x.service }
+      programs.factory-smoke-push: { enabled: true, unit: /nix/store/00000000000000000000000000000000-unit-x.service/x.service }
+    asserts:
+      - hasDocuments:
+          count: 5
+
+  - it: the ticket-research, integration-maintenance and estate releases each own their program
+    set:
+      factory.name: integration-maintenance
+      engenho.package: /nix/store/00000000000000000000000000000000-engenho
+      programs.factory-maintain:
+        enabled: true
+        unit: /nix/store/00000000000000000000000000000000-unit-x.service/x.service
+        stages: { filter: true, record: true, classify: true, score: true }
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: DaemonSet
+      - equal:
+          path: metadata.name
+          value: factory-maintain
+
+  - it: stages are data and leave the workload unchanged
+    set:
+      factory.name: ticket-research
+      engenho.package: /nix/store/00000000000000000000000000000000-engenho
+      programs.factory-research:
+        enabled: true
+        unit: /nix/store/00000000000000000000000000000000-unit-x.service/x.service
+        stages: { gather: true, publish: true }
+    asserts:
+      - notExists:
+          path: spec.template.metadata.annotations["engenho.pleme.io/slice"]
+      - equal:
+          path: spec.template.spec.containers[0].command
+          value: [/nix/store/00000000000000000000000000000000-engenho/bin/engenho, unit-run, --unit, /nix/store/00000000000000000000000000000000-unit-x.service/x.service]
+
+  - it: an unknown program name is refused by the schema
+    set:
+      programs.factory-nope: { enabled: false }
+    asserts:
+      - failedTemplate: {}
+
+  - it: an unknown stage is refused by the schema
+    set:
+      programs.factory-research: { enabled: false, stages: { deploy: true } }
+    asserts:
+      - failedTemplate: {}

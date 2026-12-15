@@ -9,30 +9,18 @@ values:
 tests:
   - it: renders nothing with every program off
     set:
-      programs.factory-intake-gate.enabled: false
-      programs.factory-intake-source.enabled: false
       programs.factory-judge.enabled: false
       programs.factory-orchestrate.enabled: false
     asserts:
       - hasDocuments:
           count: 0
 
-  - it: renders today's four lifted programs as the DaemonSets that run now, and nothing for the rest
+  - it: renders the integrations factory's lifted programs as the DaemonSets that run now, and nothing for the rest
     asserts:
       - hasDocuments:
-          count: 4
+          count: 2
       - isKind:
           of: DaemonSet
-      - containsDocument:
-          kind: DaemonSet
-          apiVersion: apps/v1
-          any: true
-          name: factory-intake-gate
-      - containsDocument:
-          kind: DaemonSet
-          apiVersion: apps/v1
-          any: true
-          name: factory-intake-source
       - containsDocument:
           kind: DaemonSet
           apiVersion: apps/v1
@@ -79,7 +67,7 @@ tests:
       programs.factory-judge.enabled: false
     asserts:
       - hasDocuments:
-          count: 3
+          count: 1
       - notEqual:
           path: metadata.name
           value: factory-judge
@@ -106,6 +94,9 @@ tests:
 
   - it: the session mint is a CronJob on its schedule pinned to the node
     set:
+      factory.name: plane
+      programs.factory-judge.enabled: false
+      programs.factory-orchestrate.enabled: false
       node: plo
       programs.factory-socket-session:
         enabled: true
@@ -132,7 +123,7 @@ tests:
 
   - it: an enabled program without a unit is refused
     set:
-      programs.factory-socket.enabled: true
+      programs.factory-regen.enabled: true
     asserts:
       - failedTemplate:
-          errorMessage: programs.factory-socket.unit is required when it is enabled
+          errorMessage: programs.factory-regen.unit is required when it is enabled

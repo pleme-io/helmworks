@@ -1,33 +1,401 @@
 {
-  "$schema": "https://json-schema.org/draft-07/schema#",
-  "type": "object",
+  "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
+  "definitions": {
+    "Engenho": {
+      "additionalProperties": false,
+      "properties": {
+        "package": {
+          "default": "",
+          "description": "The engenho closure; the image is nix:<package> and the command its bin/engenho. Required once any program is enabled.",
+          "pattern": "^$|^/nix/store/[^/]+$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Identity": {
+      "additionalProperties": false,
+      "description": "Which factory this release is. One release is one factory; every enabled program must belong to it (the chart's catalog), so a program of another factory is refused at render.",
+      "properties": {
+        "declaration": {
+          "default": "",
+          "description": "Where the factory's declaration lives: a repository path or a store path. Carried as data; nothing renders from it.",
+          "type": "string"
+        },
+        "name": {
+          "default": "",
+          "description": "The factory's name as its declaration spells it (integrations, ticket-research, integration-maintenance, akeyless-estate), or plane for the substrate the factories share. Required once any program is enabled.",
+          "pattern": "^$|^[a-z][a-z0-9-]{0,62}$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Limits": {
+      "additionalProperties": false,
+      "properties": {
+        "cpu": {
+          "pattern": "^[0-9]+m?$",
+          "type": "string"
+        },
+        "memory": {
+          "pattern": "^[0-9]+(Ki|Mi|Gi|Ti)?$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "MaintainStages": {
+      "additionalProperties": false,
+      "properties": {
+        "act": {
+          "default": false,
+          "type": "boolean"
+        },
+        "ask": {
+          "default": false,
+          "type": "boolean"
+        },
+        "classify": {
+          "default": false,
+          "type": "boolean"
+        },
+        "filter": {
+          "default": false,
+          "type": "boolean"
+        },
+        "record": {
+          "default": false,
+          "type": "boolean"
+        },
+        "score": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "Program_for_MaintainStages": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "description": "Run the program. Off renders nothing for it.",
+          "type": "boolean"
+        },
+        "group": {
+          "description": "Run as this group; default user.",
+          "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
+          "type": "string"
+        },
+        "resources": {
+          "$ref": "#/definitions/Resources"
+        },
+        "schedule": {
+          "description": "A cron schedule: the program is a oneshot CronJob pinned to node.",
+          "minLength": 9,
+          "type": "string"
+        },
+        "slice": {
+          "default": "",
+          "description": "The systemd slice engenho places the pod in (annotation engenho.pleme.io/slice).",
+          "pattern": "^$|^[a-zA-Z0-9_.-]+\\.slice$",
+          "type": "string"
+        },
+        "stages": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/MaintainStages"
+            }
+          ],
+          "description": "The flow's stage switches, as the node renders them into the program's settings document. Data: the workload is the same object either way."
+        },
+        "unit": {
+          "default": "",
+          "description": "The rendered systemd unit `engenho unit-run` runs. Required when enabled.",
+          "pattern": "^$|^/nix/store/[^/]+/.+\\.service$",
+          "type": "string"
+        },
+        "user": {
+          "description": "Run as this account instead of the unit's own User=; required for a DynamicUser unit.",
+          "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "type": "object"
+    },
+    "Program_for_NoStages": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "description": "Run the program. Off renders nothing for it.",
+          "type": "boolean"
+        },
+        "group": {
+          "description": "Run as this group; default user.",
+          "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
+          "type": "string"
+        },
+        "resources": {
+          "$ref": "#/definitions/Resources"
+        },
+        "schedule": {
+          "description": "A cron schedule: the program is a oneshot CronJob pinned to node.",
+          "minLength": 9,
+          "type": "string"
+        },
+        "slice": {
+          "default": "",
+          "description": "The systemd slice engenho places the pod in (annotation engenho.pleme.io/slice).",
+          "pattern": "^$|^[a-zA-Z0-9_.-]+\\.slice$",
+          "type": "string"
+        },
+        "unit": {
+          "default": "",
+          "description": "The rendered systemd unit `engenho unit-run` runs. Required when enabled.",
+          "pattern": "^$|^/nix/store/[^/]+/.+\\.service$",
+          "type": "string"
+        },
+        "user": {
+          "description": "Run as this account instead of the unit's own User=; required for a DynamicUser unit.",
+          "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "type": "object"
+    },
+    "Program_for_ResearchStages": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "description": "Run the program. Off renders nothing for it.",
+          "type": "boolean"
+        },
+        "group": {
+          "description": "Run as this group; default user.",
+          "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
+          "type": "string"
+        },
+        "resources": {
+          "$ref": "#/definitions/Resources"
+        },
+        "schedule": {
+          "description": "A cron schedule: the program is a oneshot CronJob pinned to node.",
+          "minLength": 9,
+          "type": "string"
+        },
+        "slice": {
+          "default": "",
+          "description": "The systemd slice engenho places the pod in (annotation engenho.pleme.io/slice).",
+          "pattern": "^$|^[a-zA-Z0-9_.-]+\\.slice$",
+          "type": "string"
+        },
+        "stages": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/ResearchStages"
+            }
+          ],
+          "description": "The flow's stage switches, as the node renders them into the program's settings document. Data: the workload is the same object either way."
+        },
+        "unit": {
+          "default": "",
+          "description": "The rendered systemd unit `engenho unit-run` runs. Required when enabled.",
+          "pattern": "^$|^/nix/store/[^/]+/.+\\.service$",
+          "type": "string"
+        },
+        "user": {
+          "description": "Run as this account instead of the unit's own User=; required for a DynamicUser unit.",
+          "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "type": "object"
+    },
+    "Programs": {
+      "additionalProperties": false,
+      "description": "Every program the factory modules define, each off by default. The set is closed: a name not listed is refused.",
+      "properties": {
+        "factory-announce": {
+          "$ref": "#/definitions/Program_for_NoStages"
+        },
+        "factory-estate": {
+          "$ref": "#/definitions/Program_for_NoStages"
+        },
+        "factory-intake-gate": {
+          "$ref": "#/definitions/Program_for_NoStages"
+        },
+        "factory-intake-source": {
+          "$ref": "#/definitions/Program_for_NoStages"
+        },
+        "factory-judge": {
+          "$ref": "#/definitions/Program_for_NoStages"
+        },
+        "factory-maintain": {
+          "$ref": "#/definitions/Program_for_MaintainStages"
+        },
+        "factory-observe": {
+          "$ref": "#/definitions/Program_for_NoStages"
+        },
+        "factory-orchestrate": {
+          "$ref": "#/definitions/Program_for_NoStages"
+        },
+        "factory-regen": {
+          "$ref": "#/definitions/Program_for_NoStages"
+        },
+        "factory-report": {
+          "$ref": "#/definitions/Program_for_NoStages"
+        },
+        "factory-research": {
+          "$ref": "#/definitions/Program_for_ResearchStages"
+        },
+        "factory-smoke-push": {
+          "$ref": "#/definitions/Program_for_NoStages"
+        },
+        "factory-socket": {
+          "$ref": "#/definitions/Program_for_NoStages"
+        },
+        "factory-socket-session": {
+          "$ref": "#/definitions/Program_for_NoStages"
+        },
+        "factory-tikkun": {
+          "$ref": "#/definitions/Program_for_NoStages"
+        },
+        "factory-tikkun-round": {
+          "$ref": "#/definitions/Program_for_NoStages"
+        }
+      },
+      "required": [
+        "factory-announce",
+        "factory-estate",
+        "factory-intake-gate",
+        "factory-intake-source",
+        "factory-judge",
+        "factory-maintain",
+        "factory-observe",
+        "factory-orchestrate",
+        "factory-regen",
+        "factory-report",
+        "factory-research",
+        "factory-smoke-push",
+        "factory-socket",
+        "factory-socket-session",
+        "factory-tikkun",
+        "factory-tikkun-round"
+      ],
+      "type": "object"
+    },
+    "ResearchStages": {
+      "additionalProperties": false,
+      "properties": {
+        "context": {
+          "default": false,
+          "type": "boolean"
+        },
+        "gather": {
+          "default": false,
+          "type": "boolean"
+        },
+        "generate": {
+          "default": false,
+          "type": "boolean"
+        },
+        "link": {
+          "default": false,
+          "type": "boolean"
+        },
+        "publish": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "Resources": {
+      "additionalProperties": false,
+      "properties": {
+        "limits": {
+          "$ref": "#/definitions/Limits"
+        }
+      },
+      "required": [
+        "limits"
+      ],
+      "type": "object"
+    },
+    "Skills": {
+      "additionalProperties": false,
+      "description": "The skill set tagged for the factory's headless workers. Not a workload: the node mounts it read-only; carried so a release names the set its workers read.",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "package": {
+          "default": "",
+          "pattern": "^$|^/nix/store/[^/]+$",
+          "type": "string"
+        },
+        "set": {
+          "default": "factory",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "type": "object"
+    }
+  },
   "properties": {
     "engenho": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": { "package": { "type": "string", "pattern": "^$|^/nix/store/[^/]+$" } }
+      "$ref": "#/definitions/Engenho"
     },
-    "node": { "type": "string" },
-    "namespace": { "type": "string" },
+    "engenho-unit": {
+      "additionalProperties": true,
+      "default": {},
+      "type": "object"
+    },
+    "factory": {
+      "$ref": "#/definitions/Identity"
+    },
+    "global": {
+      "additionalProperties": true,
+      "default": {},
+      "type": "object"
+    },
+    "namespace": {
+      "default": "",
+      "description": "The namespace every program is declared in. Empty: the release namespace.",
+      "type": "string"
+    },
+    "node": {
+      "default": "",
+      "description": "The node a scheduled program's pod is pinned to (spec.nodeName).",
+      "type": "string"
+    },
     "programs": {
-      "type": "object",
-      "additionalProperties": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["enabled"],
-        "properties": {
-          "enabled": { "type": "boolean" },
-          "unit": { "type": "string", "pattern": "^$|^/nix/store/[^/]+/.+\\.service$" },
-          "user": { "type": ["string", "null"] },
-          "group": { "type": ["string", "null"] },
-          "slice": { "type": "string", "pattern": "^$|^[a-zA-Z0-9_.-]+\\.slice$" },
-          "resources": { "type": "object" },
-          "schedule": { "type": "string" }
-        }
-      }
+      "$ref": "#/definitions/Programs"
     },
-    "engenho-unit": { "type": "object" },
-    "global": { "type": "object" }
-  }
+    "skills": {
+      "$ref": "#/definitions/Skills"
+    }
+  },
+  "required": [
+    "engenho",
+    "factory",
+    "programs",
+    "skills"
+  ],
+  "title": "FactoryValues",
+  "type": "object"
 }

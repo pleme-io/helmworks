@@ -1,8 +1,8 @@
 apiVersion: v2
 name: factory
-description: The software factory's programs as one release on engenho - each program a rendered systemd unit run by `engenho unit-run` (a DaemonSet), or on a schedule (a CronJob), switched on one by one
+description: One software factory as one release on engenho - its identity and each of its programs (a rendered systemd unit run by `engenho unit-run`, a DaemonSet, or on a schedule a CronJob), switched on one by one; a program of another factory is refused
 type: application
-version: 0.1.1
+version: 0.2.0
 appVersion: "0.53.0"
 dependencies:
   - name: engenho-unit

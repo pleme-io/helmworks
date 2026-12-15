@@ -1,6 +1,14 @@
 {{- $ns := default .Release.Namespace .Values.namespace }}
+{{- $factory := .Values.factory.name }}
 {{- range $name, $p := .Values.programs }}
 {{- if $p.enabled }}
+{{- if not $factory }}
+{{- fail (printf "factory.name is required: %s is enabled and a release is one factory" $name) }}
+{{- end }}
+{{- $owner := include "factory.owner" (dict "program" $name) }}
+{{- if ne $owner $factory }}
+{{- fail (printf "programs.%s belongs to factory %s, not to this release's factory %s" $name (default "none" $owner) $factory) }}
+{{- end }}
 {{- $args := dict "name" $name "namespace" $ns "unit" (required (printf "programs.%s.unit is required when it is enabled" $name) $p.unit) "package" (required "engenho.package is required" $.Values.engenho.package) "user" $p.user "group" $p.group "slice" $p.slice "resources" $p.resources }}
 ---
 {{- if $p.schedule }}

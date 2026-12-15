@@ -1,4 +1,5 @@
 pub mod empresa_site;
+pub mod factory;
 pub mod oci;
 pub mod pleme_cache;
 pub mod pleme_lib;
@@ -14,6 +15,10 @@ pub struct ChartSchema {
 pub const CHARTS: &[ChartSchema] = &[ChartSchema {
     chart: "empresa-site",
     generate: empresa_site::schema,
+},
+ChartSchema {
+    chart: "factory",
+    generate: factory::schema,
 },
 ChartSchema {
     chart: "pleme-cache",

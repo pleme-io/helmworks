@@ -1,0 +1,18 @@
+suite: factory release snapshots
+templates:
+  - templates/programs.yaml
+release:
+  name: factory
+  namespace: default
+tests:
+  - it: the integrations release
+    values:
+      - ../ci/live-values.yaml
+    asserts:
+      - matchSnapshot: {}
+
+  - it: the plane release
+    values:
+      - ../ci/plane-values.yaml
+    asserts:
+      - matchSnapshot: {}

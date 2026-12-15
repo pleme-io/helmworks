@@ -1,3 +1,5 @@
+factory:
+  name: integrations
 engenho:
   package: /nix/store/00000000000000000000000000000000-engenho
 programs:

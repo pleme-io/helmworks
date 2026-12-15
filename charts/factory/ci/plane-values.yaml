@@ -1,0 +1,16 @@
+factory:
+  name: plane
+engenho:
+  package: /nix/store/k2mb6x2p27zv6j1inqcakazcba9p62l3-rust_engenho-0.53.197-x86_64-unknown-linux-musl
+node: plo
+programs:
+  factory-intake-gate:
+    enabled: true
+    unit: /nix/store/9iyv7v23f13lx199j7y2l5drv3j6cc69-unit-factory-intake-gate.service/factory-intake-gate.service
+  factory-intake-source:
+    enabled: true
+    unit: /nix/store/6yqb9j8blxyfndr194hynmad9xvl2r28-unit-factory-intake-source.service/factory-intake-source.service
+  factory-socket-session:
+    enabled: true
+    schedule: "*/15 * * * *"
+    unit: /nix/store/00000000000000000000000000000000-unit-factory-socket-session.service/factory-socket-session.service
