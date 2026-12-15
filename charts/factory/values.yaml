@@ -43,6 +43,32 @@ observable:
     kubernetesOci:
       portName: metrics
 
+alerting:
+  enabled: false
+  service: factory
+  witnesses:
+    - name: FactoryIntakeSourceSilent
+      metric: factory_intake_source_poll_timestamp_seconds
+      maxAgeSeconds: 900
+    - name: FactoryIntakeGateSilent
+      metric: factory_intake_gate_cycle_timestamp_seconds
+      maxAgeSeconds: 900
+  counterGaps:
+    - name: FactoryWorkOrderStuck
+      in: factory_workorder_opened_total
+      out:
+        - factory_workorder_closed_total
+        - factory_workorder_stopped_total
+      window: 1d
+      for: 6h
+      summary: "WorkOrders opened in the last day are neither closed nor stopped after 6h"
+    - name: FactoryStreamGap
+      in: factory_regen_queued_total
+      out: factory_gate_total
+      window: 6h
+      for: 2h
+      summary: "queued regenerations in 6h published no gate verdict: the FACTORY stream or the regen worker lost them"
+
 evented:
   enabled: false
   service: factory

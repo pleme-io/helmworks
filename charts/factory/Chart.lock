@@ -1,9 +1,9 @@
 dependencies:
 - name: pleme-lib
   repository: file://../pleme-lib
-  version: 0.67.0
+  version: 0.72.1
 - name: engenho-unit
   repository: file://../engenho-unit
   version: 0.3.0
-digest: sha256:a3b9e8cc5459dcb398871b56703ad1d8fe6ac98f2b30e9c78526166418012591
-generated: "2026-12-14T23:27:07.136161-03:00"
+digest: sha256:47ca33a0a341624d33ff14b5e8b294ca117abb512a07b4b6877d2ef991b9c7ba
+generated: "2026-12-15T03:06:35.46474-03:00"

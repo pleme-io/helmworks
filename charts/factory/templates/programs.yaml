@@ -13,7 +13,7 @@
 {{- end }}
 {{- if eq $runtime "kubernetes-oci" }}
 ---
-{{ include "factory.oci" (dict "name" $name "namespace" $ns "program" $p "env" $env) }}
+{{- include "factory.oci" (dict "name" $name "namespace" $ns "program" $p "env" $env "root" $) }}
 {{- else }}
 {{- $args := dict "name" $name "namespace" $ns "unit" (required (printf "programs.%s.unit is required when it is enabled" $name) $p.unit) "package" (required "engenho.package is required" $.Values.engenho.package) "user" $p.user "group" $p.group "slice" $p.slice "resources" $p.resources "env" $env }}
 ---

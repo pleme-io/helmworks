@@ -17,6 +17,8 @@ pub struct FactoryValues {
     pub observable: Option<crate::protocols::Observable>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evented: Option<crate::protocols::Evented>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alerting: Option<crate::protocols::Alerting>,
     #[serde(default)]
     #[schemars(description = "The node a scheduled program's pod is pinned to (spec.nodeName).")]
     pub node: String,
@@ -430,6 +432,8 @@ mod tests {
         assert_eq!(v["definitions"]["Cloud"]["enum"], json!(["none", "aws", "gcp", "azure"]));
         assert!(v["properties"]["placement"]["default"].is_null());
         assert!(!v["properties"]["observable"].is_null() && !v["properties"]["evented"].is_null());
+        assert!(!v["properties"]["alerting"].is_null());
+        assert_eq!(v["definitions"]["CounterGap"]["additionalProperties"], Value::Bool(false));
     }
 
     #[test]

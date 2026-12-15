@@ -1,4 +1,4 @@
-suite: factory protocols (observable v1, evented v1)
+suite: factory protocols (observable v1, evented v1, alerting v1)
 templates:
   - templates/protocols.yaml
 values:
@@ -58,3 +58,36 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "observable.bind.engenhoNative.host is required"
+
+  - it: "alerting: the two counter gaps reproduce the nix factory group's rules, with the intake witnesses"
+    set:
+      observable.enabled: true
+      observable.bind.engenhoNative.host: "127.0.0.1"
+      alerting.enabled: true
+    documentSelector:
+      path: metadata.name
+      value: factory-observable
+    asserts:
+      - matchRegex:
+          path: data["rules.yaml"]
+          pattern: 'alert: FactoryWorkOrderStuck\n(.*\n)*?\s+expr: \(sum\(increase\(factory_workorder_opened_total\[1d\]\)\) or vector\(0\)\) - \(sum\(increase\(factory_workorder_closed_total\[1d\]\)\)\s+or vector\(0\)\) - \(sum\(increase\(factory_workorder_stopped_total\[1d\]\)\) or vector\(0\)\)\s+> 0\n\s+for: 6h'
+      - matchRegex:
+          path: data["rules.yaml"]
+          pattern: 'alert: FactoryStreamGap\n(.*\n)*?\s+expr: \(sum\(increase\(factory_regen_queued_total\[6h\]\)\) or vector\(0\)\) - \(sum\(increase\(factory_gate_total\[6h\]\)\)\s+or vector\(0\)\) > 0\n\s+for: 2h'
+      - matchRegex:
+          path: data["rules.yaml"]
+          pattern: 'expr: \(time\(\) - max\(factory_intake_source_poll_timestamp_seconds\) > 900\) or absent\(factory_intake_source_poll_timestamp_seconds\)'
+
+  - it: "alerting: the contract ConfigMap names the factory service"
+    set:
+      observable.enabled: true
+      observable.bind.engenhoNative.host: "127.0.0.1"
+      alerting.enabled: true
+    documentSelector:
+      path: metadata.name
+      value: factory-alerting
+    asserts:
+      - matchRegex:
+          path: data["contract.json"]
+          pattern: '"counterGaps":\[\{"for":"6h","in":\["factory_workorder_opened_total"\],"name":"FactoryWorkOrderStuck"'
+

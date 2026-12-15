@@ -2,6 +2,60 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
   "definitions": {
+    "Alerting": {
+      "additionalProperties": false,
+      "description": "Protocol alerting v1: silence is an alert. A witness fires when a timestamp metric stops advancing; a counter gap fires when what came in did not come out. The rules join observable's rule set, so observable must be on.",
+      "properties": {
+        "counterGaps": {
+          "items": {
+            "$ref": "#/definitions/CounterGap"
+          },
+          "type": "array"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "gapFor": {
+          "description": "How long a counter gap holds before it fires, when it names no for.",
+          "pattern": "^[0-9]+(s|m|h|d)$",
+          "type": "string"
+        },
+        "gapWindow": {
+          "description": "The increase window of a counter gap that names none.",
+          "pattern": "^[0-9]+(s|m|h|d)$",
+          "type": "string"
+        },
+        "service": {
+          "pattern": "^$|^[a-z0-9]([a-z0-9-]{0,50}[a-z0-9])?$",
+          "type": "string"
+        },
+        "severity": {
+          "description": "The severity label every rule carries unless it names its own.",
+          "type": "string"
+        },
+        "silentTicks": {
+          "description": "Ticks of silence before a witness fires, when it names no maxAgeSeconds.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "tickSeconds": {
+          "description": "The workload's tick: how often it advances its witness metrics.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "witnesses": {
+          "items": {
+            "$ref": "#/definitions/Witness"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
     "Budget": {
       "additionalProperties": false,
       "properties": {
@@ -120,6 +174,66 @@
         }
       },
       "type": "object"
+    },
+    "CounterGap": {
+      "additionalProperties": false,
+      "properties": {
+        "for": {
+          "description": "How long the gap holds before the alert fires.",
+          "pattern": "^[0-9]+(s|m|h|d)$",
+          "type": "string"
+        },
+        "in": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Counters"
+            }
+          ],
+          "description": "The counter (or counters, summed) of what came in."
+        },
+        "name": {
+          "description": "The alert name. Unset: the first in counter in CamelCase plus Gap.",
+          "pattern": "^[A-Z][A-Za-z0-9]*$",
+          "type": "string"
+        },
+        "out": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Counters"
+            }
+          ],
+          "description": "The counter (or counters, each subtracted) of what came out."
+        },
+        "severity": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "window": {
+          "description": "The increase window both sides are counted over.",
+          "pattern": "^[0-9]+(s|m|h|d)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "in",
+        "out"
+      ],
+      "type": "object"
+    },
+    "Counters": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      ]
     },
     "Dashboard": {
       "additionalProperties": false,
@@ -1336,9 +1450,44 @@
         }
       },
       "type": "object"
+    },
+    "Witness": {
+      "additionalProperties": false,
+      "properties": {
+        "maxAgeSeconds": {
+          "description": "Seconds since the last advance before the witness fires. Unset: tickSeconds times silentTicks.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "metric": {
+          "description": "A gauge holding a unix timestamp in seconds the workload advances on each tick.",
+          "pattern": "^[a-zA-Z_:][a-zA-Z0-9_:]*$",
+          "type": "string"
+        },
+        "name": {
+          "description": "The alert name. Unset: the metric in CamelCase plus Silent.",
+          "pattern": "^[A-Z][A-Za-z0-9]*$",
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "metric"
+      ],
+      "type": "object"
     }
   },
   "properties": {
+    "alerting": {
+      "$ref": "#/definitions/Alerting"
+    },
     "engenho": {
       "$ref": "#/definitions/Engenho"
     },

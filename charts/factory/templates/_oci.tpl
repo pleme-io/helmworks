@@ -3,54 +3,35 @@
 {{- $i.repository }}{{ with $i.tag }}:{{ . }}{{ end }}{{ with $i.digest }}@{{ . }}{{ end }}
 {{- end }}
 
-{{- define "factory.ociContainer" -}}
-{{- $o := .program.oci -}}
-- name: {{ .name }}
-  image: {{ include "factory.ociImage" $o }}
-  {{- with $o.command }}
-  command:
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
-  {{- with $o.args }}
-  args:
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
-  {{- with .env }}
-  env:
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
-  {{- with $o.config }}
-  {{- if or .configMap .secret }}
-  envFrom:
-    {{- with .configMap }}
-    - configMapRef:
-        name: {{ . }}
-    {{- end }}
-    {{- with .secret }}
-    - secretRef:
-        name: {{ . }}
-    {{- end }}
-  {{- end }}
-  {{- end }}
-  {{- with $o.ports }}
-  ports:
-    {{- range . }}
-    - name: {{ .name }}
-      containerPort: {{ .containerPort }}
-    {{- end }}
-  {{- end }}
-  {{- with $o.livenessProbe }}
-  livenessProbe:
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
-  {{- with $o.readinessProbe }}
-  readinessProbe:
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
-  {{- with .program.resources }}
-  resources:
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
+{{- define "factory.ociValues" -}}
+{{- $p := .program -}}
+{{- $o := $p.oci -}}
+{{- $image := dict "repository" $o.image.repository "tag" ($o.image.tag | default "latest") -}}
+{{- if $o.image.digest -}}
+{{- $image = dict "repository" (include "factory.ociImage" $o) -}}
+{{- end -}}
+{{- $envFrom := list -}}
+{{- with ($o.config | default dict).configMap -}}
+{{- $envFrom = append $envFrom (dict "configMapRef" (dict "name" .)) -}}
+{{- end -}}
+{{- with ($o.config | default dict).secret -}}
+{{- $envFrom = append $envFrom (dict "secretRef" (dict "name" .)) -}}
+{{- end -}}
+{{- $ports := list -}}
+{{- range $o.ports -}}
+{{- $ports = append $ports (dict "name" .name "containerPort" .containerPort) -}}
+{{- end -}}
+{{- $health := dict "enabled" false -}}
+{{- if or $o.livenessProbe $o.readinessProbe -}}
+{{- $health = dict "livenessProbe" ($o.livenessProbe | default $o.readinessProbe) "readinessProbe" ($o.readinessProbe | default $o.livenessProbe) -}}
+{{- end -}}
+{{- $v := dict "nameOverride" .name "fullnameOverride" .name "image" $image "envFrom" $envFrom "ports" $ports "health" $health "automountServiceAccountToken" false "strategy" (dict "type" "Recreate") -}}
+{{- range $k, $val := dict "command" $o.command "args" $o.args "env" .env "resources" $p.resources "schedule" $p.schedule -}}
+{{- if $val -}}
+{{- $_ := set $v $k $val -}}
+{{- end -}}
+{{- end -}}
+{{- toJson $v -}}
 {{- end }}
 
 {{- define "factory.oci" -}}
@@ -58,53 +39,12 @@
 {{- if not $p.oci }}
 {{- fail (printf "programs.%s.oci.image is required under placement.runtime kubernetes-oci" .name) }}
 {{- end }}
+{{- $root := .root -}}
+{{- $release := merge (dict "Namespace" .namespace) (deepCopy $root.Release) -}}
+{{- $ctx := dict "Values" (include "factory.ociValues" . | fromJson) "Chart" $root.Chart "Release" $release "Template" $root.Template "Capabilities" $root.Capabilities "Files" $root.Files -}}
 {{- if $p.schedule }}
-apiVersion: batch/v1
-kind: CronJob
-metadata:
-  name: {{ .name }}
-  namespace: {{ .namespace }}
-  labels:
-    app.kubernetes.io/name: {{ .name }}
-spec:
-  schedule: {{ $p.schedule | quote }}
-  concurrencyPolicy: Forbid
-  successfulJobsHistoryLimit: 1
-  failedJobsHistoryLimit: 3
-  jobTemplate:
-    spec:
-      backoffLimit: 2
-      template:
-        metadata:
-          labels:
-            app.kubernetes.io/name: {{ .name }}
-        spec:
-          restartPolicy: OnFailure
-          automountServiceAccountToken: false
-          containers:
-            {{- include "factory.ociContainer" . | nindent 12 }}
+{{ include "pleme-lib.cronjob.v1" $ctx }}
 {{- else }}
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: {{ .name }}
-  namespace: {{ .namespace }}
-  labels:
-    app.kubernetes.io/name: {{ .name }}
-spec:
-  replicas: 1
-  strategy:
-    type: Recreate
-  selector:
-    matchLabels:
-      app.kubernetes.io/name: {{ .name }}
-  template:
-    metadata:
-      labels:
-        app.kubernetes.io/name: {{ .name }}
-    spec:
-      automountServiceAccountToken: false
-      containers:
-        {{- include "factory.ociContainer" . | nindent 8 }}
+{{ include "pleme-lib.deployment" $ctx }}
 {{- end }}
 {{- end }}

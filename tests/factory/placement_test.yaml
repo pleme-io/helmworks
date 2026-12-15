@@ -64,7 +64,19 @@ tests:
           of: CronJob
       - equal:
           path: spec.jobTemplate.spec.template.spec.containers[0].image
-          value: ghcr.io/pleme-io/factory-socket-session
+          value: ghcr.io/pleme-io/factory-socket-session:latest
+      - equal:
+          path: spec.concurrencyPolicy
+          value: Forbid
+      - equal:
+          path: spec.jobTemplate.spec.backoffLimit
+          value: 2
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.restartPolicy
+          value: OnFailure
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.automountServiceAccountToken
+          value: false
       - notExists:
           path: spec.jobTemplate.spec.template.spec.nodeName
 
@@ -108,3 +120,51 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].env
           value: [{ name: NATS_URL, value: "nats://127.0.0.1:4222" }]
+
+  - it: "kubernetes-oci: a program is a pleme-lib workload (labels, selector, hardening, Recreate)"
+    set:
+      placement.runtime: kubernetes-oci
+      factory.name: integrations
+      programs.factory-judge:
+        enabled: true
+        oci:
+          image: { repository: ghcr.io/pleme-io/factory-judge, tag: "0.1.0" }
+          readinessProbe: { tcpSocket: { port: 9100 } }
+    asserts:
+      - equal:
+          path: metadata.name
+          value: factory-judge
+      - equal:
+          path: spec.selector.matchLabels
+          value: { app.kubernetes.io/name: factory-judge, app.kubernetes.io/instance: RELEASE-NAME }
+      - equal:
+          path: spec.strategy.type
+          value: Recreate
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe
+          value: { tcpSocket: { port: 9100 } }
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe
+          value: { tcpSocket: { port: 9100 } }
+
+  - it: "kubernetes-oci: a program that declares no probe gets none"
+    set:
+      placement.runtime: kubernetes-oci
+      factory.name: integrations
+      programs.factory-judge:
+        enabled: true
+        oci: { image: { repository: ghcr.io/pleme-io/factory-judge, tag: "0.1.0" } }
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].livenessProbe
+      - notExists:
+          path: spec.template.spec.containers[0].readinessProbe
