@@ -237,53 +237,7 @@ metadata:
     "helm.sh/hook-weight": "-5"
     "helm.sh/hook-delete-policy": before-hook-creation
 data:
-  {{- range $name, $cfg := (.Values.jetstream).streams }}
-  stream-{{ $name }}.json: |
-    {
-      "name": {{ $name | quote }},
-      "subjects": {{ $cfg.subjects | toJson }},
-      "retention": {{ $cfg.retention | quote }},
-      "storage": {{ $cfg.storage | quote }},
-      "num_replicas": {{ default 1 $cfg.replicas }},
-      "max_consumers": -1,
-      "max_msgs": {{ default -1 $cfg.maxMsgs }},
-      "max_msgs_per_subject": {{ default -1 $cfg.maxMsgsPerSubject }},
-      "max_bytes": {{ include "pleme-lib.bytes" (default "-1" $cfg.maxBytes) }},
-      "max_msg_size": {{ include "pleme-lib.bytes" (default "-1" $cfg.maxMsgSize) }},
-      "max_age": {{ include "pleme-lib.duration-ns" (default "0s" $cfg.maxAge) }},
-      "duplicate_window": {{ include "pleme-lib.duration-ns" (default "0s" $cfg.duplicateWindow) }},
-      "discard": {{ default "old" $cfg.discard | quote }}
-      {{- range $field := (include "pleme-lib.jetstream.streamExtras" $cfg | fromJsonArray) }},
-      {{ $field }}
-      {{- end }}
-    }
-  {{- end }}
-  {{- range $stream, $consumers := (.Values.jetstream).consumers }}
-  {{- range $cname, $cfg := $consumers }}
-  consumer-{{ $stream }}-{{ $cname }}.json: |
-    {
-      "stream_name": {{ $stream | quote }},
-      "config": {
-        "durable_name": {{ $cname | quote }},
-        "ack_policy": {{ default "explicit" $cfg.ackPolicy | quote }},
-        "ack_wait": {{ include "pleme-lib.duration-ns" (default "30s" $cfg.ackWait) }},
-        {{- if hasKey $cfg "maxAckPending" }}
-        "max_ack_pending": {{ $cfg.maxAckPending }},
-        {{- end }}
-        "max_deliver": {{ default 5 $cfg.maxDeliver }},
-        {{- if $cfg.filterSubjects }}
-        "filter_subjects": {{ $cfg.filterSubjects | toJson }},
-        {{- else }}
-        "filter_subject": {{ default "" $cfg.filterSubject | quote }},
-        {{- end }}
-        "replay_policy": {{ default "instant" $cfg.replayPolicy | quote }}
-        {{- range $field := (include "pleme-lib.jetstream.consumerExtras" $cfg | fromJsonArray) }},
-        {{ $field }}
-        {{- end }}
-      }
-    }
-  {{- end }}
-  {{- end }}
+  {{- include "pleme-lib.jetstream.specData" . }}
 {{ include "pleme-lib.jetstream-init-job" (dict "ctx" . "configMapName" $cmName) }}
 {{- if ((.Values.jetstream).driftCheck).enabled }}
 {{ include "pleme-lib.jetstream-drift-check" . }}
@@ -671,4 +625,54 @@ spec:
               secret:
                 secretName: {{ .name }}
             {{- end }}
+{{- end -}}
+
+{{- define "pleme-lib.jetstream.specData" -}}
+  {{- range $name, $cfg := (.Values.jetstream).streams }}
+  stream-{{ $name }}.json: |
+    {
+      "name": {{ $name | quote }},
+      "subjects": {{ $cfg.subjects | toJson }},
+      "retention": {{ $cfg.retention | quote }},
+      "storage": {{ $cfg.storage | quote }},
+      "num_replicas": {{ default 1 $cfg.replicas }},
+      "max_consumers": -1,
+      "max_msgs": {{ default -1 $cfg.maxMsgs }},
+      "max_msgs_per_subject": {{ default -1 $cfg.maxMsgsPerSubject }},
+      "max_bytes": {{ include "pleme-lib.bytes" (default "-1" $cfg.maxBytes) }},
+      "max_msg_size": {{ include "pleme-lib.bytes" (default "-1" $cfg.maxMsgSize) }},
+      "max_age": {{ include "pleme-lib.duration-ns" (default "0s" $cfg.maxAge) }},
+      "duplicate_window": {{ include "pleme-lib.duration-ns" (default "0s" $cfg.duplicateWindow) }},
+      "discard": {{ default "old" $cfg.discard | quote }}
+      {{- range $field := (include "pleme-lib.jetstream.streamExtras" $cfg | fromJsonArray) }},
+      {{ $field }}
+      {{- end }}
+    }
+  {{- end }}
+  {{- range $stream, $consumers := (.Values.jetstream).consumers }}
+  {{- range $cname, $cfg := $consumers }}
+  consumer-{{ $stream }}-{{ $cname }}.json: |
+    {
+      "stream_name": {{ $stream | quote }},
+      "config": {
+        "durable_name": {{ $cname | quote }},
+        "ack_policy": {{ default "explicit" $cfg.ackPolicy | quote }},
+        "ack_wait": {{ include "pleme-lib.duration-ns" (default "30s" $cfg.ackWait) }},
+        {{- if hasKey $cfg "maxAckPending" }}
+        "max_ack_pending": {{ $cfg.maxAckPending }},
+        {{- end }}
+        "max_deliver": {{ default 5 $cfg.maxDeliver }},
+        {{- if $cfg.filterSubjects }}
+        "filter_subjects": {{ $cfg.filterSubjects | toJson }},
+        {{- else }}
+        "filter_subject": {{ default "" $cfg.filterSubject | quote }},
+        {{- end }}
+        "replay_policy": {{ default "instant" $cfg.replayPolicy | quote }}
+        {{- range $field := (include "pleme-lib.jetstream.consumerExtras" $cfg | fromJsonArray) }},
+        {{ $field }}
+        {{- end }}
+      }
+    }
+  {{- end }}
+  {{- end }}
 {{- end -}}

@@ -1,0 +1,3 @@
+{{- if .Values.enabled }}
+{{- include "pleme-lib.protocol.evented.v1" . }}
+{{- end }}

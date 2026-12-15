@@ -82,3 +82,29 @@ jetstreamInit:
     repository: natsio/nats-box
     tag: "0.14.5"
   serverWaitSeconds: 120
+
+evented:
+  enabled: false
+  service: escuta-breathe-bridge
+  streams:
+    BREATHE_EVENTS:
+      subjects:
+        - "escuta.>"
+      retention: limits
+      storage: file
+      replicas: 1
+      maxMsgs: 100000
+      maxBytes: "256MB"
+      maxAge: "24h"
+      duplicateWindow: "2m"
+      discard: old
+  publishes:
+    - "escuta.>"
+  bind:
+    kubernetesOci:
+      serverUrl: "nats://nats-pleme-nats.nats.svc:4222"
+      init:
+        image:
+          repository: natsio/nats-box
+          tag: "0.14.5"
+        serverWaitSeconds: 120

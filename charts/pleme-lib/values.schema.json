@@ -236,6 +236,55 @@
       },
       "type": "object"
     },
+    "Consumer": {
+      "additionalProperties": false,
+      "properties": {
+        "ackPolicy": {
+          "type": "string"
+        },
+        "ackWait": {
+          "type": "string"
+        },
+        "deliverPolicy": {
+          "type": "string"
+        },
+        "filterSubject": {
+          "type": "string"
+        },
+        "filterSubjects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "inactiveThreshold": {
+          "type": "string"
+        },
+        "maxAckPending": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "maxBatch": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "maxDeliver": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "maxExpires": {
+          "type": "string"
+        },
+        "maxWaiting": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "replayPolicy": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "Dashboard": {
       "additionalProperties": false,
       "properties": {
@@ -258,6 +307,13 @@
       ],
       "type": "object"
     },
+    "Discard": {
+      "enum": [
+        "old",
+        "new"
+      ],
+      "type": "string"
+    },
     "DownwardApi": {
       "additionalProperties": false,
       "properties": {
@@ -277,6 +333,114 @@
         "process"
       ],
       "type": "string"
+    },
+    "Evented": {
+      "additionalProperties": false,
+      "description": "Protocol evented v1: the workload's JetStream streams and durable consumers exist with this spec before it runs, and NATS_URL names the broker, on every placement.",
+      "properties": {
+        "bind": {
+          "$ref": "#/definitions/EventedBind"
+        },
+        "consumers": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "$ref": "#/definitions/Consumer"
+            },
+            "type": "object"
+          },
+          "type": "object"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "publishes": {
+          "description": "Subjects the workload publishes on.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "service": {
+          "pattern": "^$|^[a-z0-9]([a-z0-9-]{0,50}[a-z0-9])?$",
+          "type": "string"
+        },
+        "streams": {
+          "additionalProperties": {
+            "$ref": "#/definitions/Stream"
+          },
+          "type": "object"
+        },
+        "subscribes": {
+          "description": "Subjects the workload reads.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "EventedBind": {
+      "additionalProperties": false,
+      "description": "Per-placement bindings; only the one for placement.runtime is read.",
+      "properties": {
+        "engenhoNative": {
+          "$ref": "#/definitions/EventedEngenho"
+        },
+        "kubernetesOci": {
+          "$ref": "#/definitions/EventedKubernetes"
+        }
+      },
+      "type": "object"
+    },
+    "EventedEngenho": {
+      "additionalProperties": false,
+      "properties": {
+        "serverUrl": {
+          "description": "The node's NATS. Required.",
+          "pattern": "^$|^(nats|tls)://[^ ]+$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "EventedKubernetes": {
+      "additionalProperties": false,
+      "properties": {
+        "clusterSize": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "credsSecret": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "driftCheck": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "init": {
+          "additionalProperties": true,
+          "description": "pleme-lib.jetstream's jetstreamInit: the init Job's image, wait and hook phase.",
+          "type": "object"
+        },
+        "nkeySecret": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "serverUrl": {
+          "description": "The cluster's NATS (a pleme-nats release). Required.",
+          "pattern": "^$|^(nats|tls)://[^ ]+$",
+          "type": "string"
+        },
+        "tls": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "type": "object"
     },
     "ExternalSecret": {
       "additionalProperties": false,
@@ -800,6 +964,14 @@
       ],
       "type": "object"
     },
+    "Retention": {
+      "enum": [
+        "limits",
+        "interest",
+        "workqueue"
+      ],
+      "type": "string"
+    },
     "RuleGroup": {
       "additionalProperties": false,
       "properties": {
@@ -1014,12 +1186,85 @@
       },
       "type": "object"
     },
+    "Storage": {
+      "enum": [
+        "file",
+        "memory"
+      ],
+      "type": "string"
+    },
     "StoreKind": {
       "enum": [
         "ClusterSecretStore",
         "SecretStore"
       ],
       "type": "string"
+    },
+    "Stream": {
+      "additionalProperties": false,
+      "properties": {
+        "allowDirect": {
+          "type": "boolean"
+        },
+        "compression": {
+          "type": "string"
+        },
+        "denyDelete": {
+          "type": "boolean"
+        },
+        "denyPurge": {
+          "type": "boolean"
+        },
+        "discard": {
+          "$ref": "#/definitions/Discard"
+        },
+        "discardNewPerSubject": {
+          "type": "boolean"
+        },
+        "duplicateWindow": {
+          "type": "string"
+        },
+        "maxAge": {
+          "type": "string"
+        },
+        "maxBytes": {
+          "type": "string"
+        },
+        "maxMsgSize": {
+          "type": "string"
+        },
+        "maxMsgs": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "maxMsgsPerSubject": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "replicas": {
+          "format": "uint32",
+          "maximum": 5.0,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "retention": {
+          "$ref": "#/definitions/Retention"
+        },
+        "storage": {
+          "$ref": "#/definitions/Storage"
+        },
+        "subjects": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "subjects"
+      ],
+      "type": "object"
     },
     "Telemetry": {
       "additionalProperties": false,
@@ -1168,6 +1413,9 @@
       "type": "array"
     },
     "ephemeral": true,
+    "evented": {
+      "$ref": "#/definitions/Evented"
+    },
     "externalSecret": {
       "$ref": "#/definitions/ExternalSecret"
     },

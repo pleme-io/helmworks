@@ -1,0 +1,77 @@
+suite: pleme-escuta-breathe-bridge implements protocol evented v1
+templates:
+  - templates/protocols.yaml
+  - templates/jetstream.yaml
+  - templates/deployment.yaml
+release:
+  name: bridge
+  namespace: nats
+tests:
+  - it: keeps the legacy stream declaration and one broker URL while evented is off
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: templates/protocols.yaml
+      - hasDocuments:
+          count: 2
+        template: templates/jetstream.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: ESCUTA_NATS_URL, value: "nats://nats-pleme-nats.nats.svc:4222" }
+        template: templates/deployment.yaml
+
+  - it: "kubernetes-oci: BREATHE_EVENTS through the protocol, the legacy path stands down"
+    set:
+      placement.runtime: kubernetes-oci
+      evented.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: templates/jetstream.yaml
+      - hasDocuments:
+          count: 3
+        template: templates/protocols.yaml
+      - equal:
+          path: data["binding.json"]
+          value: '{"cloud":"none","executor":"init-job","runtime":"kubernetes-oci","serverUrl":"nats://nats-pleme-nats.nats.svc:4222"}'
+        documentIndex: 0
+        template: templates/protocols.yaml
+      - isKind:
+          of: Job
+        documentIndex: 2
+        template: templates/protocols.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: NATS_URL, value: "nats://nats-pleme-nats.nats.svc:4222" }
+        template: templates/deployment.yaml
+
+  - it: "engenho-native: the process and the stream spec share the node's broker"
+    set:
+      placement.runtime: engenho-native
+      evented.enabled: true
+      evented.bind.engenhoNative.serverUrl: "nats://127.0.0.1:4222"
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: templates/protocols.yaml
+      - matchRegex:
+          path: data["stream-BREATHE_EVENTS.json"]
+          pattern: '"max_bytes": 268435456,'
+        template: templates/protocols.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: ESCUTA_NATS_URL, value: "nats://127.0.0.1:4222" }
+        template: templates/deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: NATS_URL, value: "nats://127.0.0.1:4222" }
+        template: templates/deployment.yaml
+
+  - it: "engenho-native without the node's broker is refused"
+    set:
+      placement.runtime: engenho-native
+      evented.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "evented.bind.engenhoNative.serverUrl must be a nats:// or tls:// url"
+        template: templates/protocols.yaml

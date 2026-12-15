@@ -33,8 +33,8 @@ metadata:
     protocols.pleme.io/runtime: {{ .placement.runtime }}
     protocols.pleme.io/cloud: {{ .placement.cloud }}
 data:
-  contract.json: {{ toJson .contract | quote }}
-  binding.json: {{ toJson .binding | quote }}
+  contract.json: {{ toRawJson .contract | quote }}
+  binding.json: {{ toRawJson .binding | quote }}
   {{- range $key := keys (.files | default dict) | sortAlpha }}
   {{ $key }}: |
     {{- index $.files $key | nindent 4 }}
@@ -189,5 +189,95 @@ data:
 {{- end -}}
 {{- $out = concat $out (fromYamlArray $observable) -}}
 {{- end -}}
+{{- with include "pleme-lib.protocol.evented.v1.env" . -}}
+{{- $out = concat $out (fromYamlArray .) -}}
+{{- end -}}
 {{- with $out -}}{{- toYaml . -}}{{- end -}}
+{{- end -}}
+
+{{- define "pleme-lib.protocol.subject.v1" -}}
+{{- if not (regexMatch "^(([^.\\s*>]+|\\*)\\.)*([^.\\s*>]+|\\*|>)$" (toString .subject)) -}}
+{{- fail (printf "%s: %q is not a NATS subject (dot-separated tokens; * is a whole token; > only last)" .where (toString .subject)) -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "pleme-lib.protocol.evented.resolved.v1" -}}
+{{- $e := .Values.evented | default dict -}}
+{{- $pl := include "pleme-lib.protocol.placement.v1" . | fromJson -}}
+{{- $service := $e.service | default (include "pleme-lib.fullname" .) -}}
+{{- if not (regexMatch "^[a-z0-9]([a-z0-9-]{0,50}[a-z0-9])?$" $service) -}}
+{{- fail (printf "evented.service %q must be a DNS label of at most 52 characters" $service) -}}
+{{- end -}}
+{{- $streams := $e.streams | default dict -}}
+{{- $consumers := $e.consumers | default dict -}}
+{{- $publishes := $e.publishes | default list -}}
+{{- $subscribes := $e.subscribes | default list -}}
+{{- if and (empty $streams) (empty $consumers) (empty $publishes) (empty $subscribes) -}}
+{{- fail "evented is on but declares no stream, consumer, publish or subscribe subject: an empty contract promises nothing" -}}
+{{- end -}}
+{{- range $name, $s := $streams -}}
+{{- range $subject := $s.subjects | default list -}}
+{{- include "pleme-lib.protocol.subject.v1" (dict "where" (printf "evented.streams.%s.subjects" $name) "subject" $subject) -}}
+{{- end -}}
+{{- if empty $s.subjects -}}
+{{- fail (printf "evented.streams.%s needs at least one subject" $name) -}}
+{{- end -}}
+{{- end -}}
+{{- range $subject := $publishes -}}
+{{- include "pleme-lib.protocol.subject.v1" (dict "where" "evented.publishes" "subject" $subject) -}}
+{{- end -}}
+{{- range $subject := $subscribes -}}
+{{- include "pleme-lib.protocol.subject.v1" (dict "where" "evented.subscribes" "subject" $subject) -}}
+{{- end -}}
+{{- $b := include "pleme-lib.protocol.bind.v1" (dict "runtime" $pl.runtime "bind" $e.bind) | fromJson -}}
+{{- $key := ternary "engenhoNative" "kubernetesOci" (eq $pl.runtime "engenho-native") -}}
+{{- if not (regexMatch "^(nats|tls)://[^ ]+$" ($b.serverUrl | default "")) -}}
+{{- fail (printf "evented.bind.%s.serverUrl must be a nats:// or tls:// url, got %q: the broker is bound per placement" $key ($b.serverUrl | default "")) -}}
+{{- end -}}
+{{- $streamNames := keys $streams | sortAlpha -}}
+{{- $durables := list -}}
+{{- range $stream := keys $consumers | sortAlpha -}}
+{{- range $name := keys (index $consumers $stream) | sortAlpha -}}
+{{- $durables = append $durables (printf "%s/%s" $stream $name) -}}
+{{- end -}}
+{{- end -}}
+{{- $contract := dict "protocol" "evented" "version" "v1" "service" $service "streams" $streams "consumers" $consumers "publishes" $publishes "subscribes" $subscribes -}}
+{{- $binding := dict "runtime" $pl.runtime "cloud" $pl.cloud "serverUrl" $b.serverUrl "executor" (ternary "node" "init-job" (eq $pl.runtime "engenho-native")) -}}
+{{- toJson (dict "placement" $pl "service" $service "contract" $contract "binding" $binding "bind" $b "streams" $streams "consumers" $consumers "streamNames" $streamNames "durables" $durables) -}}
+{{- end -}}
+
+{{- define "pleme-lib.protocol.evented.v1" -}}
+{{- if (.Values.evented).enabled -}}
+{{- $r := include "pleme-lib.protocol.evented.resolved.v1" . | fromJson -}}
+{{- $V := deepCopy .Values -}}
+{{- $js := dict "enabled" true "serverUrl" $r.binding.serverUrl "streams" (.Values.evented.streams | default dict) "consumers" (.Values.evented.consumers | default dict) -}}
+{{- range $k := list "clusterSize" "credsSecret" "nkeySecret" "tls" "driftCheck" -}}
+{{- if hasKey $r.bind $k -}}
+{{- $_ := set $js $k (index $r.bind $k) -}}
+{{- end -}}
+{{- end -}}
+{{- $_ := set $V "jetstream" $js -}}
+{{- $_ := set $V "jetstreamInit" ($r.bind.init | default (.Values.jetstreamInit | default dict)) -}}
+{{- $ctx := dict "Values" $V "Chart" .Chart "Release" .Release "Template" .Template "Capabilities" .Capabilities "Files" .Files -}}
+{{- include "pleme-lib.jetstream.validate" $ctx -}}
+{{- $files := dict -}}
+{{- if eq $r.placement.runtime "engenho-native" -}}
+{{- $spec := include "pleme-lib.jetstream.specData" $ctx | fromYaml -}}
+{{- range $k, $v := $spec -}}
+{{- $_ := set $files $k $v -}}
+{{- end -}}
+{{- end }}
+---
+{{ include "pleme-lib.protocol.contract.v1" (dict "root" . "service" $r.service "protocol" "evented" "placement" $r.placement "contract" $r.contract "binding" $r.binding "files" $files) }}
+{{- if eq $r.placement.runtime "kubernetes-oci" }}
+{{ include "pleme-lib.jetstream" $ctx }}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "pleme-lib.protocol.evented.v1.env" -}}
+{{- if (.Values.evented).enabled -}}
+{{- $r := include "pleme-lib.protocol.evented.resolved.v1" . | fromJson -}}
+{{- toYaml (list (dict "name" "NATS_URL" "value" $r.binding.serverUrl)) -}}
+{{- end -}}
 {{- end -}}

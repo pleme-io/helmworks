@@ -124,3 +124,110 @@ pub enum Flavor {
     Prometheus,
 }
 
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(description = "Protocol evented v1: the workload's JetStream streams and durable consumers exist with this spec before it runs, and NATS_URL names the broker, on every placement.")]
+pub struct Evented {
+    pub enabled: Option<bool>,
+    #[schemars(regex(pattern = "^$|^[a-z0-9]([a-z0-9-]{0,50}[a-z0-9])?$"))]
+    pub service: Option<String>,
+    pub streams: Option<BTreeMap<String, Stream>>,
+    pub consumers: Option<BTreeMap<String, BTreeMap<String, Consumer>>>,
+    #[schemars(description = "Subjects the workload publishes on.")]
+    pub publishes: Option<Vec<String>>,
+    #[schemars(description = "Subjects the workload reads.")]
+    pub subscribes: Option<Vec<String>>,
+    pub bind: Option<EventedBind>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Stream {
+    #[schemars(length(min = 1))]
+    pub subjects: Vec<String>,
+    pub retention: Option<Retention>,
+    pub storage: Option<Storage>,
+    #[schemars(range(min = 1, max = 5))]
+    pub replicas: Option<u32>,
+    pub max_msgs: Option<i64>,
+    pub max_msgs_per_subject: Option<i64>,
+    pub max_bytes: Option<String>,
+    pub max_msg_size: Option<String>,
+    pub max_age: Option<String>,
+    pub duplicate_window: Option<String>,
+    pub discard: Option<Discard>,
+    pub deny_delete: Option<bool>,
+    pub deny_purge: Option<bool>,
+    pub allow_direct: Option<bool>,
+    pub discard_new_per_subject: Option<bool>,
+    pub compression: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Retention {
+    Limits,
+    Interest,
+    Workqueue,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Storage {
+    File,
+    Memory,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Discard {
+    Old,
+    New,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Consumer {
+    pub ack_policy: Option<String>,
+    pub ack_wait: Option<String>,
+    pub max_ack_pending: Option<i64>,
+    pub max_deliver: Option<i64>,
+    pub filter_subject: Option<String>,
+    pub filter_subjects: Option<Vec<String>>,
+    pub replay_policy: Option<String>,
+    pub deliver_policy: Option<String>,
+    pub max_batch: Option<i64>,
+    pub max_waiting: Option<i64>,
+    pub max_expires: Option<String>,
+    pub inactive_threshold: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(description = "Per-placement bindings; only the one for placement.runtime is read.")]
+pub struct EventedBind {
+    pub engenho_native: Option<EventedEngenho>,
+    pub kubernetes_oci: Option<EventedKubernetes>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct EventedEngenho {
+    #[schemars(regex(pattern = "^$|^(nats|tls)://[^ ]+$"), description = "The node's NATS. Required.")]
+    pub server_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct EventedKubernetes {
+    #[schemars(regex(pattern = "^$|^(nats|tls)://[^ ]+$"), description = "The cluster's NATS (a pleme-nats release). Required.")]
+    pub server_url: Option<String>,
+    pub cluster_size: Option<u32>,
+    pub creds_secret: Option<BTreeMap<String, Value>>,
+    pub nkey_secret: Option<BTreeMap<String, Value>>,
+    pub tls: Option<BTreeMap<String, Value>>,
+    pub drift_check: Option<BTreeMap<String, Value>>,
+    #[schemars(description = "pleme-lib.jetstream's jetstreamInit: the init Job's image, wait and hook phase.")]
+    pub init: Option<BTreeMap<String, Value>>,
+}

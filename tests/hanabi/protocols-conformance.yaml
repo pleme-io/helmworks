@@ -1,0 +1,6 @@
+observable:
+  metrics:
+    port: null
+  bind:
+    kubernetesOci:
+      portName: null

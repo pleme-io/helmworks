@@ -50,6 +50,27 @@ tests:
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: http://otel.observability.svc:4318
 
+  - it: "evented: NATS_URL is the broker bound for the placement, after the observable env"
+    set:
+      <<: *defaults
+      placement.runtime: engenho-native
+      observable: { enabled: true, service: svc, metrics: { enabled: false } }
+      evented:
+        enabled: true
+        service: svc
+        publishes: [svc.events.x]
+        bind:
+          engenhoNative: { serverUrl: "nats://127.0.0.1:4222" }
+          kubernetesOci: { serverUrl: "nats://nats.nats.svc:4222" }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - name: OTEL_SERVICE_NAME
+              value: svc
+            - name: NATS_URL
+              value: nats://127.0.0.1:4222
+
   - it: refuses traces declared both under telemetry and observable
     set:
       <<: *defaults

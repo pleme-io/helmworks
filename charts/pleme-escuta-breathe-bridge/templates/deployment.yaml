@@ -43,8 +43,14 @@ spec:
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           env:
+            {{- if (.Values.evented).enabled }}
+            - name: ESCUTA_NATS_URL
+              value: {{ (include "pleme-lib.protocol.evented.resolved.v1" . | fromJson).binding.serverUrl | quote }}
+            {{- include "pleme-lib.protocol.evented.v1.env" . | nindent 12 }}
+            {{- else }}
             - name: ESCUTA_NATS_URL
               value: {{ .Values.natsUrl | quote }}
+            {{- end }}
             - name: RUST_LOG
               value: {{ .Values.logLevel | quote }}
           resources:

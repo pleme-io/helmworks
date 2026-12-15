@@ -1,4 +1,4 @@
-{{- if .Values.enabled }}
+{{- if and .Values.enabled (not (.Values.evented).enabled) }}
 {{/*
 Declare this chart's OWNED JetStream stream (BREATHE_EVENTS) via the shared
 pleme-lib template. The broker (pleme-nats, ../nats/ in the GitOps repo) is

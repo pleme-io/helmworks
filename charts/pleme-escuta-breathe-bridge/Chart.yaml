@@ -8,11 +8,11 @@ description: |
   mirrors pleme-breathe's own shape); depends on pleme-lib ONLY for the
   BREATHE_EVENTS JetStream stream declaration (pleme-lib.jetstream).
 type: application
-version: "0.1.2"
+version: "0.2.0"
 appVersion: "0.1.0"
 dependencies:
   - name: pleme-lib
-    version: ">=0.18.0"
+    version: ">=0.67.0"
     repository: "file://../pleme-lib"
 keywords:
   - escuta

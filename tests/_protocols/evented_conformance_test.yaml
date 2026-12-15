@@ -1,6 +1,8 @@
 suite: protocol evented v1 conformance (any implementing chart, every placement)
 templates:
   - templates/protocols.yaml
+values:
+  - protocols-conformance.yaml
 release:
   name: conf
   namespace: conf
@@ -152,7 +154,45 @@ tests:
           of: Job
         documentIndex: 2
 
-  - it: "kubernetes-oci on azure and none: the same contract"
+  - it: "engenho-native, cloud aws: the same contract"
+    set:
+      placement: { runtime: engenho-native, cloud: aws }
+      evented: *evt
+    asserts:
+      - equal:
+          path: data["contract.json"]
+          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
+
+  - it: "engenho-native, cloud azure: the same contract"
+    set:
+      placement: { runtime: engenho-native, cloud: azure }
+      evented: *evt
+    asserts:
+      - equal:
+          path: data["contract.json"]
+          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
+
+  - it: "kubernetes-oci, cloud gcp: the same contract"
+    set:
+      placement: { runtime: kubernetes-oci, cloud: gcp }
+      evented: *evt
+    asserts:
+      - equal:
+          path: data["contract.json"]
+          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
+        documentIndex: 0
+
+  - it: "kubernetes-oci, cloud none: the same contract"
+    set:
+      placement: { runtime: kubernetes-oci }
+      evented: *evt
+    asserts:
+      - equal:
+          path: data["contract.json"]
+          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
+        documentIndex: 0
+
+  - it: "kubernetes-oci, cloud azure: the same contract"
     set:
       placement: { runtime: kubernetes-oci, cloud: azure }
       evented: *evt

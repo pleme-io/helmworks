@@ -1,6 +1,8 @@
 suite: protocol observable v1 conformance (any implementing chart, every placement)
 templates:
   - templates/protocols.yaml
+values:
+  - protocols-conformance.yaml
 release:
   name: conf
   namespace: conf

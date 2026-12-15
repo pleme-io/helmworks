@@ -1,0 +1,8 @@
+evented:
+  streams:
+    BREATHE_EVENTS: null
+  publishes: null
+  bind:
+    kubernetesOci:
+      serverUrl: null
+      init: null
