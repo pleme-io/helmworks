@@ -14,6 +14,11 @@ pub const HOUSE: &[HouseDefault] = &[
     HouseDefault { path: "successfulJobsHistoryLimit", definition: ROOT, value: || json!(1) },
     HouseDefault { path: "failedJobsHistoryLimit", definition: ROOT, value: || json!(3) },
     HouseDefault { path: "restartPolicy", definition: ROOT, value: || json!("OnFailure") },
+    HouseDefault { path: "alerting.tickSeconds", definition: "Alerting", value: || json!(30) },
+    HouseDefault { path: "alerting.silentTicks", definition: "Alerting", value: || json!(3) },
+    HouseDefault { path: "alerting.severity", definition: "Alerting", value: || json!("normal") },
+    HouseDefault { path: "alerting.gapFor", definition: "Alerting", value: || json!("10m") },
+    HouseDefault { path: "alerting.gapWindow", definition: "Alerting", value: || json!("1h") },
 ];
 
 fn leaf(path: &str) -> &str {

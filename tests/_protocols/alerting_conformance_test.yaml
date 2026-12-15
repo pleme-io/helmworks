@@ -1,0 +1,205 @@
+suite: protocol alerting v1 conformance (any implementing chart, every placement)
+templates:
+  - templates/protocols.yaml
+values:
+  - protocols-conformance.yaml
+release:
+  name: conf
+  namespace: conf
+tests:
+  - it: renders nothing while the protocol is off
+    set:
+      placement.runtime: engenho-native
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: refuses alerting without observable, which evaluates its rules
+    set:
+      placement.runtime: engenho-native
+      alerting: { enabled: true, service: conf-svc, witnesses: [{ metric: conf_tick_timestamp_seconds }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "alerting is on but observable is off"
+
+  - it: refuses an empty contract
+    set:
+      placement.runtime: engenho-native
+      observable: { enabled: true, service: conf-svc, metrics: { enabled: false } }
+      alerting: { enabled: true, service: conf-svc }
+    asserts:
+      - failedTemplate:
+          errorPattern: "declares no witness and no counter gap"
+
+  - it: refuses a witness whose metric is not a metric name
+    set:
+      placement.runtime: kubernetes-oci
+      observable: { enabled: true, service: conf-svc, metrics: { enabled: false } }
+      alerting: { enabled: true, service: conf-svc, witnesses: [{ metric: "conf tick" }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "alerting.witnesses\\[0\\].metric \"conf tick\" is not a metric name"
+
+  - it: refuses a counter gap with no out counter
+    set:
+      placement.runtime: kubernetes-oci
+      observable: { enabled: true, service: conf-svc, metrics: { enabled: false } }
+      alerting: { enabled: true, service: conf-svc, counterGaps: [{ in: conf_in_total, out: [] }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "alerting.counterGaps\\[0\\].out needs a counter name"
+
+  - it: refuses two rules of one name
+    set:
+      placement.runtime: kubernetes-oci
+      observable: { enabled: true, service: conf-svc, metrics: { enabled: false } }
+      alerting:
+        enabled: true
+        service: conf-svc
+        witnesses: [{ metric: conf_a_timestamp_seconds, name: ConfDown }]
+        counterGaps: [{ in: conf_in_total, out: conf_out_total, name: ConfDown }]
+    asserts:
+      - failedTemplate:
+          errorPattern: "two rules are named ConfDown"
+
+  - it: refuses two witnesses of one name
+    set:
+      placement.runtime: engenho-native
+      observable: { enabled: true, service: conf-svc, metrics: { enabled: false } }
+      alerting:
+        enabled: true
+        service: conf-svc
+        witnesses: [{ metric: conf_a_timestamp_seconds, name: ConfDown }, { metric: conf_b_timestamp_seconds, name: ConfDown }]
+    asserts:
+      - failedTemplate:
+          errorPattern: "two rules are named ConfDown"
+
+  - it: "engenho-native: the contract, and the rules join observable's rules.yaml at the house defaults"
+    set:
+      placement: { runtime: engenho-native }
+      observable: &obs { enabled: true, service: conf-svc, metrics: { enabled: false } }
+      alerting: &alr
+        enabled: true
+        service: conf-svc
+        witnesses:
+          - metric: conf_tick_timestamp_seconds
+        counterGaps:
+          - in: conf_in_total
+            out: [conf_done_total, conf_dropped_total]
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: data["contract.json"]
+          value: '{"counterGaps":[{"for":"10m","in":["conf_in_total"],"name":"ConfInTotalGap","out":["conf_done_total","conf_dropped_total"],"window":"1h"}],"protocol":"alerting","service":"conf-svc","version":"v1","witnesses":[{"maxAgeSeconds":90,"metric":"conf_tick_timestamp_seconds","name":"ConfTickTimestampSecondsSilent"}]}'
+        documentSelector: { path: metadata.name, value: conf-svc-alerting }
+      - equal:
+          path: data["binding.json"]
+          value: '{"cloud":"none","evaluator":"observable","runtime":"engenho-native"}'
+        documentSelector: { path: metadata.name, value: conf-svc-alerting }
+      - equal:
+          path: metadata.labels["protocols.pleme.io/alerting"]
+          value: v1
+        documentSelector: { path: metadata.name, value: conf-svc-alerting }
+      - matchRegex:
+          path: data["rules.yaml"]
+          pattern: 'expr: \(time\(\) - max\(conf_tick_timestamp_seconds\) > 90\) or absent\(conf_tick_timestamp_seconds\)'
+        documentSelector: { path: metadata.name, value: conf-svc-observable }
+      - matchRegex:
+          path: data["rules.yaml"]
+          pattern: 'alert: ConfInTotalGap'
+        documentSelector: { path: metadata.name, value: conf-svc-observable }
+      - matchRegex:
+          path: data["rules.yaml"]
+          pattern: 'name: conf-svc-alerting'
+        documentSelector: { path: metadata.name, value: conf-svc-observable }
+
+  - it: "engenho-native on each cloud: the same contract"
+    set:
+      placement: { runtime: engenho-native, cloud: aws }
+      observable: *obs
+      alerting: *alr
+    asserts:
+      - equal:
+          path: data["contract.json"]
+          value: '{"counterGaps":[{"for":"10m","in":["conf_in_total"],"name":"ConfInTotalGap","out":["conf_done_total","conf_dropped_total"],"window":"1h"}],"protocol":"alerting","service":"conf-svc","version":"v1","witnesses":[{"maxAgeSeconds":90,"metric":"conf_tick_timestamp_seconds","name":"ConfTickTimestampSecondsSilent"}]}'
+        documentSelector: { path: metadata.name, value: conf-svc-alerting }
+
+  - it: "kubernetes-oci: the same contract, and the rules reach the rule object"
+    set:
+      placement: { runtime: kubernetes-oci, cloud: gcp }
+      observable: *obs
+      alerting: *alr
+    asserts:
+      - equal:
+          path: data["contract.json"]
+          value: '{"counterGaps":[{"for":"10m","in":["conf_in_total"],"name":"ConfInTotalGap","out":["conf_done_total","conf_dropped_total"],"window":"1h"}],"protocol":"alerting","service":"conf-svc","version":"v1","witnesses":[{"maxAgeSeconds":90,"metric":"conf_tick_timestamp_seconds","name":"ConfTickTimestampSecondsSilent"}]}'
+        documentSelector: { path: metadata.name, value: conf-svc-alerting }
+      - equal:
+          path: data["binding.json"]
+          value: '{"cloud":"gcp","evaluator":"observable","runtime":"kubernetes-oci"}'
+        documentSelector: { path: metadata.name, value: conf-svc-alerting }
+      - contains:
+          path: spec.groups
+          content:
+            name: conf-svc-alerting
+            rules:
+              - alert: ConfTickTimestampSecondsSilent
+                expr: (time() - max(conf_tick_timestamp_seconds) > 90) or absent(conf_tick_timestamp_seconds)
+                for: 0m
+                labels: { severity: normal }
+                annotations: { summary: "conf_tick_timestamp_seconds has not advanced for 90s: conf-svc is silent" }
+              - alert: ConfInTotalGap
+                expr: (sum(increase(conf_in_total[1h])) or vector(0)) - (sum(increase(conf_done_total[1h])) or vector(0)) - (sum(increase(conf_dropped_total[1h])) or vector(0)) > 0
+                for: 10m
+                labels: { severity: normal }
+                annotations: { summary: "conf_in_total over 1h exceeds conf_done_total + conf_dropped_total for 10m: what came in did not come out" }
+        documentSelector: { path: kind, value: VMRule }
+
+  - it: "a declared tick, age, window, hold, name and severity win over the house defaults"
+    set:
+      placement: { runtime: kubernetes-oci }
+      observable: *obs
+      alerting:
+        enabled: true
+        service: conf-svc
+        tickSeconds: 60
+        severity: page
+        witnesses:
+          - metric: conf_a_timestamp_seconds
+          - metric: conf_b_timestamp_seconds
+            maxAgeSeconds: 7200
+            name: ConfBStalled
+            severity: normal
+        counterGaps:
+          - in: conf_in_total
+            out: conf_out_total
+            window: 6h
+            for: 2h
+            name: ConfStreamGap
+    asserts:
+      - equal:
+          path: data["contract.json"]
+          value: '{"counterGaps":[{"for":"2h","in":["conf_in_total"],"name":"ConfStreamGap","out":["conf_out_total"],"window":"6h"}],"protocol":"alerting","service":"conf-svc","version":"v1","witnesses":[{"maxAgeSeconds":180,"metric":"conf_a_timestamp_seconds","name":"ConfATimestampSecondsSilent"},{"maxAgeSeconds":7200,"metric":"conf_b_timestamp_seconds","name":"ConfBStalled"}]}'
+        documentSelector: { path: metadata.name, value: conf-svc-alerting }
+      - contains:
+          path: spec.groups
+          content:
+            name: conf-svc-alerting
+            rules:
+              - alert: ConfATimestampSecondsSilent
+                expr: (time() - max(conf_a_timestamp_seconds) > 180) or absent(conf_a_timestamp_seconds)
+                for: 0m
+                labels: { severity: page }
+                annotations: { summary: "conf_a_timestamp_seconds has not advanced for 180s: conf-svc is silent" }
+              - alert: ConfBStalled
+                expr: (time() - max(conf_b_timestamp_seconds) > 7200) or absent(conf_b_timestamp_seconds)
+                for: 0m
+                labels: { severity: normal }
+                annotations: { summary: "conf_b_timestamp_seconds has not advanced for 7200s: conf-svc is silent" }
+              - alert: ConfStreamGap
+                expr: (sum(increase(conf_in_total[6h])) or vector(0)) - (sum(increase(conf_out_total[6h])) or vector(0)) > 0
+                for: 2h
+                labels: { severity: page }
+                annotations: { summary: "conf_in_total over 6h exceeds conf_out_total for 2h: what came in did not come out" }
+        documentSelector: { path: kind, value: VMRule }

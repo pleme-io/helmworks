@@ -120,6 +120,7 @@ pub struct PlemeLibValues {
     pub placement: Option<crate::protocols::Placement>,
     pub observable: Option<crate::protocols::Observable>,
     pub evented: Option<crate::protocols::Evented>,
+    pub alerting: Option<crate::protocols::Alerting>,
     pub queue_worker: Option<Value>,
     pub resilience: Option<Value>,
     pub respiro: Option<Value>,
@@ -664,7 +665,7 @@ mod tests {
     #[test]
     fn each_protocol_closes_and_binds_once_per_runtime() {
         let v = schema();
-        for name in ["Observable", "ObservableBind", "ObservableMetrics", "Evented", "EventedBind", "Stream", "Consumer"] {
+        for name in ["Observable", "ObservableBind", "ObservableMetrics", "Evented", "EventedBind", "Stream", "Consumer", "Alerting", "Witness", "CounterGap"] {
             assert_eq!(v["definitions"][name]["additionalProperties"], Value::Bool(false), "{name}");
         }
         for bind in ["ObservableBind", "EventedBind"] {

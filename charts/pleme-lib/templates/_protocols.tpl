@@ -76,6 +76,9 @@ data:
 {{- $traces := $o.traces | default dict -}}
 {{- $tracesOn := and (hasKey $traces "enabled") $traces.enabled -}}
 {{- $rules := $o.rules | default list -}}
+{{- if (.Values.alerting).enabled -}}
+{{- $rules = append $rules (include "pleme-lib.protocol.alerting.resolved.v1" . | fromJson).group -}}
+{{- end -}}
 {{- $ruleNames := list -}}
 {{- range $g := $rules -}}
 {{- if or (not $g.name) (not $g.rules) -}}
@@ -279,5 +282,113 @@ data:
 {{- if (.Values.evented).enabled -}}
 {{- $r := include "pleme-lib.protocol.evented.resolved.v1" . | fromJson -}}
 {{- toYaml (list (dict "name" "NATS_URL" "value" $r.binding.serverUrl)) -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "pleme-lib.protocol.counters.v1" -}}
+{{- $c := .counters -}}
+{{- if kindIs "string" $c -}}
+{{- $c = list $c -}}
+{{- end -}}
+{{- if or (not (kindIs "slice" $c)) (empty $c) -}}
+{{- fail (printf "%s needs a counter name or a list of them" .where) -}}
+{{- end -}}
+{{- range $n := $c -}}
+{{- if not (regexMatch "^[a-zA-Z_:][a-zA-Z0-9_:]*$" (toString $n)) -}}
+{{- fail (printf "%s: %q is not a metric name" $.where (toString $n)) -}}
+{{- end -}}
+{{- end -}}
+{{- toJson $c -}}
+{{- end -}}
+
+{{- define "pleme-lib.protocol.alerting.resolved.v1" -}}
+{{- $a := .Values.alerting | default dict -}}
+{{- $d := include "pleme-lib.defaults.v1" . | fromJson -}}
+{{- $pl := include "pleme-lib.protocol.placement.v1" . | fromJson -}}
+{{- if not (.Values.observable).enabled -}}
+{{- fail "alerting is on but observable is off: alerting's rules are evaluated through observable's binding, so turn observable on" -}}
+{{- end -}}
+{{- $service := $a.service | default (include "pleme-lib.fullname" .) -}}
+{{- if not (regexMatch "^[a-z0-9]([a-z0-9-]{0,50}[a-z0-9])?$" $service) -}}
+{{- fail (printf "alerting.service %q must be a DNS label of at most 52 characters" $service) -}}
+{{- end -}}
+{{- $tick := int (ternary (index $d "alerting.tickSeconds") $a.tickSeconds (kindIs "invalid" $a.tickSeconds)) -}}
+{{- $ticks := int (ternary (index $d "alerting.silentTicks") $a.silentTicks (kindIs "invalid" $a.silentTicks)) -}}
+{{- if or (lt $tick 1) (lt $ticks 1) -}}
+{{- fail "alerting.tickSeconds and alerting.silentTicks must be at least 1" -}}
+{{- end -}}
+{{- $severity := $a.severity | default (index $d "alerting.severity") -}}
+{{- $gapFor := $a.gapFor | default (index $d "alerting.gapFor") -}}
+{{- $gapWindow := $a.gapWindow | default (index $d "alerting.gapWindow") -}}
+{{- $witnesses := $a.witnesses | default list -}}
+{{- $gaps := $a.counterGaps | default list -}}
+{{- if and (empty $witnesses) (empty $gaps) -}}
+{{- fail "alerting is on but declares no witness and no counter gap: an empty contract promises nothing" -}}
+{{- end -}}
+{{- $rules := list -}}
+{{- $names := dict -}}
+{{- $cw := list -}}
+{{- range $i, $w := $witnesses -}}
+{{- $m := toString $w.metric -}}
+{{- if not (regexMatch "^[a-zA-Z_:][a-zA-Z0-9_:]*$" $m) -}}
+{{- fail (printf "alerting.witnesses[%d].metric %q is not a metric name" $i $m) -}}
+{{- end -}}
+{{- $age := mul $tick $ticks -}}
+{{- if not (kindIs "invalid" $w.maxAgeSeconds) -}}
+{{- $age = int $w.maxAgeSeconds -}}
+{{- end -}}
+{{- if lt (int $age) 1 -}}
+{{- fail (printf "alerting.witnesses[%d].maxAgeSeconds must be at least 1" $i) -}}
+{{- end -}}
+{{- $name := $w.name | default (printf "%sSilent" (camelcase $m)) -}}
+{{- if hasKey $names $name -}}
+{{- fail (printf "alerting: two rules are named %s" $name) -}}
+{{- end -}}
+{{- $_ := set $names $name true -}}
+{{- $expr := printf "(time() - max(%s) > %d) or absent(%s)" $m (int $age) $m -}}
+{{- $summary := $w.summary | default (printf "%s has not advanced for %ds: %s is silent" $m (int $age) $service) -}}
+{{- $rules = append $rules (dict "alert" $name "expr" $expr "for" "0m" "labels" (dict "severity" ($w.severity | default $severity)) "annotations" (dict "summary" $summary)) -}}
+{{- $cw = append $cw (dict "name" $name "metric" $m "maxAgeSeconds" (int $age)) -}}
+{{- end -}}
+{{- $cg := list -}}
+{{- range $i, $g := $gaps -}}
+{{- $where := printf "alerting.counterGaps[%d]" $i -}}
+{{- $in := include "pleme-lib.protocol.counters.v1" (dict "where" (printf "%s.in" $where) "counters" (index $g "in")) | fromJsonArray -}}
+{{- $out := include "pleme-lib.protocol.counters.v1" (dict "where" (printf "%s.out" $where) "counters" $g.out) | fromJsonArray -}}
+{{- $window := $g.window | default $gapWindow -}}
+{{- $for := index $g "for" | default $gapFor -}}
+{{- range $dur := list $window $for -}}
+{{- if not (regexMatch "^[0-9]+(s|m|h|d)$" (toString $dur)) -}}
+{{- fail (printf "%s: %q is not a duration like 10m" $where (toString $dur)) -}}
+{{- end -}}
+{{- end -}}
+{{- $terms := list -}}
+{{- range $c := $in -}}
+{{- $terms = append $terms (printf "(sum(increase(%s[%s])) or vector(0))" $c $window) -}}
+{{- end -}}
+{{- $expr := join " + " $terms -}}
+{{- range $c := $out -}}
+{{- $expr = printf "%s - (sum(increase(%s[%s])) or vector(0))" $expr $c $window -}}
+{{- end -}}
+{{- $expr = printf "%s > 0" $expr -}}
+{{- $name := $g.name | default (printf "%sGap" (camelcase (first $in))) -}}
+{{- if hasKey $names $name -}}
+{{- fail (printf "alerting: two rules are named %s" $name) -}}
+{{- end -}}
+{{- $_ := set $names $name true -}}
+{{- $summary := $g.summary | default (printf "%s over %s exceeds %s for %s: what came in did not come out" (join " + " $in) $window (join " + " $out) $for) -}}
+{{- $rules = append $rules (dict "alert" $name "expr" $expr "for" $for "labels" (dict "severity" ($g.severity | default $severity)) "annotations" (dict "summary" $summary)) -}}
+{{- $cg = append $cg (dict "name" $name "in" $in "out" $out "window" $window "for" $for) -}}
+{{- end -}}
+{{- $contract := dict "protocol" "alerting" "version" "v1" "service" $service "witnesses" $cw "counterGaps" $cg -}}
+{{- $binding := dict "runtime" $pl.runtime "cloud" $pl.cloud "evaluator" "observable" -}}
+{{- toJson (dict "placement" $pl "service" $service "contract" $contract "binding" $binding "group" (dict "name" (printf "%s-alerting" $service) "rules" $rules)) -}}
+{{- end -}}
+
+{{- define "pleme-lib.protocol.alerting.v1" -}}
+{{- if (.Values.alerting).enabled -}}
+{{- $r := include "pleme-lib.protocol.alerting.resolved.v1" . | fromJson }}
+---
+{{ include "pleme-lib.protocol.contract.v1" (dict "root" . "service" $r.service "protocol" "alerting" "placement" $r.placement "contract" $r.contract "binding" $r.binding) }}
 {{- end -}}
 {{- end -}}

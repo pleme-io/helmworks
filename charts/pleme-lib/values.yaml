@@ -512,6 +512,16 @@ successfulJobsHistoryLimit: 1
 failedJobsHistoryLimit: 3
 restartPolicy: OnFailure
 
+alerting:
+  enabled: false
+  tickSeconds: 30
+  silentTicks: 3
+  severity: normal
+  gapFor: 10m
+  gapWindow: 1h
+  witnesses: []
+  counterGaps: []
+
 # -- Additional labels for all resources
 additionalLabels: {}
 

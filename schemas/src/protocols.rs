@@ -231,3 +231,63 @@ pub struct EventedKubernetes {
     #[schemars(description = "pleme-lib.jetstream's jetstreamInit: the init Job's image, wait and hook phase.")]
     pub init: Option<BTreeMap<String, Value>>,
 }
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(description = "Protocol alerting v1: silence is an alert. A witness fires when a timestamp metric stops advancing; a counter gap fires when what came in did not come out. The rules join observable's rule set, so observable must be on.")]
+pub struct Alerting {
+    pub enabled: Option<bool>,
+    #[schemars(regex(pattern = "^$|^[a-z0-9]([a-z0-9-]{0,50}[a-z0-9])?$"))]
+    pub service: Option<String>,
+    #[schemars(range(min = 1), description = "The workload's tick: how often it advances its witness metrics.")]
+    pub tick_seconds: Option<u32>,
+    #[schemars(range(min = 1), description = "Ticks of silence before a witness fires, when it names no maxAgeSeconds.")]
+    pub silent_ticks: Option<u32>,
+    #[schemars(description = "The severity label every rule carries unless it names its own.")]
+    pub severity: Option<String>,
+    #[schemars(regex(pattern = "^[0-9]+(s|m|h|d)$"), description = "How long a counter gap holds before it fires, when it names no for.")]
+    pub gap_for: Option<String>,
+    #[schemars(regex(pattern = "^[0-9]+(s|m|h|d)$"), description = "The increase window of a counter gap that names none.")]
+    pub gap_window: Option<String>,
+    pub witnesses: Option<Vec<Witness>>,
+    pub counter_gaps: Option<Vec<CounterGap>>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Witness {
+    #[schemars(regex(pattern = "^[a-zA-Z_:][a-zA-Z0-9_:]*$"), description = "A gauge holding a unix timestamp in seconds the workload advances on each tick.")]
+    pub metric: String,
+    #[schemars(range(min = 1), description = "Seconds since the last advance before the witness fires. Unset: tickSeconds times silentTicks.")]
+    pub max_age_seconds: Option<u32>,
+    #[schemars(regex(pattern = "^[A-Z][A-Za-z0-9]*$"), description = "The alert name. Unset: the metric in CamelCase plus Silent.")]
+    pub name: Option<String>,
+    pub severity: Option<String>,
+    pub summary: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum Counters {
+    One(String),
+    Many(Vec<String>),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct CounterGap {
+    #[serde(rename = "in")]
+    #[schemars(description = "The counter (or counters, summed) of what came in.")]
+    pub input: Counters,
+    #[schemars(description = "The counter (or counters, each subtracted) of what came out.")]
+    pub out: Counters,
+    #[serde(rename = "for")]
+    #[schemars(regex(pattern = "^[0-9]+(s|m|h|d)$"), description = "How long the gap holds before the alert fires.")]
+    pub hold: Option<String>,
+    #[schemars(regex(pattern = "^[0-9]+(s|m|h|d)$"), description = "The increase window both sides are counted over.")]
+    pub window: Option<String>,
+    #[schemars(regex(pattern = "^[A-Z][A-Za-z0-9]*$"), description = "The alert name. Unset: the first in counter in CamelCase plus Gap.")]
+    pub name: Option<String>,
+    pub severity: Option<String>,
+    pub summary: Option<String>,
+}
