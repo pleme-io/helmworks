@@ -235,9 +235,9 @@ spec:
 {{- define "pleme-lib.job.spec.v1" -}}
 {{- $kind := .kind -}}
 {{- with .ctx -}}
-{{- with .Values.activeDeadlineSeconds }}
+{{- with .Values.activeDeadlineSeconds -}}
 activeDeadlineSeconds: {{ . }}
-{{- end }}
+{{ end -}}
 backoffLimit: {{ include "pleme-lib.workload.default.v1" (dict "ctx" . "key" "backoffLimit") }}
 {{- with .Values.completions }}
 completions: {{ . }}
