@@ -138,6 +138,19 @@ pub struct Evented {
     pub publishes: Option<Vec<String>>,
     #[schemars(description = "Subjects the workload reads.")]
     pub subscribes: Option<Vec<String>>,
+    #[schemars(description = "Key-value buckets, by name: the program's state (one bucket per program, the stream keeps the history).")]
+    pub kv: Option<BTreeMap<String, KvBucket>>,
+    #[schemars(description = "Object store buckets, by name: payloads too large for an envelope, passed by reference.")]
+    pub objects: Option<BTreeMap<String, ObjectBucket>>,
+    pub dead_letter: Option<DeadLetter>,
+    #[schemars(description = "Request subjects the workload answers, in a queue group.")]
+    pub serves: Option<Vec<Serve>>,
+    #[schemars(description = "Request subjects the workload calls and how long each call waits.")]
+    pub calls: Option<Vec<Call>>,
+    #[schemars(range(min = 1, max = 64), description = "Values kept per key in a bucket that names no history.")]
+    pub kv_history: Option<u32>,
+    #[schemars(regex(pattern = "^[0-9]+(ms|s|m)$"), description = "How long a call that names no timeout waits for its reply.")]
+    pub call_timeout: Option<String>,
     pub bind: Option<EventedBind>,
 }
 
@@ -162,6 +175,7 @@ pub struct Stream {
     pub allow_direct: Option<bool>,
     pub discard_new_per_subject: Option<bool>,
     pub compression: Option<String>,
+    pub allow_rollup_hdrs: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
@@ -334,4 +348,57 @@ pub struct SecretNodeBind {
 pub struct SecretOciBind {
     #[schemars(description = "external-secret: one ExternalSecret per reference, mounted read-only at its path.")]
     pub binding: Option<OciSecretBinding>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(description = "A JetStream key-value bucket: the stream KV_<name> on subjects $KV.<name>.>, created by the same executor as the streams.")]
+pub struct KvBucket {
+    #[schemars(range(min = 1, max = 64), description = "Values kept per key. Unset: evented.kvHistory.")]
+    pub history: Option<u32>,
+    #[schemars(regex(pattern = "^$|^[0-9]+(ms|s|m|h)$"), description = "How long a value lives. Unset or 0s: forever.")]
+    pub ttl: Option<String>,
+    pub max_bytes: Option<String>,
+    pub storage: Option<Storage>,
+    #[schemars(range(min = 1, max = 5))]
+    pub replicas: Option<u32>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(description = "A JetStream object store bucket: the stream OBJ_<name> on subjects $O.<name>.C.> and $O.<name>.M.>, for payloads too large for an envelope.")]
+pub struct ObjectBucket {
+    #[schemars(regex(pattern = "^$|^[0-9]+(ms|s|m|h)$"))]
+    pub ttl: Option<String>,
+    pub max_bytes: Option<String>,
+    pub storage: Option<Storage>,
+    #[schemars(range(min = 1, max = 5))]
+    pub replicas: Option<u32>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(description = "A message a durable cannot finish becomes a dead row: the republisher reads each durable's max-deliveries advisory and publishes on subject.max_deliver.")]
+pub struct DeadLetter {
+    pub enabled: Option<bool>,
+    #[schemars(description = "The dead-row subject prefix. Unset: <service>.dead.")]
+    pub subject: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Serve {
+    #[schemars(length(min = 1), description = "The request subject the workload answers.")]
+    pub subject: String,
+    #[schemars(regex(pattern = "^$|^[A-Za-z0-9_-]+$"), description = "The queue group that shares the requests. Unset: the service.")]
+    pub queue_group: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Call {
+    #[schemars(length(min = 1), description = "The request subject the workload calls.")]
+    pub subject: String,
+    #[schemars(regex(pattern = "^[0-9]+(ms|s|m)$"), description = "How long a call waits for its reply. Unset: evented.callTimeout.")]
+    pub timeout: Option<String>,
 }

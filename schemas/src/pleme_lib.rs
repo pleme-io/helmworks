@@ -666,7 +666,7 @@ mod tests {
     #[test]
     fn each_protocol_closes_and_binds_once_per_runtime() {
         let v = schema();
-        for name in ["Observable", "ObservableBind", "ObservableMetrics", "Evented", "EventedBind", "Stream", "Consumer", "Alerting", "Witness", "CounterGap", "SecretConsuming", "SecretConsumingBind", "SecretNodeBind", "SecretOciBind"] {
+        for name in ["Observable", "ObservableBind", "ObservableMetrics", "Evented", "EventedBind", "Stream", "Consumer", "Alerting", "Witness", "CounterGap", "SecretConsuming", "SecretConsumingBind", "SecretNodeBind", "SecretOciBind", "KvBucket", "ObjectBucket", "DeadLetter", "Serve", "Call"] {
             assert_eq!(v["definitions"][name]["additionalProperties"], Value::Bool(false), "{name}");
         }
         for bind in ["ObservableBind", "EventedBind", "SecretConsumingBind"] {

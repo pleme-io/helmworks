@@ -100,7 +100,7 @@ tests:
           value: v1
       - equal:
           path: data["contract.json"]
-          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
+          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"deadLetter":{"advisories":["$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.CONF.conf-reader"],"subject":"conf-svc.dead.max_deliver"},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
       - equal:
           path: data["binding.json"]
           value: '{"cloud":"none","executor":"node","runtime":"engenho-native","serverUrl":"nats://127.0.0.1:4222"}'
@@ -118,7 +118,7 @@ tests:
     asserts:
       - equal:
           path: data["contract.json"]
-          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
+          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"deadLetter":{"advisories":["$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.CONF.conf-reader"],"subject":"conf-svc.dead.max_deliver"},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
       - equal:
           path: metadata.labels["protocols.pleme.io/cloud"]
           value: gcp
@@ -130,7 +130,7 @@ tests:
     asserts:
       - equal:
           path: data["contract.json"]
-          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
+          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"deadLetter":{"advisories":["$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.CONF.conf-reader"],"subject":"conf-svc.dead.max_deliver"},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
         documentIndex: 0
       - equal:
           path: data["binding.json"]
@@ -161,7 +161,7 @@ tests:
     asserts:
       - equal:
           path: data["contract.json"]
-          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
+          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"deadLetter":{"advisories":["$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.CONF.conf-reader"],"subject":"conf-svc.dead.max_deliver"},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
 
   - it: "engenho-native, cloud azure: the same contract"
     set:
@@ -170,7 +170,7 @@ tests:
     asserts:
       - equal:
           path: data["contract.json"]
-          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
+          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"deadLetter":{"advisories":["$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.CONF.conf-reader"],"subject":"conf-svc.dead.max_deliver"},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
 
   - it: "kubernetes-oci, cloud gcp: the same contract"
     set:
@@ -179,7 +179,7 @@ tests:
     asserts:
       - equal:
           path: data["contract.json"]
-          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
+          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"deadLetter":{"advisories":["$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.CONF.conf-reader"],"subject":"conf-svc.dead.max_deliver"},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
         documentIndex: 0
 
   - it: "kubernetes-oci, cloud none: the same contract"
@@ -189,7 +189,7 @@ tests:
     asserts:
       - equal:
           path: data["contract.json"]
-          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
+          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"deadLetter":{"advisories":["$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.CONF.conf-reader"],"subject":"conf-svc.dead.max_deliver"},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
         documentIndex: 0
 
   - it: "kubernetes-oci, cloud azure: the same contract"
@@ -199,7 +199,7 @@ tests:
     asserts:
       - equal:
           path: data["contract.json"]
-          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
+          value: '{"consumers":{"CONF":{"conf-reader":{"ackWait":"30s","filterSubject":"conf.events.>","maxAckPending":1}}},"deadLetter":{"advisories":["$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.CONF.conf-reader"],"subject":"conf-svc.dead.max_deliver"},"protocol":"evented","publishes":["conf.events.created"],"service":"conf-svc","streams":{"CONF":{"duplicateWindow":"2m","maxAge":"24h","maxBytes":"64MB","retention":"limits","storage":"file","subjects":["conf.>"]}},"subscribes":["conf.events.>"],"version":"v1"}'
         documentIndex: 0
 
   - it: "a publish-only contract renders no stream executor on either runtime"
@@ -212,3 +212,113 @@ tests:
       - equal:
           path: data["binding.json"]
           value: '{"cloud":"none","executor":"init-job","runtime":"kubernetes-oci","serverUrl":"nats://nats:4222"}'
+
+  - it: "buckets, served and called subjects: one contract on both runtimes, house defaults"
+    set:
+      placement: { runtime: engenho-native }
+      evented: &kvo
+        enabled: true
+        service: conf-svc
+        kv:
+          conf-state: {}
+          conf-cache: { history: 5, ttl: 1h }
+        objects:
+          conf-blobs: { ttl: 24h }
+        serves: [{ subject: conf.rpc.get }]
+        calls: [{ subject: other.rpc.put }, { subject: other.rpc.slow, timeout: 2m }]
+        bind:
+          engenhoNative: { serverUrl: "nats://127.0.0.1:4222" }
+          kubernetesOci: { serverUrl: "nats://nats-pleme-nats.nats.svc:4222" }
+    asserts:
+      - equal:
+          path: data["contract.json"]
+          value: '{"calls":[{"subject":"other.rpc.put","timeout":"30s"},{"subject":"other.rpc.slow","timeout":"2m"}],"consumers":{},"kv":{"conf-cache":{"history":5,"ttl":"1h"},"conf-state":{"history":1,"ttl":"0s"}},"objects":{"conf-blobs":{"ttl":"24h"}},"protocol":"evented","publishes":[],"serves":[{"queueGroup":"conf-svc","subject":"conf.rpc.get"}],"service":"conf-svc","streams":{},"subscribes":[],"version":"v1"}'
+      - matchRegex:
+          path: data["stream-KV_conf-state.json"]
+          pattern: '"max_msgs_per_subject": 1,'
+      - matchRegex:
+          path: data["stream-KV_conf-state.json"]
+          pattern: '"allow_rollup_hdrs": true,'
+      - matchRegex:
+          path: data["stream-KV_conf-cache.json"]
+          pattern: '"max_msgs_per_subject": 5,'
+      - matchRegex:
+          path: data["stream-OBJ_conf-blobs.json"]
+          pattern: '"\$O.conf-blobs.C.(>|\\u003e)","\$O.conf-blobs.M.(>|\\u003e)"'
+
+  - it: "kubernetes-oci: the same bucket contract, the buckets in the init job's specs"
+    set:
+      placement: { runtime: kubernetes-oci }
+      evented: *kvo
+    asserts:
+      - equal:
+          path: data["contract.json"]
+          value: '{"calls":[{"subject":"other.rpc.put","timeout":"30s"},{"subject":"other.rpc.slow","timeout":"2m"}],"consumers":{},"kv":{"conf-cache":{"history":5,"ttl":"1h"},"conf-state":{"history":1,"ttl":"0s"}},"objects":{"conf-blobs":{"ttl":"24h"}},"protocol":"evented","publishes":[],"serves":[{"queueGroup":"conf-svc","subject":"conf.rpc.get"}],"service":"conf-svc","streams":{},"subscribes":[],"version":"v1"}'
+        documentIndex: 0
+      - matchRegex:
+          path: data["stream-KV_conf-state.json"]
+          pattern: '"\$KV.conf-state.(>|\\u003e)"'
+        documentIndex: 1
+
+  - it: "a declared history, call timeout and dead-letter subject win; deadLetter off drops it"
+    set:
+      placement: { runtime: engenho-native }
+      evented:
+        enabled: true
+        service: conf-svc
+        kvHistory: 3
+        callTimeout: 5s
+        kv: { conf-state: {} }
+        calls: [{ subject: other.rpc.put }]
+        streams: { CONF: { subjects: [conf.>] } }
+        consumers: { CONF: { conf-reader: { filterSubject: conf.> } } }
+        deadLetter: { subject: conf.graveyard }
+        bind: { engenhoNative: { serverUrl: "nats://127.0.0.1:4222" } }
+    asserts:
+      - matchRegex:
+          path: data["contract.json"]
+          pattern: '"calls":\[\{"subject":"other.rpc.put","timeout":"5s"\}\]'
+      - matchRegex:
+          path: data["contract.json"]
+          pattern: '"deadLetter":\{"advisories":\["\$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.CONF.conf-reader"\],"subject":"conf.graveyard.max_deliver"\}'
+      - matchRegex:
+          path: data["contract.json"]
+          pattern: '"conf-state":\{"history":3,'
+
+  - it: "deadLetter off: no dead-letter entry in the contract"
+    set:
+      placement: { runtime: engenho-native }
+      evented:
+        enabled: true
+        service: conf-svc
+        streams: { CONF: { subjects: [conf.>] } }
+        consumers: { CONF: { conf-reader: { filterSubject: conf.> } } }
+        deadLetter: { enabled: false }
+        bind: { engenhoNative: { serverUrl: "nats://127.0.0.1:4222" } }
+    asserts:
+      - notMatchRegex:
+          path: data["contract.json"]
+          pattern: 'deadLetter'
+
+  - it: refuses a history outside 1..64
+    set:
+      placement: { runtime: engenho-native }
+      evented: { enabled: true, service: conf-svc, kv: { conf-state: { history: 65 } }, bind: { engenhoNative: { serverUrl: "nats://127.0.0.1:4222" } } }
+    asserts:
+      - failedTemplate: {}
+
+  - it: refuses a stream that shadows a bucket's stream
+    set:
+      placement: { runtime: engenho-native }
+      evented: { enabled: true, service: conf-svc, kv: { state: {} }, streams: { KV_state: { subjects: [x.>] } }, bind: { engenhoNative: { serverUrl: "nats://127.0.0.1:4222" } } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "evented.streams.KV_state is also the stream of a declared bucket"
+
+  - it: refuses a served subject that is not a subject
+    set:
+      placement: { runtime: engenho-native }
+      evented: { enabled: true, service: conf-svc, serves: [{ subject: "a.>.b" }], bind: { engenhoNative: { serverUrl: "nats://127.0.0.1:4222" } } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "evented.serves\\[0\\].subject"

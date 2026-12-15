@@ -215,8 +215,8 @@ data:
 {{- $consumers := $e.consumers | default dict -}}
 {{- $publishes := $e.publishes | default list -}}
 {{- $subscribes := $e.subscribes | default list -}}
-{{- if and (empty $streams) (empty $consumers) (empty $publishes) (empty $subscribes) -}}
-{{- fail "evented is on but declares no stream, consumer, publish or subscribe subject: an empty contract promises nothing" -}}
+{{- if and (empty $streams) (empty $consumers) (empty $publishes) (empty $subscribes) (empty $e.kv) (empty $e.objects) (empty $e.serves) (empty $e.calls) -}}
+{{- fail "evented is on but declares no stream, consumer, publish or subscribe subject, bucket, served or called subject: an empty contract promises nothing" -}}
 {{- end -}}
 {{- range $name, $s := $streams -}}
 {{- range $subject := $s.subjects | default list -}}
@@ -232,6 +232,61 @@ data:
 {{- range $subject := $subscribes -}}
 {{- include "pleme-lib.protocol.subject.v1" (dict "where" "evented.subscribes" "subject" $subject) -}}
 {{- end -}}
+{{- $d := include "pleme-lib.defaults.v1" . | fromJson -}}
+{{- $kv := $e.kv | default dict -}}
+{{- $objects := $e.objects | default dict -}}
+{{- $serves := $e.serves | default list -}}
+{{- $calls := $e.calls | default list -}}
+{{- $derived := dict -}}
+{{- $kvOut := dict -}}
+{{- range $name, $k := $kv -}}
+{{- if not (regexMatch "^[A-Za-z0-9_-]+$" $name) -}}
+{{- fail (printf "evented.kv.%s: a bucket name takes letters, digits, - and _" $name) -}}
+{{- end -}}
+{{- $k = $k | default dict -}}
+{{- $history := int (ternary (ternary (index $d "evented.kvHistory") $e.kvHistory (kindIs "invalid" $e.kvHistory)) $k.history (kindIs "invalid" $k.history)) -}}
+{{- if or (lt $history 1) (gt $history 64) -}}
+{{- fail (printf "evented.kv.%s.history %d is outside 1..64" $name $history) -}}
+{{- end -}}
+{{- $ttl := $k.ttl | default "0s" -}}
+{{- $_ := set $kvOut $name (dict "history" $history "ttl" $ttl) -}}
+{{- $spec := dict "subjects" (list (printf "$KV.%s.>" $name)) "retention" "limits" "storage" ($k.storage | default "file") "maxMsgsPerSubject" $history "maxAge" $ttl "duplicateWindow" "2m" "discard" "new" "denyDelete" true "allowDirect" true "allowRollupHdrs" true -}}
+{{- with $k.replicas }}{{- $_ := set $spec "replicas" . -}}{{- end -}}
+{{- with $k.maxBytes }}{{- $_ := set $spec "maxBytes" . -}}{{- end -}}
+{{- $_ := set $derived (printf "KV_%s" $name) $spec -}}
+{{- end -}}
+{{- $objOut := dict -}}
+{{- range $name, $o := $objects -}}
+{{- if not (regexMatch "^[A-Za-z0-9_-]+$" $name) -}}
+{{- fail (printf "evented.objects.%s: a bucket name takes letters, digits, - and _" $name) -}}
+{{- end -}}
+{{- $o = $o | default dict -}}
+{{- $ttl := $o.ttl | default "0s" -}}
+{{- $_ := set $objOut $name (dict "ttl" $ttl) -}}
+{{- $spec := dict "subjects" (list (printf "$O.%s.C.>" $name) (printf "$O.%s.M.>" $name)) "retention" "limits" "storage" ($o.storage | default "file") "maxAge" $ttl "duplicateWindow" "2m" "discard" "new" "allowDirect" true "allowRollupHdrs" true -}}
+{{- with $o.replicas }}{{- $_ := set $spec "replicas" . -}}{{- end -}}
+{{- with $o.maxBytes }}{{- $_ := set $spec "maxBytes" . -}}{{- end -}}
+{{- $_ := set $derived (printf "OBJ_%s" $name) $spec -}}
+{{- end -}}
+{{- range $name, $_ := $derived -}}
+{{- if hasKey $streams $name -}}
+{{- fail (printf "evented.streams.%s is also the stream of a declared bucket" $name) -}}
+{{- end -}}
+{{- end -}}
+{{- $servesOut := list -}}
+{{- range $i, $s := $serves -}}
+{{- include "pleme-lib.protocol.subject.v1" (dict "where" (printf "evented.serves[%d].subject" $i) "subject" $s.subject) -}}
+{{- $servesOut = append $servesOut (dict "subject" $s.subject "queueGroup" ($s.queueGroup | default $service)) -}}
+{{- end -}}
+{{- $callsOut := list -}}
+{{- range $i, $c := $calls -}}
+{{- include "pleme-lib.protocol.subject.v1" (dict "where" (printf "evented.calls[%d].subject" $i) "subject" $c.subject) -}}
+{{- $t := $c.timeout | default $e.callTimeout | default (index $d "evented.callTimeout") -}}
+{{- if not (regexMatch "^[0-9]+(ms|s|m)$" (toString $t)) -}}
+{{- fail (printf "evented.calls[%d].timeout %q is not a duration like 30s" $i (toString $t)) -}}
+{{- end -}}
+{{- $callsOut = append $callsOut (dict "subject" $c.subject "timeout" $t) -}}
+{{- end -}}
 {{- $b := include "pleme-lib.protocol.bind.v1" (dict "runtime" $pl.runtime "bind" $e.bind) | fromJson -}}
 {{- $key := ternary "engenhoNative" "kubernetesOci" (eq $pl.runtime "engenho-native") -}}
 {{- if not (regexMatch "^(nats|tls)://[^ ]+$" ($b.serverUrl | default "")) -}}
@@ -245,15 +300,30 @@ data:
 {{- end -}}
 {{- end -}}
 {{- $contract := dict "protocol" "evented" "version" "v1" "service" $service "streams" $streams "consumers" $consumers "publishes" $publishes "subscribes" $subscribes -}}
+{{- with $kvOut }}{{- $_ := set $contract "kv" . -}}{{- end -}}
+{{- with $objOut }}{{- $_ := set $contract "objects" . -}}{{- end -}}
+{{- with $servesOut }}{{- $_ := set $contract "serves" . -}}{{- end -}}
+{{- with $callsOut }}{{- $_ := set $contract "calls" . -}}{{- end -}}
+{{- $dl := $e.deadLetter | default dict -}}
+{{- $dlOn := ternary (index $d "evented.deadLetter.enabled") $dl.enabled (kindIs "invalid" $dl.enabled) -}}
+{{- if and $dlOn $durables -}}
+{{- $prefix := $dl.subject | default (printf "%s.dead" $service) -}}
+{{- include "pleme-lib.protocol.subject.v1" (dict "where" "evented.deadLetter.subject" "subject" (printf "%s.max_deliver" $prefix)) -}}
+{{- $advisories := list -}}
+{{- range $dur := $durables -}}
+{{- $advisories = append $advisories (printf "$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.%s" (replace "/" "." $dur)) -}}
+{{- end -}}
+{{- $_ := set $contract "deadLetter" (dict "subject" (printf "%s.max_deliver" $prefix) "advisories" $advisories) -}}
+{{- end -}}
 {{- $binding := dict "runtime" $pl.runtime "cloud" $pl.cloud "serverUrl" $b.serverUrl "executor" (ternary "node" "init-job" (eq $pl.runtime "engenho-native")) -}}
-{{- toJson (dict "placement" $pl "service" $service "contract" $contract "binding" $binding "bind" $b "streams" $streams "consumers" $consumers "streamNames" $streamNames "durables" $durables) -}}
+{{- toJson (dict "placement" $pl "service" $service "contract" $contract "binding" $binding "bind" $b "streams" (merge (deepCopy $derived) $streams) "consumers" $consumers "streamNames" $streamNames "durables" $durables) -}}
 {{- end -}}
 
 {{- define "pleme-lib.protocol.evented.v1" -}}
 {{- if (.Values.evented).enabled -}}
 {{- $r := include "pleme-lib.protocol.evented.resolved.v1" . | fromJson -}}
 {{- $V := deepCopy .Values -}}
-{{- $js := dict "enabled" true "serverUrl" $r.binding.serverUrl "streams" (.Values.evented.streams | default dict) "consumers" (.Values.evented.consumers | default dict) -}}
+{{- $js := dict "enabled" true "serverUrl" $r.binding.serverUrl "streams" $r.streams "consumers" (.Values.evented.consumers | default dict) -}}
 {{- range $k := list "clusterSize" "credsSecret" "nkeySecret" "tls" "driftCheck" -}}
 {{- if hasKey $r.bind $k -}}
 {{- $_ := set $js $k (index $r.bind $k) -}}

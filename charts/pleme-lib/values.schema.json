@@ -245,6 +245,25 @@
       },
       "type": "object"
     },
+    "Call": {
+      "additionalProperties": false,
+      "properties": {
+        "subject": {
+          "description": "The request subject the workload calls.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "timeout": {
+          "description": "How long a call waits for its reply. Unset: evented.callTimeout.",
+          "pattern": "^[0-9]+(ms|s|m)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject"
+      ],
+      "type": "object"
+    },
     "ChartRef": {
       "additionalProperties": false,
       "properties": {
@@ -435,6 +454,21 @@
       ],
       "type": "object"
     },
+    "DeadLetter": {
+      "additionalProperties": false,
+      "description": "A message a durable cannot finish becomes a dead row: the republisher reads each durable's max-deliveries advisory and publishes on subject.max_deliver.",
+      "properties": {
+        "enabled": {
+          "default": true,
+          "type": "boolean"
+        },
+        "subject": {
+          "description": "The dead-row subject prefix. Unset: <service>.dead.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "Discard": {
       "enum": [
         "old",
@@ -469,6 +503,19 @@
         "bind": {
           "$ref": "#/definitions/EventedBind"
         },
+        "callTimeout": {
+          "default": "30s",
+          "description": "How long a call that names no timeout waits for its reply.",
+          "pattern": "^[0-9]+(ms|s|m)$",
+          "type": "string"
+        },
+        "calls": {
+          "description": "Request subjects the workload calls and how long each call waits.",
+          "items": {
+            "$ref": "#/definitions/Call"
+          },
+          "type": "array"
+        },
         "consumers": {
           "additionalProperties": {
             "additionalProperties": {
@@ -478,13 +525,45 @@
           },
           "type": "object"
         },
+        "deadLetter": {
+          "$ref": "#/definitions/DeadLetter"
+        },
         "enabled": {
           "type": "boolean"
+        },
+        "kv": {
+          "additionalProperties": {
+            "$ref": "#/definitions/KvBucket"
+          },
+          "description": "Key-value buckets, by name: the program's state (one bucket per program, the stream keeps the history).",
+          "type": "object"
+        },
+        "kvHistory": {
+          "default": 1,
+          "description": "Values kept per key in a bucket that names no history.",
+          "format": "uint32",
+          "maximum": 64.0,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "objects": {
+          "additionalProperties": {
+            "$ref": "#/definitions/ObjectBucket"
+          },
+          "description": "Object store buckets, by name: payloads too large for an envelope, passed by reference.",
+          "type": "object"
         },
         "publishes": {
           "description": "Subjects the workload publishes on.",
           "items": {
             "type": "string"
+          },
+          "type": "array"
+        },
+        "serves": {
+          "description": "Request subjects the workload answers, in a queue group.",
+          "items": {
+            "$ref": "#/definitions/Serve"
           },
           "type": "array"
         },
@@ -745,6 +824,37 @@
       },
       "type": "object"
     },
+    "KvBucket": {
+      "additionalProperties": false,
+      "description": "A JetStream key-value bucket: the stream KV_<name> on subjects $KV.<name>.>, created by the same executor as the streams.",
+      "properties": {
+        "history": {
+          "description": "Values kept per key. Unset: evented.kvHistory.",
+          "format": "uint32",
+          "maximum": 64.0,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "maxBytes": {
+          "type": "string"
+        },
+        "replicas": {
+          "format": "uint32",
+          "maximum": 5.0,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "storage": {
+          "$ref": "#/definitions/Storage"
+        },
+        "ttl": {
+          "description": "How long a value lives. Unset or 0s: forever.",
+          "pattern": "^$|^[0-9]+(ms|s|m|h)$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "ListenPort": {
       "format": "uint16",
       "maximum": 65535,
@@ -856,6 +966,29 @@
         "node-file"
       ],
       "type": "string"
+    },
+    "ObjectBucket": {
+      "additionalProperties": false,
+      "description": "A JetStream object store bucket: the stream OBJ_<name> on subjects $O.<name>.C.> and $O.<name>.M.>, for payloads too large for an envelope.",
+      "properties": {
+        "maxBytes": {
+          "type": "string"
+        },
+        "replicas": {
+          "format": "uint32",
+          "maximum": 5.0,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "storage": {
+          "$ref": "#/definitions/Storage"
+        },
+        "ttl": {
+          "pattern": "^$|^[0-9]+(ms|s|m|h)$",
+          "type": "string"
+        }
+      },
+      "type": "object"
     },
     "Observable": {
       "additionalProperties": false,
@@ -1315,6 +1448,25 @@
       ],
       "type": "object"
     },
+    "Serve": {
+      "additionalProperties": false,
+      "properties": {
+        "queueGroup": {
+          "description": "The queue group that shares the requests. Unset: the service.",
+          "pattern": "^$|^[A-Za-z0-9_-]+$",
+          "type": "string"
+        },
+        "subject": {
+          "description": "The request subject the workload answers.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject"
+      ],
+      "type": "object"
+    },
     "ServiceAccount": {
       "additionalProperties": false,
       "properties": {
@@ -1425,6 +1577,9 @@
       "additionalProperties": false,
       "properties": {
         "allowDirect": {
+          "type": "boolean"
+        },
+        "allowRollupHdrs": {
           "type": "boolean"
         },
         "compression": {

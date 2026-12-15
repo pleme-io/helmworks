@@ -522,6 +522,13 @@ alerting:
   witnesses: []
   counterGaps: []
 
+evented:
+  enabled: false
+  kvHistory: 1
+  callTimeout: 30s
+  deadLetter:
+    enabled: true
+
 secretConsuming:
   enabled: false
   bind:

@@ -131,7 +131,7 @@ makes the config robust across CLI versions.
 
 {{- define "pleme-lib.jetstream.streamExtras" -}}
 {{- $out := list -}}
-{{- range $key, $field := dict "denyDelete" "deny_delete" "denyPurge" "deny_purge" "allowDirect" "allow_direct" "discardNewPerSubject" "discard_new_per_subject" -}}
+{{- range $key, $field := dict "denyDelete" "deny_delete" "denyPurge" "deny_purge" "allowDirect" "allow_direct" "discardNewPerSubject" "discard_new_per_subject" "allowRollupHdrs" "allow_rollup_hdrs" -}}
 {{- if hasKey $ $key -}}
 {{- $out = append $out (printf "%q: %t" $field (index $ $key)) -}}
 {{- end -}}
