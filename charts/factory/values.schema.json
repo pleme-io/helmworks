@@ -536,6 +536,13 @@
         "layer": {
           "$ref": "#/definitions/Layer"
         },
+        "maxOutputTokens": {
+          "description": "The most output tokens one call on this route may take. Unset: the caller's own budget.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1.0,
+          "type": "integer"
+        },
         "pin": {
           "default": "",
           "description": "A registry key: the route's model regardless of grade. Empty: the first grade with an enabled model.",
@@ -543,6 +550,13 @@
         },
         "role": {
           "type": "string"
+        },
+        "timeoutSeconds": {
+          "description": "How long one call on this route may take. Unset: the caller's own deadline, under the socket adapter's own bound.",
+          "format": "uint32",
+          "maximum": 3600.0,
+          "minimum": 1.0,
+          "type": "integer"
         }
       },
       "required": [

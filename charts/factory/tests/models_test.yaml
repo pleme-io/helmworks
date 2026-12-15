@@ -102,3 +102,29 @@ tests:
     asserts:
       - isKind:
           of: ConfigMap
+
+  - it: a route may bound its calls without changing the socket's routes file
+    set:
+      models.routesConfigMap.enabled: true
+      models.routes:
+        - class: "*"
+          grades: [ergo, frontier]
+        - class: factory.research.plan
+          role: model
+          layer: make
+          grades: [ergo, frontier]
+          timeoutSeconds: 900
+          maxOutputTokens: 32000
+    asserts:
+      - equal:
+          path: data["routes.json"]
+          value: '{"routes":{"*":{"model":"global.amazon.ergo-1.0","provider":"bedrock"}}}'
+
+  - it: a route timeout past an hour is refused by the schema
+    set:
+      models.routes:
+        - class: "*"
+          grades: [ergo]
+          timeoutSeconds: 7200
+    asserts:
+      - failedTemplate: {}

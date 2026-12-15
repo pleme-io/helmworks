@@ -277,6 +277,18 @@ pub struct Route {
     #[serde(default)]
     #[schemars(description = "A registry key: the route's model regardless of grade. Empty: the first grade with an enabled model.")]
     pub pin: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        range(min = 1, max = 3600),
+        description = "How long one call on this route may take. Unset: the caller's own deadline, under the socket adapter's own bound."
+    )]
+    pub timeout_seconds: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        range(min = 1),
+        description = "The most output tokens one call on this route may take. Unset: the caller's own budget."
+    )]
+    pub max_output_tokens: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -392,6 +404,17 @@ mod tests {
         let route = &v["definitions"]["Route"]["properties"];
         assert_eq!(route["grades"]["minItems"], 1);
         assert!(route["ladder"].is_null());
+    }
+
+    #[test]
+    fn a_route_may_bound_its_calls() {
+        let v = schema();
+        let route = &v["definitions"]["Route"]["properties"];
+        assert_eq!(route["timeoutSeconds"]["minimum"].as_f64(), Some(1.0));
+        assert_eq!(route["timeoutSeconds"]["maximum"].as_f64(), Some(3600.0));
+        assert_eq!(route["maxOutputTokens"]["minimum"].as_f64(), Some(1.0));
+        let required = v["definitions"]["Route"]["required"].as_array().unwrap();
+        assert!(!required.iter().any(|r| r == "timeoutSeconds" || r == "maxOutputTokens"));
     }
 
     #[test]
