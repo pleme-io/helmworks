@@ -5,6 +5,9 @@ factory:
 engenho:
   package: ""
 
+placement:
+  runtime: engenho-native
+
 node: ""
 
 namespace: ""

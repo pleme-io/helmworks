@@ -10,6 +10,8 @@ pub struct FactoryValues {
     pub factory: Identity,
     pub engenho: Engenho,
     #[serde(default)]
+    pub placement: Placement,
+    #[serde(default)]
     #[schemars(description = "The node a scheduled program's pod is pinned to (spec.nodeName).")]
     pub node: String,
     #[serde(default)]
@@ -50,6 +52,77 @@ pub struct Engenho {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[schemars(description = "Where the release's programs run. One set of values renders on either runtime; only the workload shape changes.")]
+pub struct Placement {
+    #[serde(default)]
+    pub runtime: Runtime,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+#[schemars(description = "engenho-native: each program is its Nix closure run by engenho unit-run (a DaemonSet, or a CronJob pinned to node). kubernetes-oci: each program is a Deployment or CronJob from the OCI image substrate builds of the same Nix, configured by ConfigMap and Secret references.")]
+pub enum Runtime {
+    #[default]
+    EngenhoNative,
+    KubernetesOci,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(description = "The program's kubernetes-oci shape: the image substrate builds from the program's Nix, how it starts, and where its configuration comes from. Read only under placement.runtime kubernetes-oci.")]
+pub struct Oci {
+    pub image: Image,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(description = "The container's command. Empty: the image's entrypoint.")]
+    pub command: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub args: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub config: Option<ConfigRefs>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ports: Vec<Port>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "A Kubernetes liveness probe, as the container spec spells it.")]
+    pub liveness_probe: Option<BTreeMap<String, Value>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(description = "A Kubernetes readiness probe, as the container spec spells it.")]
+    pub readiness_probe: Option<BTreeMap<String, Value>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct Image {
+    #[schemars(regex(pattern = "^[a-z0-9][a-z0-9./_-]*[a-z0-9]$"), description = "The image repository the substrate build is pushed to.")]
+    pub repository: String,
+    #[serde(default)]
+    #[schemars(regex(pattern = "^$|^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"))]
+    pub tag: String,
+    #[serde(default)]
+    #[schemars(regex(pattern = "^$|^sha256:[a-f0-9]{64}$"), description = "The pushed image's digest; set, it pins the image.")]
+    pub digest: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(description = "Where the program's settings come from in place of its unit file: every key becomes an environment variable (envFrom), so the program reads the names its unit sets today.")]
+pub struct ConfigRefs {
+    #[serde(default)]
+    #[schemars(regex(pattern = "^$|^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"))]
+    pub config_map: String,
+    #[serde(default)]
+    #[schemars(regex(pattern = "^$|^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"))]
+    pub secret: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Port {
+    #[schemars(regex(pattern = "^[a-z0-9]([-a-z0-9]{0,13}[a-z0-9])?$"))]
+    pub name: String,
+    #[schemars(range(min = 1, max = 65535))]
+    pub container_port: u32,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 pub struct NoStages {}
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -86,6 +159,8 @@ pub struct Program<S> {
         description = "A cron schedule: the program is a oneshot CronJob pinned to node."
     )]
     pub schedule: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oci: Option<Oci>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(description = "The flow's stage switches, as the node renders them into the program's settings document. Data: the workload is the same object either way.")]
     pub stages: Option<S>,
@@ -359,7 +434,7 @@ mod tests {
     fn every_owned_object_is_closed() {
         let v = schema();
         assert_eq!(v["additionalProperties"], Value::Bool(false));
-        for name in ["Identity", "Programs", "Program_for_NoStages", "Program_for_ResearchStages", "Skills", "Models", "Route", "Model", "Providers", "RoleSettings"] {
+        for name in ["Placement", "Oci", "Image", "ConfigRefs", "Port", "Identity", "Programs", "Program_for_NoStages", "Program_for_ResearchStages", "Skills", "Models", "Route", "Model", "Providers", "RoleSettings"] {
             assert_eq!(v["definitions"][name]["additionalProperties"], Value::Bool(false), "{name}");
         }
     }
@@ -404,6 +479,13 @@ mod tests {
         let route = &v["definitions"]["Route"]["properties"];
         assert_eq!(route["grades"]["minItems"], 1);
         assert!(route["ladder"].is_null());
+    }
+
+    #[test]
+    fn the_runtime_set_is_closed_and_defaults_to_engenho_native() {
+        let v = schema();
+        assert_eq!(v["definitions"]["Runtime"]["enum"], json!(["engenho-native", "kubernetes-oci"]));
+        assert_eq!(v["properties"]["placement"]["default"]["runtime"], "engenho-native");
     }
 
     #[test]

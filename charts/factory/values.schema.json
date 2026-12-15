@@ -26,6 +26,23 @@
       },
       "type": "object"
     },
+    "ConfigRefs": {
+      "additionalProperties": false,
+      "description": "Where the program's settings come from in place of its unit file: every key becomes an environment variable (envFrom), so the program reads the names its unit sets today.",
+      "properties": {
+        "configMap": {
+          "default": "",
+          "pattern": "^$|^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$",
+          "type": "string"
+        },
+        "secret": {
+          "default": "",
+          "pattern": "^$|^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "Egress": {
       "enum": [
         "none",
@@ -70,6 +87,31 @@
           "type": "string"
         }
       },
+      "type": "object"
+    },
+    "Image": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "default": "",
+          "description": "The pushed image's digest; set, it pins the image.",
+          "pattern": "^$|^sha256:[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "repository": {
+          "description": "The image repository the substrate build is pushed to.",
+          "pattern": "^[a-z0-9][a-z0-9./_-]*[a-z0-9]$",
+          "type": "string"
+        },
+        "tag": {
+          "default": "",
+          "pattern": "^$|^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "repository"
+      ],
       "type": "object"
     },
     "Layer": {
@@ -202,6 +244,86 @@
       ],
       "type": "object"
     },
+    "Oci": {
+      "additionalProperties": false,
+      "description": "The program's kubernetes-oci shape: the image substrate builds from the program's Nix, how it starts, and where its configuration comes from. Read only under placement.runtime kubernetes-oci.",
+      "properties": {
+        "args": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "command": {
+          "description": "The container's command. Empty: the image's entrypoint.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "config": {
+          "$ref": "#/definitions/ConfigRefs"
+        },
+        "image": {
+          "$ref": "#/definitions/Image"
+        },
+        "livenessProbe": {
+          "additionalProperties": true,
+          "description": "A Kubernetes liveness probe, as the container spec spells it.",
+          "type": "object"
+        },
+        "ports": {
+          "items": {
+            "$ref": "#/definitions/Port"
+          },
+          "type": "array"
+        },
+        "readinessProbe": {
+          "additionalProperties": true,
+          "description": "A Kubernetes readiness probe, as the container spec spells it.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "image"
+      ],
+      "type": "object"
+    },
+    "Placement": {
+      "additionalProperties": false,
+      "description": "Where the release's programs run. One set of values renders on either runtime; only the workload shape changes.",
+      "properties": {
+        "runtime": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Runtime"
+            }
+          ],
+          "default": "engenho-native"
+        }
+      },
+      "type": "object"
+    },
+    "Port": {
+      "additionalProperties": false,
+      "properties": {
+        "containerPort": {
+          "format": "uint32",
+          "maximum": 65535.0,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "name": {
+          "pattern": "^[a-z0-9]([-a-z0-9]{0,13}[a-z0-9])?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "containerPort",
+        "name"
+      ],
+      "type": "object"
+    },
     "Program_for_MaintainStages": {
       "additionalProperties": false,
       "properties": {
@@ -213,6 +335,9 @@
           "description": "Run as this group; default user.",
           "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
           "type": "string"
+        },
+        "oci": {
+          "$ref": "#/definitions/Oci"
         },
         "resources": {
           "$ref": "#/definitions/Resources"
@@ -265,6 +390,9 @@
           "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
           "type": "string"
         },
+        "oci": {
+          "$ref": "#/definitions/Oci"
+        },
         "resources": {
           "$ref": "#/definitions/Resources"
         },
@@ -307,6 +435,9 @@
           "description": "Run as this group; default user.",
           "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
           "type": "string"
+        },
+        "oci": {
+          "$ref": "#/definitions/Oci"
         },
         "resources": {
           "$ref": "#/definitions/Resources"
@@ -578,6 +709,14 @@
       ],
       "type": "object"
     },
+    "Runtime": {
+      "description": "engenho-native: each program is its Nix closure run by engenho unit-run (a DaemonSet, or a CronJob pinned to node). kubernetes-oci: each program is a Deployment or CronJob from the OCI image substrate builds of the same Nix, configured by ConfigMap and Secret references.",
+      "enum": [
+        "engenho-native",
+        "kubernetes-oci"
+      ],
+      "type": "string"
+    },
     "Skills": {
       "additionalProperties": false,
       "description": "The skill set tagged for the factory's headless workers. Not a workload: the node mounts it read-only; carried so a release names the set its workers read.",
@@ -631,6 +770,16 @@
       "default": "",
       "description": "The node a scheduled program's pod is pinned to (spec.nodeName).",
       "type": "string"
+    },
+    "placement": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/Placement"
+        }
+      ],
+      "default": {
+        "runtime": "engenho-native"
+      }
     },
     "programs": {
       "$ref": "#/definitions/Programs"

@@ -1,0 +1,82 @@
+suite: placement
+templates:
+  - templates/programs.yaml
+tests:
+  - it: engenho-native is the default and renders the engenho-unit DaemonSet
+    set:
+      factory.name: integrations
+      engenho.package: /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-engenho
+      programs.factory-judge:
+        enabled: true
+        unit: /nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-unit-factory-judge.service/factory-judge.service
+    asserts:
+      - isKind:
+          of: DaemonSet
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: nix:/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-engenho
+
+  - it: kubernetes-oci renders a Deployment from the substrate image with config by reference
+    set:
+      placement.runtime: kubernetes-oci
+      factory.name: integrations
+      programs.factory-judge:
+        enabled: true
+        resources: { limits: { memory: 512Mi } }
+        oci:
+          image: { repository: ghcr.io/pleme-io/factory-judge, tag: "0.1.0", digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000" }
+          config: { configMap: factory-judge, secret: factory-judge }
+          ports: [{ name: metrics, containerPort: 9100 }]
+          readinessProbe: { tcpSocket: { port: 9100 } }
+    asserts:
+      - isKind:
+          of: Deployment
+      - equal:
+          path: metadata.labels["app.kubernetes.io/name"]
+          value: factory-judge
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/pleme-io/factory-judge:0.1.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value: [{ configMapRef: { name: factory-judge } }, { secretRef: { name: factory-judge } }]
+      - equal:
+          path: spec.template.spec.containers[0].ports[0].containerPort
+          value: 9100
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: 512Mi
+      - notExists:
+          path: spec.template.spec.containers[0].command
+
+  - it: kubernetes-oci renders a scheduled program as a CronJob not pinned to a node
+    set:
+      placement.runtime: kubernetes-oci
+      factory.name: plane
+      node: plo
+      programs.factory-socket-session:
+        enabled: true
+        oci: { image: { repository: ghcr.io/pleme-io/factory-socket-session } }
+    asserts:
+      - isKind:
+          of: CronJob
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].image
+          value: ghcr.io/pleme-io/factory-socket-session
+      - notExists:
+          path: spec.jobTemplate.spec.template.spec.nodeName
+
+  - it: kubernetes-oci needs no unit and no engenho package but refuses a program with no image
+    set:
+      placement.runtime: kubernetes-oci
+      factory.name: integrations
+      programs.factory-judge: { enabled: true }
+    asserts:
+      - failedTemplate:
+          errorMessage: programs.factory-judge.oci.image is required under placement.runtime kubernetes-oci
+
+  - it: a runtime outside the closed set is refused
+    set:
+      placement.runtime: docker
+    asserts:
+      - failedTemplate: {}
