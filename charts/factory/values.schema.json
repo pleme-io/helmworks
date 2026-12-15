@@ -2,6 +2,38 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
   "definitions": {
+    "Budget": {
+      "additionalProperties": false,
+      "properties": {
+        "deadlineMs": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "maxMicros": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "maxOutputTokens": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "Egress": {
+      "enum": [
+        "none",
+        "local",
+        "remote"
+      ],
+      "type": "string"
+    },
     "Engenho": {
       "additionalProperties": false,
       "properties": {
@@ -13,6 +45,14 @@
         }
       },
       "type": "object"
+    },
+    "Grade": {
+      "description": "A model grade, lowest first.",
+      "enum": [
+        "ergo",
+        "frontier"
+      ],
+      "type": "string"
     },
     "Identity": {
       "additionalProperties": false,
@@ -31,6 +71,19 @@
         }
       },
       "type": "object"
+    },
+    "Layer": {
+      "description": "A stage kind across every flow (FACTORY-ONTOLOGY §9 layer).",
+      "enum": [
+        "sense",
+        "decide",
+        "make",
+        "check",
+        "ask",
+        "deliver",
+        "tell"
+      ],
+      "type": "string"
     },
     "Limits": {
       "additionalProperties": false,
@@ -74,6 +127,79 @@
           "type": "boolean"
         }
       },
+      "type": "object"
+    },
+    "Model": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "grade": {
+          "$ref": "#/definitions/Grade"
+        },
+        "id": {
+          "description": "The provider's model id.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "price": {
+          "description": "The price row the socket prices calls by.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "provider": {
+          "$ref": "#/definitions/Provider"
+        }
+      },
+      "required": [
+        "enabled",
+        "grade",
+        "id",
+        "price",
+        "provider"
+      ],
+      "type": "object"
+    },
+    "Models": {
+      "additionalProperties": false,
+      "description": "The models the factory may call and how a call picks one. A route names model grades in order and may pin one model; the socket projection is the routes file sodan-serve reads.",
+      "properties": {
+        "providers": {
+          "$ref": "#/definitions/Providers"
+        },
+        "registry": {
+          "additionalProperties": {
+            "$ref": "#/definitions/Model"
+          },
+          "description": "Every model the factory may route to, keyed by a short name a route's pin refers to.",
+          "type": "object"
+        },
+        "roles": {
+          "additionalProperties": {
+            "$ref": "#/definitions/RoleSettings"
+          },
+          "default": {},
+          "description": "Per agent role (a role of the declaration's action space): its system prompt, parameters, budget, egress and data class.",
+          "type": "object"
+        },
+        "routes": {
+          "items": {
+            "$ref": "#/definitions/Route"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "routesConfigMap": {
+          "$ref": "#/definitions/RoutesConfigMap"
+        }
+      },
+      "required": [
+        "providers",
+        "registry",
+        "routes",
+        "routesConfigMap"
+      ],
       "type": "object"
     },
     "Program_for_MaintainStages": {
@@ -294,6 +420,38 @@
       ],
       "type": "object"
     },
+    "Provider": {
+      "enum": [
+        "bedrock"
+      ],
+      "type": "string"
+    },
+    "ProviderRow": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "description": "Routes may resolve to this provider's models. Off: a route that would is refused at render.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "type": "object"
+    },
+    "Providers": {
+      "additionalProperties": false,
+      "description": "The closed set of providers. Adding a provider is one row here and one variant of Provider.",
+      "properties": {
+        "bedrock": {
+          "$ref": "#/definitions/ProviderRow"
+        }
+      },
+      "required": [
+        "bedrock"
+      ],
+      "type": "object"
+    },
     "ResearchStages": {
       "additionalProperties": false,
       "properties": {
@@ -329,6 +487,80 @@
       },
       "required": [
         "limits"
+      ],
+      "type": "object"
+    },
+    "RoleSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "budget": {
+          "$ref": "#/definitions/Budget"
+        },
+        "dataClass": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "egress": {
+          "$ref": "#/definitions/Egress"
+        },
+        "params": {
+          "additionalProperties": true,
+          "default": {},
+          "type": "object"
+        },
+        "systemPrompt": {
+          "default": "",
+          "description": "A reference to the role's system prompt (a path or a skill name).",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Route": {
+      "additionalProperties": false,
+      "description": "One route. A call matches when every field the route names equals the call's; the route naming the most fields wins. Only a route that names neither role nor layer reaches the socket's routes file, which keys by task class alone.",
+      "properties": {
+        "class": {
+          "description": "The task class, or * for every class.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "grades": {
+          "description": "Model grades in the order a call climbs them.",
+          "items": {
+            "$ref": "#/definitions/Grade"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "layer": {
+          "$ref": "#/definitions/Layer"
+        },
+        "pin": {
+          "default": "",
+          "description": "A registry key: the route's model regardless of grade. Empty: the first grade with an enabled model.",
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "class",
+        "grades"
+      ],
+      "type": "object"
+    },
+    "RoutesConfigMap": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "description": "Render the socket projection as ConfigMap <factory>-model-routes, key routes.json. Off by default: the node writes the same file today.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled"
       ],
       "type": "object"
     },
@@ -373,6 +605,9 @@
       "default": {},
       "type": "object"
     },
+    "models": {
+      "$ref": "#/definitions/Models"
+    },
     "namespace": {
       "default": "",
       "description": "The namespace every program is declared in. Empty: the release namespace.",
@@ -393,6 +628,7 @@
   "required": [
     "engenho",
     "factory",
+    "models",
     "programs",
     "skills"
   ],

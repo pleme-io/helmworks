@@ -1,0 +1,12 @@
+{{- $routes := include "factory.socketRoutes" . }}
+{{- if .Values.models.routesConfigMap.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ required "factory.name is required for the model routes" .Values.factory.name }}-model-routes
+  namespace: {{ default .Release.Namespace .Values.namespace }}
+  labels:
+    app.kubernetes.io/name: {{ .Values.factory.name }}-model-routes
+data:
+  routes.json: {{ $routes | quote }}
+{{- end }}

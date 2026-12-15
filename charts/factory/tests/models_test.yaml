@@ -1,0 +1,104 @@
+suite: model registry and routes
+templates:
+  - templates/models.yaml
+release:
+  name: factory
+  namespace: default
+set:
+  factory.name: plane
+tests:
+  - it: renders nothing by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: projects the routes file sodan-serve reads, byte for byte what the node writes today
+    set:
+      models.routesConfigMap.enabled: true
+    asserts:
+      - isKind:
+          of: ConfigMap
+      - equal:
+          path: metadata.name
+          value: plane-model-routes
+      - equal:
+          path: data["routes.json"]
+          value: '{"routes":{"*":{"model":"global.amazon.ergo-1.0","provider":"bedrock"}}}'
+
+  - it: a disabled provider leaves a route no model, refused even with the ConfigMap off
+    set:
+      models.providers.bedrock.enabled: false
+    asserts:
+      - failedTemplate:
+          errorMessage: "models.routes: no enabled model of grade ergo, frontier for class *"
+
+  - it: a pin to a model the registry lacks is refused
+    set:
+      models.routes:
+        - class: "*"
+          grades: [ergo]
+          pin: nope
+    asserts:
+      - failedTemplate:
+          errorMessage: "models.routes: pin nope names no registry model"
+
+  - it: climbs grades in order and honours a pin, with many models in the registry
+    set:
+      models.routesConfigMap.enabled: true
+      models.registry.big:
+        id: example.frontier-1
+        provider: bedrock
+        grade: frontier
+        price: sodan
+        enabled: true
+      models.routes:
+        - class: "*"
+          grades: [ergo, frontier]
+        - class: kikkake.draft.ticket
+          grades: [frontier, ergo]
+        - class: factory.research.plan
+          grades: [frontier]
+          pin: ergo
+        - class: "*"
+          role: model
+          layer: make
+          grades: [frontier]
+    asserts:
+      - equal:
+          path: data["routes.json"]
+          value: '{"routes":{"*":{"model":"global.amazon.ergo-1.0","provider":"bedrock"},"factory.research.plan":{"model":"global.amazon.ergo-1.0","provider":"bedrock"},"kikkake.draft.ticket":{"model":"example.frontier-1","provider":"bedrock"}}}'
+
+  - it: a disabled model is skipped for the next grade
+    set:
+      models.routesConfigMap.enabled: true
+      models.registry.ergo.enabled: false
+      models.registry.big: { id: example.frontier-1, provider: bedrock, grade: frontier, price: sodan, enabled: true }
+    asserts:
+      - equal:
+          path: data["routes.json"]
+          value: '{"routes":{"*":{"model":"example.frontier-1","provider":"bedrock"}}}'
+
+  - it: a provider outside the closed set is refused by the schema
+    set:
+      models.registry.ergo.provider: openai
+    asserts:
+      - failedTemplate: {}
+
+  - it: a role's egress outside none, local, remote is refused by the schema
+    set:
+      models.roles.model: { egress: internet }
+    asserts:
+      - failedTemplate: {}
+
+  - it: a role carries its prompt, params, budget, egress and data class
+    set:
+      models.routesConfigMap.enabled: true
+      models.roles.model:
+        systemPrompt: skills/factory/research
+        params: { temperature: 0 }
+        budget: { maxMicros: 400000, maxOutputTokens: 6000, deadlineMs: 180000 }
+        egress: remote
+        dataClass: private
+    asserts:
+      - isKind:
+          of: ConfigMap

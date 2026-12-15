@@ -1,7 +1,7 @@
 use helm_forge::values_schema::{definition_mut, remove_properties, strict_schema_value};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -17,6 +17,7 @@ pub struct FactoryValues {
     pub namespace: String,
     pub programs: Programs,
     pub skills: Skills,
+    pub models: Models,
     #[serde(default, rename = "engenho-unit")]
     pub engenho_unit: BTreeMap<String, Value>,
     #[serde(default)]
@@ -187,6 +188,132 @@ pub struct Skills {
     pub package: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(description = "The models the factory may call and how a call picks one. A route names model grades in order and may pin one model; the socket projection is the routes file sodan-serve reads.")]
+pub struct Models {
+    pub providers: Providers,
+    #[schemars(description = "Every model the factory may route to, keyed by a short name a route's pin refers to.")]
+    pub registry: BTreeMap<String, Model>,
+    #[schemars(length(min = 1))]
+    pub routes: Vec<Route>,
+    #[serde(default)]
+    #[schemars(description = "Per agent role (a role of the declaration's action space): its system prompt, parameters, budget, egress and data class.")]
+    pub roles: BTreeMap<String, RoleSettings>,
+    pub routes_config_map: RoutesConfigMap,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[schemars(description = "The closed set of providers. Adding a provider is one row here and one variant of Provider.")]
+pub struct Providers {
+    pub bedrock: ProviderRow,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct ProviderRow {
+    #[schemars(description = "Routes may resolve to this provider's models. Off: a route that would is refused at render.")]
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Provider {
+    Bedrock,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+#[schemars(description = "A model grade, lowest first.")]
+pub enum Grade {
+    Ergo,
+    Frontier,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+#[schemars(description = "A stage kind across every flow (FACTORY-ONTOLOGY §9 layer).")]
+pub enum Layer {
+    Sense,
+    Decide,
+    Make,
+    Check,
+    Ask,
+    Deliver,
+    Tell,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Egress {
+    None,
+    Local,
+    Remote,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Model {
+    #[schemars(length(min = 1), description = "The provider's model id.")]
+    pub id: String,
+    pub provider: Provider,
+    pub grade: Grade,
+    #[schemars(length(min = 1), description = "The price row the socket prices calls by.")]
+    pub price: String,
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(description = "One route. A call matches when every field the route names equals the call's; the route naming the most fields wins. Only a route that names neither role nor layer reaches the socket's routes file, which keys by task class alone.")]
+pub struct Route {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    #[schemars(length(min = 1), description = "The task class, or * for every class.")]
+    pub class: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layer: Option<Layer>,
+    #[schemars(length(min = 1), description = "Model grades in the order a call climbs them.")]
+    pub grades: Vec<Grade>,
+    #[serde(default)]
+    #[schemars(description = "A registry key: the route's model regardless of grade. Empty: the first grade with an enabled model.")]
+    pub pin: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RoleSettings {
+    #[serde(default)]
+    #[schemars(description = "A reference to the role's system prompt (a path or a skill name).")]
+    pub system_prompt: String,
+    #[serde(default)]
+    pub params: BTreeMap<String, Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub budget: Option<Budget>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub egress: Option<Egress>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1))]
+    pub data_class: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Budget {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_micros: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_output_tokens: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deadline_ms: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RoutesConfigMap {
+    #[schemars(description = "Render the socket projection as ConfigMap <factory>-model-routes, key routes.json. Off by default: the node writes the same file today.")]
+    pub enabled: bool,
+}
+
 fn default_set() -> String {
     "factory".into()
 }
@@ -220,7 +347,7 @@ mod tests {
     fn every_owned_object_is_closed() {
         let v = schema();
         assert_eq!(v["additionalProperties"], Value::Bool(false));
-        for name in ["Identity", "Programs", "Program_for_NoStages", "Program_for_ResearchStages", "Skills"] {
+        for name in ["Identity", "Programs", "Program_for_NoStages", "Program_for_ResearchStages", "Skills", "Models", "Route", "Model", "Providers", "RoleSettings"] {
             assert_eq!(v["definitions"][name]["additionalProperties"], Value::Bool(false), "{name}");
         }
     }
@@ -245,5 +372,32 @@ mod tests {
         assert!(v["definitions"]["Program_for_NoStages"]["properties"]["stages"].is_null());
         assert!(!v["definitions"]["Program_for_ResearchStages"]["properties"]["stages"].is_null());
         assert!(v["definitions"]["NoStages"].is_null());
+    }
+
+    #[test]
+    fn provider_grade_layer_and_egress_are_closed_enums() {
+        let v = schema();
+        assert_eq!(v["definitions"]["Provider"]["enum"], json!(["bedrock"]));
+        assert_eq!(v["definitions"]["Grade"]["enum"], json!(["ergo", "frontier"]));
+        assert_eq!(
+            v["definitions"]["Layer"]["enum"],
+            json!(["sense", "decide", "make", "check", "ask", "deliver", "tell"])
+        );
+        assert_eq!(v["definitions"]["Egress"]["enum"], json!(["none", "local", "remote"]));
+    }
+
+    #[test]
+    fn a_route_names_grades_not_a_ladder() {
+        let v = schema();
+        let route = &v["definitions"]["Route"]["properties"];
+        assert_eq!(route["grades"]["minItems"], 1);
+        assert!(route["ladder"].is_null());
+    }
+
+    #[test]
+    fn the_provider_set_is_closed() {
+        let v = schema();
+        assert_eq!(v["definitions"]["Providers"]["additionalProperties"], Value::Bool(false));
+        assert_eq!(v["definitions"]["Providers"]["required"], json!(["bedrock"]));
     }
 }

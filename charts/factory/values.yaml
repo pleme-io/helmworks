@@ -32,5 +32,23 @@ skills:
   set: factory
   package: ""
 
+models:
+  providers:
+    bedrock: { enabled: true }
+  registry:
+    ergo:
+      id: global.amazon.ergo-1.0
+      provider: bedrock
+      grade: ergo
+      price: sodan
+      enabled: true
+  routes:
+    - class: "*"
+      grades: [ergo, frontier]
+      pin: ""
+  roles: {}
+  routesConfigMap:
+    enabled: false
+
 engenho-unit:
   render: false
