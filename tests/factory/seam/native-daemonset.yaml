@@ -1,0 +1,11 @@
+placement:
+  runtime: engenho-native
+factory:
+  name: integrations
+engenho:
+  package: /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-engenho
+programs:
+  factory-judge:
+    enabled: true
+    unit: /nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-unit-factory-judge.service/factory-judge.service
+    user: factory-judge

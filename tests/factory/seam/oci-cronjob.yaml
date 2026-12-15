@@ -1,0 +1,9 @@
+placement:
+  runtime: kubernetes-oci
+factory:
+  name: plane
+programs:
+  factory-socket-session:
+    enabled: true
+    oci:
+      image: { repository: ghcr.io/pleme-io/factory-socket-session, tag: "0.1.0" }

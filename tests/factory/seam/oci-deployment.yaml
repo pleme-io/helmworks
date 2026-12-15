@@ -1,0 +1,9 @@
+placement:
+  runtime: kubernetes-oci
+factory:
+  name: integrations
+programs:
+  factory-judge:
+    enabled: true
+    oci:
+      image: { repository: ghcr.io/pleme-io/factory-judge, tag: "0.1.0" }

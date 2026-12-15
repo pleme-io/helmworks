@@ -1,0 +1,210 @@
+suite: "factory seam matrix: every placement variant x every invariant"
+templates:
+  - templates/programs.yaml
+tests:
+  - it: "[native-daemonset x labels] the workload and its pod carry app.kubernetes.io/name"
+    values: [seam/native-daemonset.yaml]
+    asserts:
+      - isKind: { of: DaemonSet }
+      - equal:
+          path: metadata.labels["app.kubernetes.io/name"]
+          value: factory-judge
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/name"]
+          value: factory-judge
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/name"]
+          value: factory-judge
+
+  - it: "[native-cronjob x labels] the workload and its pod carry app.kubernetes.io/name"
+    values: [seam/native-cronjob.yaml]
+    asserts:
+      - isKind: { of: CronJob }
+      - equal:
+          path: metadata.labels["app.kubernetes.io/name"]
+          value: factory-socket-session
+      - equal:
+          path: spec.jobTemplate.spec.template.metadata.labels["app.kubernetes.io/name"]
+          value: factory-socket-session
+
+  - it: "[oci-deployment x labels] the workload and its pod carry app.kubernetes.io/name"
+    values: [seam/oci-deployment.yaml]
+    asserts:
+      - isKind: { of: Deployment }
+      - equal:
+          path: metadata.labels["app.kubernetes.io/name"]
+          value: factory-judge
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/name"]
+          value: factory-judge
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/name"]
+          value: factory-judge
+
+  - it: "[oci-cronjob x labels] the workload and its pod carry app.kubernetes.io/name"
+    values: [seam/oci-cronjob.yaml]
+    asserts:
+      - isKind: { of: CronJob }
+      - equal:
+          path: metadata.labels["app.kubernetes.io/name"]
+          value: factory-socket-session
+      - equal:
+          path: spec.jobTemplate.spec.template.metadata.labels["app.kubernetes.io/name"]
+          value: factory-socket-session
+
+  - it: "[native-daemonset x foreign program] a program of another factory is refused"
+    values: [seam/native-daemonset.yaml]
+    set: { factory.name: plane }
+    asserts:
+      - failedTemplate:
+          errorMessage: "programs.factory-judge belongs to factory integrations, not to this release's factory plane"
+
+  - it: "[native-cronjob x foreign program] a program of another factory is refused"
+    values: [seam/native-cronjob.yaml]
+    set: { factory.name: integrations }
+    asserts:
+      - failedTemplate:
+          errorMessage: "programs.factory-socket-session belongs to factory plane, not to this release's factory integrations"
+
+  - it: "[oci-deployment x foreign program] a program of another factory is refused"
+    values: [seam/oci-deployment.yaml]
+    set: { factory.name: plane }
+    asserts:
+      - failedTemplate:
+          errorMessage: "programs.factory-judge belongs to factory integrations, not to this release's factory plane"
+
+  - it: "[oci-cronjob x foreign program] a program of another factory is refused"
+    values: [seam/oci-cronjob.yaml]
+    set: { factory.name: integrations }
+    asserts:
+      - failedTemplate:
+          errorMessage: "programs.factory-socket-session belongs to factory plane, not to this release's factory integrations"
+
+  - it: "[native-daemonset x resources] set limits reach the container"
+    values: [seam/native-daemonset.yaml]
+    set: { programs.factory-judge.resources: { limits: { memory: 512Mi, cpu: 500m } } }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits
+          value: { memory: 512Mi, cpu: 500m }
+
+  - it: "[native-cronjob x resources] set limits reach the container"
+    values: [seam/native-cronjob.yaml]
+    set: { programs.factory-socket-session.resources: { limits: { memory: 512Mi, cpu: 500m } } }
+    asserts:
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].resources.limits
+          value: { memory: 512Mi, cpu: 500m }
+
+  - it: "[oci-deployment x resources] set limits reach the container"
+    values: [seam/oci-deployment.yaml]
+    set: { programs.factory-judge.resources: { limits: { memory: 512Mi, cpu: 500m } } }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits
+          value: { memory: 512Mi, cpu: 500m }
+
+  - it: "[oci-cronjob x resources] set limits reach the container"
+    values: [seam/oci-cronjob.yaml]
+    set: { programs.factory-socket-session.resources: { limits: { memory: 512Mi, cpu: 500m } } }
+    asserts:
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].resources.limits
+          value: { memory: 512Mi, cpu: 500m }
+
+  - it: "[native-daemonset x hardening] no service-account token; the unit-run root start is declared"
+    values: [seam/native-daemonset.yaml]
+    asserts:
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - isNotNullOrEmpty:
+          path: spec.template.metadata.annotations["kakoi.pleme.io/root"]
+
+  - it: "[native-cronjob x hardening] no service-account token; the unit-run root start is declared"
+    values: [seam/native-cronjob.yaml]
+    asserts:
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.automountServiceAccountToken
+          value: false
+      - isNotNullOrEmpty:
+          path: spec.jobTemplate.spec.template.metadata.annotations["kakoi.pleme.io/root"]
+
+  - it: "[oci-deployment x hardening] no service-account token, non-root, read-only root, no privilege escalation, no capabilities"
+    values: [seam/oci-deployment.yaml]
+    asserts:
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.template.spec.securityContext.seccompProfile.type
+          value: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation
+          value: false
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.capabilities.drop
+          value: [ALL]
+
+  - it: "[oci-cronjob x hardening] no service-account token, non-root, read-only root, no privilege escalation, no capabilities"
+    values: [seam/oci-cronjob.yaml]
+    asserts:
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.securityContext.seccompProfile.type
+          value: RuntimeDefault
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation
+          value: false
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].securityContext.capabilities.drop
+          value: [ALL]
+
+  - it: "[native-daemonset x unknown key] the schema refuses a key a program does not declare"
+    values: [seam/native-daemonset.yaml]
+    set: { programs.factory-judge.bogus: 1 }
+    asserts:
+      - failedTemplate:
+          errorPattern: "at '/programs/factory-judge': additional properties 'bogus' not allowed"
+
+  - it: "[native-cronjob x unknown key] the schema refuses a key a program does not declare"
+    values: [seam/native-cronjob.yaml]
+    set: { programs.factory-socket-session.bogus: 1 }
+    asserts:
+      - failedTemplate:
+          errorPattern: "at '/programs/factory-socket-session': additional properties 'bogus' not allowed"
+
+  - it: "[oci-deployment x unknown key] the schema refuses a key a program does not declare"
+    values: [seam/oci-deployment.yaml]
+    set: { programs.factory-judge.bogus: 1 }
+    asserts:
+      - failedTemplate:
+          errorPattern: "at '/programs/factory-judge': additional properties 'bogus' not allowed"
+
+  - it: "[oci-cronjob x unknown key] the schema refuses a key a program does not declare"
+    values: [seam/oci-cronjob.yaml]
+    set: { programs.factory-socket-session.bogus: 1 }
+    asserts:
+      - failedTemplate:
+          errorPattern: "at '/programs/factory-socket-session': additional properties 'bogus' not allowed"
+
+  - it: "[any variant x unknown key] the schema refuses an undeclared top-level key"
+    values: [seam/oci-deployment.yaml]
+    set: { bogus: 1 }
+    asserts:
+      - failedTemplate:
+          errorPattern: "at '': additional properties 'bogus' not allowed"

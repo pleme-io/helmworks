@@ -1,0 +1,11 @@
+placement:
+  runtime: engenho-native
+factory:
+  name: plane
+node: plo
+engenho:
+  package: /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-engenho
+programs:
+  factory-socket-session:
+    enabled: true
+    unit: /nix/store/cccccccccccccccccccccccccccccccc-unit-factory-socket-session.service/factory-socket-session.service
