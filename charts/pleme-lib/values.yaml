@@ -529,6 +529,19 @@ evented:
   deadLetter:
     enabled: true
 
+models:
+  enabled: false
+  grades:
+    - ergo
+    - frontier
+  routes:
+    - class: "*"
+      grades:
+        - ergo
+  budget:
+    source: declaration
+  subjectPrefix: socket.call
+
 secretConsuming:
   enabled: false
   bind:

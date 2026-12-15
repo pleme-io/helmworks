@@ -1,3 +1,4 @@
+use crate::protocols::Grade;
 use serde_json::{json, Map, Value};
 
 pub struct HouseDefault {
@@ -24,6 +25,10 @@ pub const HOUSE: &[HouseDefault] = &[
     HouseDefault { path: "evented.kvHistory", definition: "Evented", value: || json!(1) },
     HouseDefault { path: "evented.callTimeout", definition: "Evented", value: || json!("30s") },
     HouseDefault { path: "evented.deadLetter.enabled", definition: "DeadLetter", value: || json!(true) },
+    HouseDefault { path: "models.grades", definition: "ModelUsing", value: || json!(Grade::LADDER) },
+    HouseDefault { path: "models.routes", definition: "ModelUsing", value: || json!([{ "class": "*", "grades": [Grade::LADDER[0]] }]) },
+    HouseDefault { path: "models.budget.source", definition: "ModelBudget", value: || json!("declaration") },
+    HouseDefault { path: "models.subjectPrefix", definition: "ModelUsing", value: || json!("socket.call") },
 ];
 
 fn leaf(path: &str) -> &str {

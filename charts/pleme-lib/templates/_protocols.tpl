@@ -510,3 +510,71 @@ data:
 {{- end -}}
 {{- end -}}
 {{- end -}}
+
+{{- define "pleme-lib.protocol.model-using.resolved.v1" -}}
+{{- $m := .Values.models | default dict -}}
+{{- $d := include "pleme-lib.defaults.v1" . | fromJson -}}
+{{- $pl := include "pleme-lib.protocol.placement.v1" . | fromJson -}}
+{{- $service := $m.service | default (include "pleme-lib.fullname" .) -}}
+{{- if not (regexMatch "^[a-z0-9]([a-z0-9-]{0,50}[a-z0-9])?$" $service) -}}
+{{- fail (printf "models.service %q must be a DNS label of at most 52 characters" $service) -}}
+{{- end -}}
+{{- $grades := $m.grades | default (index $d "models.grades") -}}
+{{- $routes := $m.routes | default (index $d "models.routes") -}}
+{{- $seen := dict -}}
+{{- $out := list -}}
+{{- $socket := dict -}}
+{{- range $i, $r := $routes -}}
+{{- if not $r.class -}}
+{{- fail (printf "models.routes[%d] needs a class: a task class, or * for every class" $i) -}}
+{{- end -}}
+{{- if empty $r.grades -}}
+{{- fail (printf "models.routes[%d] (%s) needs at least one grade" $i $r.class) -}}
+{{- end -}}
+{{- range $g := $r.grades -}}
+{{- if not (has $g $grades) -}}
+{{- fail (printf "models.routes[%d] (%s): grade %q is not on the ladder %s" $i $r.class $g (join ", " $grades)) -}}
+{{- end -}}
+{{- end -}}
+{{- $key := printf "%s/%s/%s" ($r.role | default "") $r.class ($r.layer | default "") -}}
+{{- if hasKey $seen $key -}}
+{{- fail (printf "models.routes[%d] repeats the route %s" $i $key) -}}
+{{- end -}}
+{{- $_ := set $seen $key true -}}
+{{- $row := dict "class" $r.class "grades" $r.grades -}}
+{{- range $k := list "role" "layer" "pin" "timeoutSeconds" "maxOutputTokens" -}}
+{{- with index $r $k -}}{{- $_ := set $row $k . -}}{{- end -}}
+{{- end -}}
+{{- $out = append $out $row -}}
+{{- if and (not $r.role) (not $r.layer) -}}
+{{- $_ := set $socket $r.class (omit $row "class") -}}
+{{- end -}}
+{{- end -}}
+{{- $b := $m.budget | default dict -}}
+{{- $source := $b.source | default (index $d "models.budget.source") -}}
+{{- if not (has $source (list "declaration" "values")) -}}
+{{- fail (printf "models.budget.source must be declaration or values, got %q" $source) -}}
+{{- end -}}
+{{- $budget := dict "source" $source -}}
+{{- if eq $source "values" -}}
+{{- if kindIs "invalid" $b.microsPerDay -}}
+{{- fail "models.budget.source is values: models.budget.microsPerDay is required" -}}
+{{- end -}}
+{{- $_ := set $budget "microsPerDay" (int64 $b.microsPerDay) -}}
+{{- else if not (kindIs "invalid" $b.microsPerDay) -}}
+{{- fail "models.budget.microsPerDay is set but the budget comes from the declaration: set models.budget.source values to bound it here" -}}
+{{- end -}}
+{{- $prefix := $m.subjectPrefix | default (index $d "models.subjectPrefix") -}}
+{{- include "pleme-lib.protocol.subject.v1" (dict "where" "models.subjectPrefix" "subject" $prefix) -}}
+{{- $contract := dict "protocol" "model-using" "version" "v1" "service" $service "grades" $grades "routes" $out "budget" $budget -}}
+{{- $binding := dict "runtime" $pl.runtime "cloud" $pl.cloud "subjectPrefix" $prefix -}}
+{{- toJson (dict "placement" $pl "service" $service "contract" $contract "binding" $binding "socket" (dict "routes" $socket)) -}}
+{{- end -}}
+
+{{- define "pleme-lib.protocol.model-using.v1" -}}
+{{- if (.Values.models).enabled -}}
+{{- $r := include "pleme-lib.protocol.model-using.resolved.v1" . | fromJson }}
+---
+{{ include "pleme-lib.protocol.contract.v1" (dict "root" . "service" $r.service "protocol" "model-using" "placement" $r.placement "contract" $r.contract "binding" $r.binding "files" (dict "routes.json" (toRawJson $r.socket))) }}
+{{- end -}}
+{{- end -}}

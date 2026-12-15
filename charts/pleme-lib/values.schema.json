@@ -230,6 +230,13 @@
       ],
       "type": "object"
     },
+    "BudgetSource": {
+      "enum": [
+        "declaration",
+        "values"
+      ],
+      "type": "string"
+    },
     "BurnIn": {
       "additionalProperties": false,
       "properties": {
@@ -675,6 +682,14 @@
       ],
       "type": "string"
     },
+    "Grade": {
+      "description": "A model grade, lowest first.",
+      "enum": [
+        "ergo",
+        "frontier"
+      ],
+      "type": "string"
+    },
     "Health": {
       "additionalProperties": false,
       "properties": {
@@ -855,6 +870,19 @@
       },
       "type": "object"
     },
+    "Layer": {
+      "description": "A stage kind across every flow (FACTORY-ONTOLOGY §9 layer).",
+      "enum": [
+        "sense",
+        "decide",
+        "make",
+        "check",
+        "ask",
+        "deliver",
+        "tell"
+      ],
+      "type": "string"
+    },
     "ListenPort": {
       "format": "uint16",
       "maximum": 65535,
@@ -866,6 +894,70 @@
         "Memory"
       ],
       "type": "string"
+    },
+    "ModelBudget": {
+      "additionalProperties": false,
+      "description": "The spend bound. From the declaration by default: the program's declaration carries it and the socket enforces it. From values: microsPerDay here.",
+      "properties": {
+        "microsPerDay": {
+          "format": "uint64",
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/definitions/BudgetSource",
+          "default": "declaration"
+        }
+      },
+      "type": "object"
+    },
+    "ModelUsing": {
+      "additionalProperties": false,
+      "description": "model-using v1: the workload calls models only through the model socket, by route. Every class climbs the grades its route names; a class no route names takes route *, the cheapest grade by default.",
+      "properties": {
+        "budget": {
+          "$ref": "#/definitions/ModelBudget"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "grades": {
+          "default": [
+            "ergo",
+            "frontier"
+          ],
+          "description": "The grade ladder, lowest first.",
+          "items": {
+            "$ref": "#/definitions/Grade"
+          },
+          "type": "array"
+        },
+        "routes": {
+          "default": [
+            {
+              "class": "*",
+              "grades": [
+                "ergo"
+              ]
+            }
+          ],
+          "items": {
+            "$ref": "#/definitions/Route"
+          },
+          "type": "array"
+        },
+        "service": {
+          "description": "The service the contract names. Unset: the release fullname.",
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,50}[a-z0-9])?$",
+          "type": "string"
+        },
+        "subjectPrefix": {
+          "default": "socket.call",
+          "description": "The NATS subject prefix of the model socket the workload calls.",
+          "type": "string"
+        }
+      },
+      "type": "object"
     },
     "Monitoring": {
       "additionalProperties": false,
@@ -1265,6 +1357,55 @@
         "workqueue"
       ],
       "type": "string"
+    },
+    "Route": {
+      "additionalProperties": false,
+      "description": "One route. A call matches when every field the route names equals the call's; the route naming the most fields wins. Only a route that names neither role nor layer reaches the socket's routes file, which keys by task class alone.",
+      "properties": {
+        "class": {
+          "description": "The task class, or * for every class.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "grades": {
+          "description": "Model grades in the order a call climbs them.",
+          "items": {
+            "$ref": "#/definitions/Grade"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "layer": {
+          "$ref": "#/definitions/Layer"
+        },
+        "maxOutputTokens": {
+          "description": "The most output tokens one call on this route may take. Unset: the caller's own budget.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "pin": {
+          "default": "",
+          "description": "A registry key: the route's model regardless of grade. Empty: the first grade with an enabled model.",
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "timeoutSeconds": {
+          "description": "How long one call on this route may take. Unset: the caller's own deadline, under the socket adapter's own bound.",
+          "format": "uint32",
+          "maximum": 3600.0,
+          "minimum": 1.0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "class",
+        "grades"
+      ],
+      "type": "object"
     },
     "RuleGroup": {
       "additionalProperties": false,
@@ -1919,6 +2060,9 @@
     "limitRange": {
       "additionalProperties": true,
       "type": "object"
+    },
+    "models": {
+      "$ref": "#/definitions/ModelUsing"
     },
     "monitoring": {
       "$ref": "#/definitions/Monitoring"

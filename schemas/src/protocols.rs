@@ -402,3 +402,88 @@ pub struct Call {
     #[schemars(regex(pattern = "^[0-9]+(ms|s|m)$"), description = "How long a call waits for its reply. Unset: evented.callTimeout.")]
     pub timeout: Option<String>,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+#[schemars(description = "A model grade, lowest first.")]
+pub enum Grade {
+    Ergo,
+    Frontier,
+}
+
+impl Grade {
+    pub const LADDER: [Grade; 2] = [Grade::Ergo, Grade::Frontier];
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+#[schemars(description = "A stage kind across every flow (FACTORY-ONTOLOGY §9 layer).")]
+pub enum Layer {
+    Sense,
+    Decide,
+    Make,
+    Check,
+    Ask,
+    Deliver,
+    Tell,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(description = "One route. A call matches when every field the route names equals the call's; the route naming the most fields wins. Only a route that names neither role nor layer reaches the socket's routes file, which keys by task class alone.")]
+pub struct Route {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    #[schemars(length(min = 1), description = "The task class, or * for every class.")]
+    pub class: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layer: Option<Layer>,
+    #[schemars(length(min = 1), description = "Model grades in the order a call climbs them.")]
+    pub grades: Vec<Grade>,
+    #[serde(default)]
+    #[schemars(description = "A registry key: the route's model regardless of grade. Empty: the first grade with an enabled model.")]
+    pub pin: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        range(min = 1, max = 3600),
+        description = "How long one call on this route may take. Unset: the caller's own deadline, under the socket adapter's own bound."
+    )]
+    pub timeout_seconds: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        range(min = 1),
+        description = "The most output tokens one call on this route may take. Unset: the caller's own budget."
+    )]
+    pub max_output_tokens: Option<u32>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(description = "model-using v1: the workload calls models only through the model socket, by route. Every class climbs the grades its route names; a class no route names takes route *, the cheapest grade by default.")]
+pub struct ModelUsing {
+    pub enabled: Option<bool>,
+    #[schemars(regex(pattern = "^[a-z0-9]([a-z0-9-]{0,50}[a-z0-9])?$"), description = "The service the contract names. Unset: the release fullname.")]
+    pub service: Option<String>,
+    #[schemars(description = "The grade ladder, lowest first.")]
+    pub grades: Option<Vec<Grade>>,
+    pub routes: Option<Vec<Route>>,
+    pub budget: Option<ModelBudget>,
+    #[schemars(description = "The NATS subject prefix of the model socket the workload calls.")]
+    pub subject_prefix: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum BudgetSource {
+    Declaration,
+    Values,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+#[schemars(description = "The spend bound. From the declaration by default: the program's declaration carries it and the socket enforces it. From values: microsPerDay here.")]
+pub struct ModelBudget {
+    pub source: Option<BudgetSource>,
+    #[schemars(range(min = 1))]
+    pub micros_per_day: Option<u64>,
+}

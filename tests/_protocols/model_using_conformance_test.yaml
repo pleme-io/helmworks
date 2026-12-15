@@ -1,0 +1,119 @@
+suite: protocol model-using v1 conformance (any implementing chart, every placement)
+templates:
+  - templates/protocols.yaml
+values:
+  - protocols-conformance.yaml
+release:
+  name: conf
+  namespace: conf
+tests:
+  - it: renders nothing while the protocol is off
+    set:
+      placement.runtime: engenho-native
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: refuses a release whose placement.runtime is unset
+    set:
+      models: { enabled: true, service: conf-svc }
+    asserts:
+      - failedTemplate:
+          errorPattern: "placement.runtime must be engenho-native or kubernetes-oci"
+
+  - it: "house defaults: route * on the cheapest grade, the budget from the declaration"
+    set:
+      placement: { runtime: engenho-native }
+      models: { enabled: true, service: conf-svc }
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: conf-svc-model-using
+      - equal:
+          path: metadata.labels["protocols.pleme.io/model-using"]
+          value: v1
+      - equal:
+          path: data["contract.json"]
+          value: '{"budget":{"source":"declaration"},"grades":["ergo","frontier"],"protocol":"model-using","routes":[{"class":"*","grades":["ergo"]}],"service":"conf-svc","version":"v1"}'
+      - equal:
+          path: data["binding.json"]
+          value: '{"cloud":"none","runtime":"engenho-native","subjectPrefix":"socket.call"}'
+      - equal:
+          path: data["routes.json"]
+          value: |
+            {"routes":{"*":{"grades":["ergo"]}}}
+
+  - it: "declared routes and a values budget: one contract on every placement"
+    set:
+      placement: { runtime: kubernetes-oci, cloud: aws }
+      models: &m
+        enabled: true
+        service: conf-svc
+        routes:
+          - { class: "*", grades: [ergo] }
+          - { class: review, grades: [ergo, frontier], timeoutSeconds: 120 }
+          - { role: judge, class: "*", grades: [frontier], pin: big }
+        budget: { source: values, microsPerDay: 5000000 }
+        subjectPrefix: conf.socket
+    asserts:
+      - equal:
+          path: data["contract.json"]
+          value: '{"budget":{"microsPerDay":5000000,"source":"values"},"grades":["ergo","frontier"],"protocol":"model-using","routes":[{"class":"*","grades":["ergo"]},{"class":"review","grades":["ergo","frontier"],"timeoutSeconds":120},{"class":"*","grades":["frontier"],"pin":"big","role":"judge"}],"service":"conf-svc","version":"v1"}'
+      - equal:
+          path: data["binding.json"]
+          value: '{"cloud":"aws","runtime":"kubernetes-oci","subjectPrefix":"conf.socket"}'
+      - equal:
+          path: data["routes.json"]
+          value: |
+            {"routes":{"*":{"grades":["ergo"]},"review":{"grades":["ergo","frontier"],"timeoutSeconds":120}}}
+
+  - it: "engenho-native on gcp: the same contract"
+    set:
+      placement: { runtime: engenho-native, cloud: gcp }
+      models: *m
+    asserts:
+      - equal:
+          path: data["contract.json"]
+          value: '{"budget":{"microsPerDay":5000000,"source":"values"},"grades":["ergo","frontier"],"protocol":"model-using","routes":[{"class":"*","grades":["ergo"]},{"class":"review","grades":["ergo","frontier"],"timeoutSeconds":120},{"class":"*","grades":["frontier"],"pin":"big","role":"judge"}],"service":"conf-svc","version":"v1"}'
+
+  - it: refuses a values budget with no bound
+    set:
+      placement: { runtime: engenho-native }
+      models: { enabled: true, service: conf-svc, budget: { source: values } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "models.budget.microsPerDay is required"
+
+  - it: refuses a bound the declaration owns
+    set:
+      placement: { runtime: engenho-native }
+      models: { enabled: true, service: conf-svc, budget: { microsPerDay: 10 } }
+    asserts:
+      - failedTemplate:
+          errorPattern: "the budget comes from the declaration"
+
+  - it: refuses a repeated route
+    set:
+      placement: { runtime: engenho-native }
+      models: { enabled: true, service: conf-svc, routes: [{ class: a, grades: [ergo] }, { class: a, grades: [frontier] }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "repeats the route /a/"
+
+  - it: refuses a grade off the ladder
+    set:
+      placement: { runtime: engenho-native }
+      models: { enabled: true, service: conf-svc, grades: [ergo], routes: [{ class: a, grades: [frontier] }] }
+    asserts:
+      - failedTemplate:
+          errorPattern: "grade \"frontier\" is not on the ladder ergo"
+
+  - it: refuses a subject prefix that is not a subject
+    set:
+      placement: { runtime: engenho-native }
+      models: { enabled: true, service: conf-svc, subjectPrefix: "a.>.b" }
+    asserts:
+      - failedTemplate:
+          errorPattern: "models.subjectPrefix"

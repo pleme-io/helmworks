@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
+pub use crate::protocols::{Grade, Layer, Route};
+
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct FactoryValues {
@@ -288,27 +290,6 @@ pub enum Provider {
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
-#[schemars(description = "A model grade, lowest first.")]
-pub enum Grade {
-    Ergo,
-    Frontier,
-}
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "lowercase")]
-#[schemars(description = "A stage kind across every flow (FACTORY-ONTOLOGY §9 layer).")]
-pub enum Layer {
-    Sense,
-    Decide,
-    Make,
-    Check,
-    Ask,
-    Deliver,
-    Tell,
-}
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "lowercase")]
 pub enum Egress {
     None,
     Local,
@@ -325,35 +306,6 @@ pub struct Model {
     #[schemars(length(min = 1), description = "The price row the socket prices calls by.")]
     pub price: String,
     pub enabled: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-#[schemars(description = "One route. A call matches when every field the route names equals the call's; the route naming the most fields wins. Only a route that names neither role nor layer reaches the socket's routes file, which keys by task class alone.")]
-pub struct Route {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub role: Option<String>,
-    #[schemars(length(min = 1), description = "The task class, or * for every class.")]
-    pub class: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub layer: Option<Layer>,
-    #[schemars(length(min = 1), description = "Model grades in the order a call climbs them.")]
-    pub grades: Vec<Grade>,
-    #[serde(default)]
-    #[schemars(description = "A registry key: the route's model regardless of grade. Empty: the first grade with an enabled model.")]
-    pub pin: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(
-        range(min = 1, max = 3600),
-        description = "How long one call on this route may take. Unset: the caller's own deadline, under the socket adapter's own bound."
-    )]
-    pub timeout_seconds: Option<u32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(
-        range(min = 1),
-        description = "The most output tokens one call on this route may take. Unset: the caller's own budget."
-    )]
-    pub max_output_tokens: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
