@@ -2,7 +2,7 @@ apiVersion: v2
 name: factory
 description: One software factory as one release on engenho - its identity and each of its programs (a rendered systemd unit run by `engenho unit-run`, a DaemonSet, or on a schedule a CronJob), switched on one by one; a program of another factory is refused; a typed model registry and routes (model grades in order, a pin, a per-route timeout and output-token bound, per role) project the model socket's routes file
 type: application
-version: 0.7.0
+version: 0.8.0
 appVersion: "0.53.0"
 dependencies:
   - name: pleme-lib

@@ -141,6 +141,7 @@ skills:
 models:
   providers:
     bedrock: { enabled: true }
+    anthropic: { enabled: false }
   registry:
     ergo:
       id: global.amazon.ergo-1.0

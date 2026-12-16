@@ -276,6 +276,7 @@ pub struct Models {
 #[schemars(description = "The closed set of providers. Adding a provider is one row here and one variant of Provider.")]
 pub struct Providers {
     pub bedrock: ProviderRow,
+    pub anthropic: ProviderRow,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -288,6 +289,7 @@ pub struct ProviderRow {
 #[serde(rename_all = "lowercase")]
 pub enum Provider {
     Bedrock,
+    Anthropic,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
@@ -408,7 +410,7 @@ mod tests {
     #[test]
     fn provider_grade_layer_and_egress_are_closed_enums() {
         let v = schema();
-        assert_eq!(v["definitions"]["Provider"]["enum"], json!(["bedrock"]));
+        assert_eq!(v["definitions"]["Provider"]["enum"], json!(["bedrock", "anthropic"]));
         assert_eq!(v["definitions"]["Grade"]["enum"], json!(["ergo", "frontier"]));
         assert_eq!(
             v["definitions"]["Layer"]["enum"],
@@ -451,6 +453,6 @@ mod tests {
     fn the_provider_set_is_closed() {
         let v = schema();
         assert_eq!(v["definitions"]["Providers"]["additionalProperties"], Value::Bool(false));
-        assert_eq!(v["definitions"]["Providers"]["required"], json!(["bedrock"]));
+        assert_eq!(v["definitions"]["Providers"]["required"], json!(["anthropic", "bedrock"]));
     }
 }

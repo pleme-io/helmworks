@@ -1105,7 +1105,8 @@
     },
     "Provider": {
       "enum": [
-        "bedrock"
+        "bedrock",
+        "anthropic"
       ],
       "type": "string"
     },
@@ -1126,11 +1127,15 @@
       "additionalProperties": false,
       "description": "The closed set of providers. Adding a provider is one row here and one variant of Provider.",
       "properties": {
+        "anthropic": {
+          "$ref": "#/definitions/ProviderRow"
+        },
         "bedrock": {
           "$ref": "#/definitions/ProviderRow"
         }
       },
       "required": [
+        "anthropic",
         "bedrock"
       ],
       "type": "object"

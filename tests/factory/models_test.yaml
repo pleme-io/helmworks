@@ -34,6 +34,31 @@ tests:
       - failedTemplate:
           errorMessage: "models.routes: no enabled model of grade ergo, frontier for class *"
 
+  - it: a route to an anthropic model is refused while the anthropic provider is off
+    set:
+      models.registry.claude: { id: example.anthropic-1, provider: anthropic, grade: frontier, price: sodan, enabled: true }
+      models.routes:
+        - class: "*"
+          grades: [frontier]
+          pin: claude
+    asserts:
+      - failedTemplate:
+          errorMessage: "models.routes: pin claude is disabled or its provider anthropic is"
+
+  - it: a route to an anthropic model renders once the anthropic provider is on
+    set:
+      models.routesConfigMap.enabled: true
+      models.providers.anthropic.enabled: true
+      models.registry.claude: { id: example.anthropic-1, provider: anthropic, grade: frontier, price: sodan, enabled: true }
+      models.routes:
+        - class: "*"
+          grades: [frontier]
+          pin: claude
+    asserts:
+      - equal:
+          path: data["routes.json"]
+          value: '{"routes":{"*":{"model":"example.anthropic-1","provider":"anthropic"}}}'
+
   - it: a pin to a model the registry lacks is refused
     set:
       models.routes:
