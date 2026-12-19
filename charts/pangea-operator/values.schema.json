@@ -38,9 +38,97 @@
           "gemAuth"
         ]
       }
+    },
+    {
+      "else": {
+        "properties": {
+          "stateDatabase": {
+            "properties": {
+              "instances": {
+                "const": 1
+              }
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "stateDatabase": {
+            "properties": {
+              "ha": {
+                "const": true
+              }
+            },
+            "required": [
+              "ha"
+            ]
+          }
+        },
+        "required": [
+          "stateDatabase"
+        ]
+      },
+      "then": {
+        "properties": {
+          "stateDatabase": {
+            "properties": {
+              "instances": {
+                "minimum": 2
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "definitions": {
+    "AwsValues": {
+      "additionalProperties": false,
+      "properties": {
+        "webIdentity": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/AwsWebIdentityValues"
+            }
+          ],
+          "default": {
+            "projectedToken": {
+              "audience": "sts.amazonaws.com",
+              "enabled": false,
+              "expirationSeconds": 86400,
+              "mountPath": "/var/run/secrets/eks.amazonaws.com/serviceaccount"
+            },
+            "roleArn": ""
+          }
+        }
+      },
+      "type": "object"
+    },
+    "AwsWebIdentityValues": {
+      "additionalProperties": false,
+      "properties": {
+        "projectedToken": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProjectedTokenValues"
+            }
+          ],
+          "default": {
+            "audience": "sts.amazonaws.com",
+            "enabled": false,
+            "expirationSeconds": 86400,
+            "mountPath": "/var/run/secrets/eks.amazonaws.com/serviceaccount"
+          }
+        },
+        "roleArn": {
+          "default": "",
+          "description": "IAM role the pod assumes; rendered as the ServiceAccount's eks.amazonaws.com/role-arn annotation.",
+          "pattern": "^(arn:aws[a-z-]*:iam::[0-9]{12}:role/.+)?$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "CompilerBackendChoice": {
       "enum": [
         "",
@@ -101,6 +189,40 @@
         "workspaceCatalog": {
           "default": false,
           "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "ExternalStateDatabase": {
+      "additionalProperties": false,
+      "properties": {
+        "database": {
+          "default": "pangea_state",
+          "type": "string"
+        },
+        "host": {
+          "default": "",
+          "description": "Set to use this Postgres instead of rendering a CNPG Cluster; secretRef.name is then required.",
+          "type": "string"
+        },
+        "port": {
+          "default": 5432,
+          "format": "uint32",
+          "maximum": 65535.0,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "secretRef": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/StateDatabaseSecretRef"
+            }
+          ],
+          "default": {
+            "name": "",
+            "passwordKey": "password",
+            "userKey": "username"
+          }
         }
       },
       "type": "object"
@@ -459,6 +581,176 @@
       },
       "type": "object"
     },
+    "ProjectedTokenValues": {
+      "additionalProperties": false,
+      "properties": {
+        "audience": {
+          "default": "sts.amazonaws.com",
+          "type": "string"
+        },
+        "enabled": {
+          "default": false,
+          "description": "Project the ServiceAccount token and set AWS_ROLE_ARN and AWS_WEB_IDENTITY_TOKEN_FILE in the chart, for clusters with no EKS pod identity webhook. Needs roleArn.",
+          "type": "boolean"
+        },
+        "expirationSeconds": {
+          "default": 86400,
+          "format": "uint32",
+          "minimum": 600.0,
+          "type": "integer"
+        },
+        "mountPath": {
+          "default": "/var/run/secrets/eks.amazonaws.com/serviceaccount",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "StateDatabasePostgresql": {
+      "additionalProperties": false,
+      "properties": {
+        "maxConnections": {
+          "default": 20,
+          "format": "uint32",
+          "minimum": 5.0,
+          "type": "integer"
+        },
+        "sharedBuffers": {
+          "default": "32MB",
+          "pattern": "^[1-9][0-9]*(kB|MB|GB)$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "StateDatabaseSecretRef": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "default": "",
+          "type": "string"
+        },
+        "passwordKey": {
+          "default": "password",
+          "type": "string"
+        },
+        "userKey": {
+          "default": "username",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "StateDatabaseStorage": {
+      "additionalProperties": false,
+      "properties": {
+        "size": {
+          "default": "1Gi",
+          "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$",
+          "type": "string"
+        },
+        "storageClass": {
+          "default": "",
+          "description": "Empty uses the cluster's default StorageClass.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "StateDatabaseValues": {
+      "additionalProperties": false,
+      "properties": {
+        "clusterName": {
+          "default": "",
+          "description": "CNPG Cluster name. Empty uses <fullname>-state.",
+          "pattern": "^([a-z0-9]([a-z0-9-]{0,48}[a-z0-9])?)?$",
+          "type": "string"
+        },
+        "database": {
+          "default": "pangea_state",
+          "type": "string"
+        },
+        "enabled": {
+          "default": false,
+          "type": "boolean"
+        },
+        "external": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/ExternalStateDatabase"
+            }
+          ],
+          "default": {
+            "database": "pangea_state",
+            "host": "",
+            "port": 5432,
+            "secretRef": {
+              "name": "",
+              "passwordKey": "password",
+              "userKey": "username"
+            }
+          }
+        },
+        "ha": {
+          "default": false,
+          "description": "More than one instance needs ha: true; ha: true needs at least two.",
+          "type": "boolean"
+        },
+        "imageName": {
+          "default": "ghcr.io/cloudnative-pg/postgresql:16.6",
+          "type": "string"
+        },
+        "instances": {
+          "default": 1,
+          "format": "uint32",
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "keepOnUninstall": {
+          "default": true,
+          "description": "helm.sh/resource-policy: keep on the Cluster, so an uninstall leaves the state and its volumes.",
+          "type": "boolean"
+        },
+        "owner": {
+          "default": "pangea",
+          "type": "string"
+        },
+        "postgresql": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/StateDatabasePostgresql"
+            }
+          ],
+          "default": {
+            "maxConnections": 20,
+            "sharedBuffers": "32MB"
+          }
+        },
+        "resources": {
+          "default": {
+            "limits": {
+              "memory": "256Mi"
+            },
+            "requests": {
+              "cpu": "50m",
+              "memory": "128Mi"
+            }
+          }
+        },
+        "storage": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/StateDatabaseStorage"
+            }
+          ],
+          "default": {
+            "size": "1Gi",
+            "storageClass": ""
+          }
+        }
+      },
+      "type": "object"
+    },
     "TofuKeda": {
       "additionalProperties": false,
       "properties": {
@@ -650,6 +942,25 @@
   },
   "description": "Top-level pangea-operator chart values.",
   "properties": {
+    "aws": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/AwsValues"
+        }
+      ],
+      "default": {
+        "webIdentity": {
+          "projectedToken": {
+            "audience": "sts.amazonaws.com",
+            "enabled": false,
+            "expirationSeconds": 86400,
+            "mountPath": "/var/run/secrets/eks.amazonaws.com/serviceaccount"
+          },
+          "roleArn": ""
+        }
+      },
+      "description": "AWS identity of the operator pod. webIdentity.roleArn annotates the ServiceAccount for IRSA; a template selects it with providerCredentials.aws.webIdentity."
+    },
     "compilerBackend": {
       "allOf": [
         {
@@ -766,6 +1077,51 @@
         "enabled": true
       },
       "description": "PrometheusRule CR rendering toggle."
+    },
+    "stateDatabase": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/StateDatabaseValues"
+        }
+      ],
+      "default": {
+        "clusterName": "",
+        "database": "pangea_state",
+        "enabled": false,
+        "external": {
+          "database": "pangea_state",
+          "host": "",
+          "port": 5432,
+          "secretRef": {
+            "name": "",
+            "passwordKey": "password",
+            "userKey": "username"
+          }
+        },
+        "ha": false,
+        "imageName": "ghcr.io/cloudnative-pg/postgresql:16.6",
+        "instances": 1,
+        "keepOnUninstall": true,
+        "owner": "pangea",
+        "postgresql": {
+          "maxConnections": 20,
+          "sharedBuffers": "32MB"
+        },
+        "resources": {
+          "limits": {
+            "memory": "256Mi"
+          },
+          "requests": {
+            "cpu": "50m",
+            "memory": "128Mi"
+          }
+        },
+        "storage": {
+          "size": "1Gi",
+          "storageClass": ""
+        }
+      },
+      "description": "A CNPG Cluster for pangea_state, or an external Postgres, wired into the operator's PG* env. Off by default."
     },
     "tofuWorkers": {
       "allOf": [

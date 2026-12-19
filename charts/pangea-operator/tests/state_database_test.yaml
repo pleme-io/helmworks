@@ -1,0 +1,178 @@
+suite: stateDatabase renders a CNPG pangea_state Cluster or names an external one, and wires PG* from it
+templates:
+  - templates/state-database.yaml
+  - templates/deployment.yaml
+release:
+  name: pangea-operator
+  namespace: pangea-system
+tests:
+  - it: renders no Cluster by default
+    template: templates/state-database.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders a one-instance CNPG Cluster with the small defaults
+    template: templates/state-database.yaml
+    set:
+      stateDatabase.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Cluster
+      - isAPIVersion:
+          of: postgresql.cnpg.io/v1
+      - equal:
+          path: metadata.name
+          value: pangea-operator-state
+      - equal:
+          path: metadata.namespace
+          value: pangea-system
+      - equal:
+          path: metadata.annotations["helm.sh/resource-policy"]
+          value: keep
+      - equal:
+          path: spec.instances
+          value: 1
+      - equal:
+          path: spec.storage
+          value:
+            size: 1Gi
+      - equal:
+          path: spec.resources
+          value:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+      - equal:
+          path: spec.postgresql.parameters
+          value:
+            shared_buffers: 32MB
+            max_connections: "20"
+      - equal:
+          path: spec.bootstrap.initdb
+          value:
+            database: pangea_state
+            owner: pangea
+
+  - it: names the storage class, the cluster and drops the keep annotation when asked
+    template: templates/state-database.yaml
+    set:
+      stateDatabase.enabled: true
+      stateDatabase.clusterName: pg
+      stateDatabase.keepOnUninstall: false
+      stateDatabase.storage.storageClass: gp3
+    asserts:
+      - equal:
+          path: metadata.name
+          value: pg
+      - notExists:
+          path: metadata.annotations
+      - equal:
+          path: spec.storage.storageClass
+          value: gp3
+
+  - it: refuses more than one instance without ha
+    template: templates/state-database.yaml
+    set:
+      stateDatabase.enabled: true
+      stateDatabase.instances: 3
+    asserts:
+      - failedTemplate:
+          errorPattern: "stateDatabase.instances"
+
+  - it: refuses ha with one instance
+    template: templates/state-database.yaml
+    set:
+      stateDatabase.enabled: true
+      stateDatabase.ha: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "stateDatabase.instances: Must be greater than or equal to 2"
+
+  - it: renders three instances under ha
+    template: templates/state-database.yaml
+    set:
+      stateDatabase.enabled: true
+      stateDatabase.ha: true
+      stateDatabase.instances: 3
+    asserts:
+      - equal:
+          path: spec.instances
+          value: 3
+
+  - it: wires PG* from the CNPG app Secret and waits for the Cluster
+    template: templates/deployment.yaml
+    documentIndex: 0
+    set:
+      stateDatabase.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PGHOST
+            value: pangea-operator-state-rw.pangea-system.svc.cluster.local
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PGDATABASE
+            value: pangea_state
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PGUSER
+            valueFrom:
+              secretKeyRef:
+                name: pangea-operator-state-app
+                key: username
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PGPASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: pangea-operator-state-app
+                key: password
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: pg-wait
+
+  - it: renders no Cluster for an external database and wires PG* from its Secret
+    set:
+      stateDatabase.enabled: true
+      stateDatabase.external.host: pg.example.internal
+      stateDatabase.external.secretRef.name: pangea-pg
+      stateDatabase.external.secretRef.userKey: user
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: templates/state-database.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PGHOST
+            value: pg.example.internal
+        template: templates/deployment.yaml
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PGUSER
+            valueFrom:
+              secretKeyRef:
+                name: pangea-pg
+                key: user
+        template: templates/deployment.yaml
+        documentIndex: 0
+
+  - it: refuses an external host with no Secret
+    template: templates/deployment.yaml
+    set:
+      stateDatabase.enabled: true
+      stateDatabase.external.host: pg.example.internal
+    asserts:
+      - failedTemplate:
+          errorPattern: "stateDatabase.external.secretRef.name"

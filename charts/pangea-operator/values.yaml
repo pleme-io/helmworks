@@ -31,6 +31,45 @@ serviceAccount:
   # -- ServiceAccount name (auto-generated if empty)
   name: ""
 
+aws:
+  webIdentity:
+    roleArn: ""
+    projectedToken:
+      enabled: false
+      audience: sts.amazonaws.com
+      expirationSeconds: 86400
+      mountPath: /var/run/secrets/eks.amazonaws.com/serviceaccount
+
+stateDatabase:
+  enabled: false
+  clusterName: ""
+  ha: false
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.6
+  database: pangea_state
+  owner: pangea
+  keepOnUninstall: true
+  storage:
+    size: 1Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+  postgresql:
+    sharedBuffers: 32MB
+    maxConnections: 20
+  external:
+    host: ""
+    port: 5432
+    database: pangea_state
+    secretRef:
+      name: ""
+      userKey: username
+      passwordKey: password
+
 rbac:
   # -- Create ClusterRole and ClusterRoleBinding
   create: true

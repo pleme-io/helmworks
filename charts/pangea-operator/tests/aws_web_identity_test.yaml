@@ -1,0 +1,74 @@
+suite: aws.webIdentity annotates the ServiceAccount for IRSA and can project the token itself
+templates:
+  - templates/serviceaccount.yaml
+  - templates/deployment.yaml
+release:
+  name: pangea-operator
+  namespace: pangea-system
+tests:
+  - it: annotates the ServiceAccount with the role ARN
+    template: templates/serviceaccount.yaml
+    set:
+      aws.webIdentity.roleArn: arn:aws:iam::000000000000:role/pangea-operator
+      serviceAccount.annotations:
+        team: infra
+    asserts:
+      - equal:
+          path: metadata.annotations
+          value:
+            eks.amazonaws.com/role-arn: arn:aws:iam::000000000000:role/pangea-operator
+            team: infra
+
+  - it: leaves the pod to the EKS webhook unless the token is projected
+    template: templates/deployment.yaml
+    documentIndex: 0
+    set:
+      aws.webIdentity.roleArn: arn:aws:iam::000000000000:role/pangea-operator
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AWS_WEB_IDENTITY_TOKEN_FILE
+          any: true
+
+  - it: projects the token and sets the web identity env when asked
+    template: templates/deployment.yaml
+    documentIndex: 0
+    set:
+      aws.webIdentity.roleArn: arn:aws:iam::000000000000:role/pangea-operator
+      aws.webIdentity.projectedToken.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AWS_ROLE_ARN
+            value: arn:aws:iam::000000000000:role/pangea-operator
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AWS_WEB_IDENTITY_TOKEN_FILE
+            value: /var/run/secrets/eks.amazonaws.com/serviceaccount/token
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: aws-web-identity-token
+            projected:
+              sources:
+                - serviceAccountToken:
+                    audience: sts.amazonaws.com
+                    expirationSeconds: 86400
+                    path: token
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: aws-web-identity-token
+            mountPath: /var/run/secrets/eks.amazonaws.com/serviceaccount
+            readOnly: true
+
+  - it: refuses a projected token with no role ARN
+    template: templates/deployment.yaml
+    set:
+      aws.webIdentity.projectedToken.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "aws.webIdentity.roleArn"

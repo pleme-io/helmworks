@@ -1,0 +1,37 @@
+{{- $sd := .Values.stateDatabase | default dict }}
+{{- if and .Values.controlPlane.enabled $sd.enabled (not (include "pangea-operator.stateDatabase.external" .)) }}
+{{- $_ := include "pangea-operator.stateDatabase.postgres" . }}
+{{- $storage := $sd.storage | default dict }}
+{{- $pg := $sd.postgresql | default dict }}
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ include "pangea-operator.stateDatabase.clusterName" . }}
+  namespace: {{ include "pleme-lib.namespace" . }}
+  labels:
+    {{- include "pleme-lib.labels" . | nindent 4 }}
+  {{- if ne (toString $sd.keepOnUninstall) "false" }}
+  annotations:
+    helm.sh/resource-policy: keep
+  {{- end }}
+spec:
+  instances: {{ int ($sd.instances | default 1) }}
+  imageName: {{ $sd.imageName | default "ghcr.io/cloudnative-pg/postgresql:16.6" | quote }}
+  storage:
+    size: {{ $storage.size | default "1Gi" | quote }}
+    {{- with $storage.storageClass }}
+    storageClass: {{ . | quote }}
+    {{- end }}
+  {{- with $sd.resources }}
+  resources:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  postgresql:
+    parameters:
+      shared_buffers: {{ $pg.sharedBuffers | default "32MB" | quote }}
+      max_connections: {{ int ($pg.maxConnections | default 20) | quote }}
+  bootstrap:
+    initdb:
+      database: {{ $sd.database | default "pangea_state" | quote }}
+      owner: {{ $sd.owner | default "pangea" | quote }}
+{{- end }}
