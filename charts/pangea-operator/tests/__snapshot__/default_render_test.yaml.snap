@@ -9,7 +9,7 @@ the defaults render the 0.11.9 objects:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.11.9
       name: pangea-operator-cpu
       namespace: pangea-system
@@ -34,7 +34,7 @@ the defaults render the 0.11.9 objects:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.11.9
       name: pangea-operator
       namespace: pangea-system
@@ -102,7 +102,7 @@ the defaults render the 0.11.9 objects:
                   valueFrom:
                     fieldRef:
                       fieldPath: metadata.name
-              image: ghcr.io/pleme-io/pangea-operator:0.8.17
+              image: ghcr.io/pleme-io/pangea-operator:0.8.18
               imagePullPolicy: IfNotPresent
               livenessProbe:
                 failureThreshold: 3
@@ -183,7 +183,7 @@ the defaults render the 0.11.9 objects:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.11.9
       name: pangea-operator
       namespace: pangea-system
@@ -207,7 +207,7 @@ the defaults render the 0.11.9 objects:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.11.9
       name: pangea-operator
       namespace: pangea-system
@@ -2409,7 +2409,7 @@ the defaults render the 0.11.9 objects:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         grafana_dashboard: "1"
         helm.sh/chart: pangea-operator-0.11.9
       name: pangea-operator-dashboard
@@ -2454,7 +2454,7 @@ the defaults render the 0.11.9 objects:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.11.9
       name: pangea-operator
     rules:
@@ -2781,7 +2781,7 @@ the defaults render the 0.11.9 objects:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.11.9
       name: pangea-operator
     roleRef:
@@ -2802,7 +2802,7 @@ the defaults render the 0.11.9 objects:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.11.9
       name: pangea-operator
       namespace: pangea-system
@@ -2834,7 +2834,7 @@ the defaults render the 0.11.9 objects:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.11.9
       name: pangea-operator
       namespace: pangea-system

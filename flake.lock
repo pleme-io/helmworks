@@ -6444,11 +6444,11 @@
         "tsunagu": "tsunagu"
       },
       "locked": {
-        "lastModified": 1797687249,
-        "narHash": "sha256-jTRqjQJwP0b9HEct0oIVb4stMvxL8sQ/fJSwHF2YGMc=",
+        "lastModified": 1797687726,
+        "narHash": "sha256-r+V4gZlqI6B2qm3HylNrUZLfS2d/ylvBW+6kNlGQ5sA=",
         "owner": "pleme-io",
         "repo": "pangea-operator",
-        "rev": "57c436e323de180d7f3355954d3a6c78cfb45383",
+        "rev": "b94705d3d4db84341e2c557a6113e12123805749",
         "type": "github"
       },
       "original": {

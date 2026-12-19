@@ -1,9 +1,9 @@
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
-  name: infrastructuretemplates.pangea.pleme.io
   annotations:
     helm.sh/resource-policy: keep
+  name: infrastructuretemplates.pangea.pleme.io
 spec:
   group: pangea.pleme.io
   names:
@@ -430,7 +430,7 @@ spec:
                         nullable: true
                         type: string
                       rolesAnywhere:
-                        description: IAM Roles Anywhere session source. Mutually exclusive with `secretRef`.
+                        description: IAM Roles Anywhere session source. Mutually exclusive with `secretRef` and `webIdentity`.
                         nullable: true
                         properties:
                           certSecretRef:
@@ -468,7 +468,7 @@ spec:
                         - trustAnchorArn
                         type: object
                       secretRef:
-                        description: Secret containing static AWS credentials. Mutually exclusive with `rolesAnywhere`.
+                        description: Secret containing static AWS credentials. Mutually exclusive with `rolesAnywhere` and `webIdentity`.
                         nullable: true
                         properties:
                           name:
@@ -481,10 +481,28 @@ spec:
                         required:
                         - name
                         type: object
+                      webIdentity:
+                        description: Web-identity (IRSA) session source. Mutually exclusive with `secretRef` and `rolesAnywhere`.
+                        nullable: true
+                        properties:
+                          roleArn:
+                            description: IAM role ARN the session assumes, `arn:aws:iam::<account>:role/<name>`.
+                            type: string
+                          sessionName:
+                            description: STS session name, 2 to 64 characters of `[A-Za-z0-9+=,.@_-]`. Defaults to `pangea-operator`.
+                            nullable: true
+                            type: string
+                          tokenFile:
+                            description: Absolute path of the projected service-account token. Defaults to the IRSA path `/var/run/secrets/eks.amazonaws.com/serviceaccount/token`.
+                            nullable: true
+                            type: string
+                        required:
+                        - roleArn
+                        type: object
                     type: object
                     x-kubernetes-validations:
-                    - message: exactly one of secretRef or rolesAnywhere must be set
-                      rule: has(self.secretRef) != has(self.rolesAnywhere)
+                    - message: exactly one of secretRef, rolesAnywhere or webIdentity must be set
+                      rule: '(has(self.secretRef) ? 1 : 0) + (has(self.rolesAnywhere) ? 1 : 0) + (has(self.webIdentity) ? 1 : 0) == 1'
                   cloudflare:
                     description: Cloudflare credentials configuration.
                     nullable: true
@@ -1218,6 +1236,55 @@ spec:
                 format: uint64
                 minimum: 0.0
                 type: integer
+              destroyLatch:
+                description: 'The destroy authorization this template''s destroy started under, written when the template enters `Destroying`. While it is held, expiry of `spec.destroyAuthorization.expiresAt` does not withdraw the destroy: it finishes or fails loudly. Any other change to the authorization withdraws it, and the finalizer stays held.'
+                nullable: true
+                properties:
+                  authorizedBy:
+                    type: string
+                  expiresAt:
+                    type: string
+                  latchedAt:
+                    format: date-time
+                    type: string
+                  reason:
+                    type: string
+                  template:
+                    type: string
+                required:
+                - authorizedBy
+                - expiresAt
+                - latchedAt
+                - reason
+                - template
+                type: object
+              destroyPlan:
+                description: What the destroy will remove, read from state before the first destroy call.
+                nullable: true
+                properties:
+                  count:
+                    format: uint32
+                    minimum: 0.0
+                    type: integer
+                  executor:
+                    type: string
+                  observed:
+                    description: False when the executor cannot list its state; `resources` is then empty and says nothing.
+                    type: boolean
+                  plannedAt:
+                    format: date-time
+                    type: string
+                  resources:
+                    items:
+                      type: string
+                    type: array
+                required:
+                - count
+                - executor
+                - observed
+                - plannedAt
+                - resources
+                type: object
               driftDetails:
                 default: []
                 description: |-

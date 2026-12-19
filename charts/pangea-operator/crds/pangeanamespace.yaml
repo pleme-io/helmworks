@@ -1,9 +1,9 @@
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
-  name: pangeanamespaces.pangea.pleme.io
   annotations:
     helm.sh/resource-policy: keep
+  name: pangeanamespaces.pangea.pleme.io
 spec:
   group: pangea.pleme.io
   names:
@@ -225,7 +225,7 @@ spec:
               defaultTags:
                 additionalProperties:
                   type: string
-                description: Default tags to apply to all resources in this namespace.
+                description: Tags every template in this namespace hands its AWS provider as `default_tags`. A template's own `default_tags` win per key.
                 type: object
               defaultVariables:
                 additionalProperties: true

@@ -9,7 +9,7 @@ the KEDA tofu pools under tofuWorkers render what workers rendered:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.9.25
       name: pangea-operator
       namespace: pangea-system
@@ -77,7 +77,7 @@ the KEDA tofu pools under tofuWorkers render what workers rendered:
                   valueFrom:
                     fieldRef:
                       fieldPath: metadata.name
-              image: ghcr.io/pleme-io/pangea-operator:0.8.17
+              image: ghcr.io/pleme-io/pangea-operator:0.8.18
               imagePullPolicy: IfNotPresent
               livenessProbe:
                 failureThreshold: 3
@@ -158,7 +158,7 @@ the KEDA tofu pools under tofuWorkers render what workers rendered:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.9.25
         pangea.pleme.io/work-class: medium
       name: pangea-operator-worker-medium
@@ -188,7 +188,7 @@ the KEDA tofu pools under tofuWorkers render what workers rendered:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.9.25
         pangea.pleme.io/work-class: small
       name: pangea-operator-worker-small
@@ -218,7 +218,7 @@ the KEDA tofu pools under tofuWorkers render what workers rendered:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.9.25
       name: medium
     spec:
@@ -234,7 +234,7 @@ the KEDA tofu pools under tofuWorkers render what workers rendered:
       workerImage:
         pullPolicy: IfNotPresent
         repository: ghcr.io/pleme-io/pangea-operator-worker
-        tag: 0.8.17
+        tag: 0.8.18
   5: |
     apiVersion: pangea.pleme.io/v1alpha1
     kind: PangeaWorkClass
@@ -245,7 +245,7 @@ the KEDA tofu pools under tofuWorkers render what workers rendered:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.9.25
       name: small
     spec:
@@ -261,7 +261,7 @@ the KEDA tofu pools under tofuWorkers render what workers rendered:
       workerImage:
         pullPolicy: IfNotPresent
         repository: ghcr.io/pleme-io/pangea-operator-worker
-        tag: 0.8.17
+        tag: 0.8.18
 the autoscaled leaf workers under workers render what leaf.workers rendered:
   1: |
     apiVersion: apps/v1
@@ -273,7 +273,7 @@ the autoscaled leaf workers under workers render what leaf.workers rendered:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.9.25
       name: pangea-operator
       namespace: pangea-system
@@ -349,7 +349,7 @@ the autoscaled leaf workers under workers render what leaf.workers rendered:
                   valueFrom:
                     fieldRef:
                       fieldPath: metadata.name
-              image: ghcr.io/pleme-io/pangea-operator:0.8.17
+              image: ghcr.io/pleme-io/pangea-operator:0.8.18
               imagePullPolicy: IfNotPresent
               livenessProbe:
                 failureThreshold: 3
@@ -430,7 +430,7 @@ the autoscaled leaf workers under workers render what leaf.workers rendered:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator-leaf-worker
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.9.25
       name: pangea-operator-leaf-worker
       namespace: pangea-system
@@ -507,7 +507,7 @@ the autoscaled leaf workers under workers render what leaf.workers rendered:
                       fieldPath: metadata.name
                 - name: PANGEA_LEAF_ROLE
                   value: worker
-              image: ghcr.io/pleme-io/pangea-operator:0.8.17
+              image: ghcr.io/pleme-io/pangea-operator:0.8.18
               imagePullPolicy: IfNotPresent
               livenessProbe:
                 failureThreshold: 3
@@ -589,7 +589,7 @@ the autoscaled leaf workers under workers render what leaf.workers rendered:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.9.25
       name: pangea-operator-leaf-worker
       namespace: pangea-system
@@ -655,7 +655,7 @@ the autoscaled leaf workers under workers render what leaf.workers rendered:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.9.25
         pleme.io/jetstream-config: "true"
       name: pangea-operator-jetstream
@@ -674,7 +674,7 @@ the autoscaled leaf workers under workers render what leaf.workers rendered:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.9.25
         pleme.io/jetstream-init: "true"
       name: pangea-operator-jetstream-init
@@ -809,7 +809,7 @@ the defaults render the same objects:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.9.25
       name: pangea-operator
       namespace: pangea-system
@@ -877,7 +877,7 @@ the defaults render the same objects:
                   valueFrom:
                     fieldRef:
                       fieldPath: metadata.name
-              image: ghcr.io/pleme-io/pangea-operator:0.8.17
+              image: ghcr.io/pleme-io/pangea-operator:0.8.18
               imagePullPolicy: IfNotPresent
               livenessProbe:
                 failureThreshold: 3
@@ -959,7 +959,7 @@ the fixed leaf workers under workers render what leaf.workers rendered:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.9.25
       name: pangea-operator
       namespace: pangea-system
@@ -1035,7 +1035,7 @@ the fixed leaf workers under workers render what leaf.workers rendered:
                   valueFrom:
                     fieldRef:
                       fieldPath: metadata.name
-              image: ghcr.io/pleme-io/pangea-operator:0.8.17
+              image: ghcr.io/pleme-io/pangea-operator:0.8.18
               imagePullPolicy: IfNotPresent
               livenessProbe:
                 failureThreshold: 3
@@ -1116,7 +1116,7 @@ the fixed leaf workers under workers render what leaf.workers rendered:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator-leaf-worker
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.9.25
       name: pangea-operator-leaf-worker
       namespace: pangea-system
@@ -1194,7 +1194,7 @@ the fixed leaf workers under workers render what leaf.workers rendered:
                       fieldPath: metadata.name
                 - name: PANGEA_LEAF_ROLE
                   value: worker
-              image: ghcr.io/pleme-io/pangea-operator:0.8.17
+              image: ghcr.io/pleme-io/pangea-operator:0.8.18
               imagePullPolicy: IfNotPresent
               livenessProbe:
                 failureThreshold: 3
@@ -1309,7 +1309,7 @@ the fixed leaf workers under workers render what leaf.workers rendered:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.9.25
         pleme.io/jetstream-config: "true"
       name: pangea-operator-jetstream
@@ -1328,7 +1328,7 @@ the fixed leaf workers under workers render what leaf.workers rendered:
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/name: pangea-operator
         app.kubernetes.io/part-of: nexus-platform
-        app.kubernetes.io/version: 0.8.17
+        app.kubernetes.io/version: 0.8.18
         helm.sh/chart: pangea-operator-0.9.25
         pleme.io/jetstream-init: "true"
       name: pangea-operator-jetstream-init
