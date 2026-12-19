@@ -69,4 +69,5 @@ jobs:
       chartPath: ./charts
       charts: ${{ needs.changes.outputs.names }}
       runner: pleme-helmworks-release
+      token-source: none
     secrets: inherit
