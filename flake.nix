@@ -22,6 +22,7 @@
       url = "github:cachix/devenv";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    pangea-operator.url = "github:pleme-io/pangea-operator";
   };
 
   outputs = inputs@{ flake-parts, substrate, ... }:
@@ -176,6 +177,47 @@
             cargoLock.lockFile = ./suites/valkey-compat/Cargo.lock;
             meta.mainProgram = "valkey-compat";
           };
+
+          pangeaOperatorChart =
+            if system != "x86_64-linux" then { apps = { }; checks = { }; }
+            else
+              let
+                operator = "${inputs.pangea-operator.packages.${system}.pangea-operator-noruby-bin}/bin/pangea-operator";
+                chartApp = name: flag: {
+                  type = "app";
+                  program = toString (pkgs.writeShellScript name ''
+                    exec ${operator} ${flag} "$(${pkgs.git}/bin/git rev-parse --show-toplevel)/charts/pangea-operator"
+                  '');
+                };
+                fresh = pkgs.runCommand "pangea-operator-chart-fresh" { } ''
+                  ${operator} --check-chart ${./charts/pangea-operator}
+                  touch $out
+                '';
+                unittest = pkgs.runCommand "pangea-operator-unittest" { } ''
+                  export HOME=$TMPDIR
+                  cp -r ${./charts/pangea-operator} chart && chmod -R u+w chart
+                  rm -rf chart/charts && mkdir chart/charts && cp -r ${./charts/pleme-lib} chart/charts/pleme-lib
+                  ${pkgs.kubernetes-helmPlugins.helm-unittest}/helm-unittest/untt chart
+                  touch $out
+                '';
+              in
+              {
+                apps = {
+                  "chart-generate:pangea-operator" = chartApp "chart-generate-pangea-operator" "--write-chart";
+                  "chart-check:pangea-operator" = chartApp "chart-check-pangea-operator" "--check-chart";
+                  "release:pangea-operator" = {
+                    type = "app";
+                    program = toString (pkgs.writeShellScript "release-pangea-operator" ''
+                      test -e ${fresh} && test -e ${unittest}
+                      exec ${helmApps."release:pangea-operator".program}
+                    '');
+                  };
+                };
+                checks = {
+                  pangea-operator-chart-fresh = fresh;
+                  pangea-operator-unittest = unittest;
+                };
+              };
 
           # Use substrate's mkHelmAllApps for all chart lifecycle apps
           helmApps = substrateLib.mkHelmAllApps {
@@ -939,12 +981,14 @@
 
         in {
           packages = chartPackages // { inherit valuesSchema valkeyCompat; };
-          apps = helmApps // stackApps;
+          apps = helmApps // stackApps // pangeaOperatorChart.apps;
 
-          checks.values-schema-fresh = pkgs.runCommand "values-schema-fresh" { } ''
-            ${valuesSchema}/bin/helmworks-values-schema --check --charts ${./charts}
-            touch $out
-          '';
+          checks = {
+            values-schema-fresh = pkgs.runCommand "values-schema-fresh" { } ''
+              ${valuesSchema}/bin/helmworks-values-schema --check --charts ${./charts}
+              touch $out
+            '';
+          } // pangeaOperatorChart.checks;
 
           devShells.default = pkgs.mkShell {
             packages = [

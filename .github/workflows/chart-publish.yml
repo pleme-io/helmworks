@@ -43,10 +43,19 @@ jobs:
         with:
           before: ${{ github.event.before }}
 
+  pangea-operator-gate:
+    name: pangea-operator chart gate
+    needs: changes
+    if: contains(needs.changes.outputs.names, 'pangea-operator')
+    runs-on: pleme-helmworks-release
+    steps:
+      - uses: actions/checkout@v4
+      - run: nix build --no-link .#checks.x86_64-linux.pangea-operator-chart-fresh .#checks.x86_64-linux.pangea-operator-unittest
+
   publish:
     name: Publish
-    needs: changes
-    if: needs.changes.outputs.names != '' && vars.IMAGE_PUSH_ENABLED == 'true'
+    needs: [changes, pangea-operator-gate]
+    if: ${{ !failure() && !cancelled() && needs.changes.outputs.names != '' && vars.IMAGE_PUSH_ENABLED == 'true' }}
     permissions:
       contents: read
       packages: write
