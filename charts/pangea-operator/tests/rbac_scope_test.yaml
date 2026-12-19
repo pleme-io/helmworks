@@ -1,0 +1,151 @@
+suite: RBAC follows watchNamespaces
+templates:
+  - templates/rbac.yaml
+release:
+  name: pangea-operator
+  namespace: pangea-system
+tests:
+  - it: unset renders the values ClusterRole and its binding only
+    asserts:
+      - hasDocuments:
+          count: 2
+      - isKind:
+          of: ClusterRole
+        documentIndex: 0
+      - contains:
+          path: rules
+          content:
+            apiGroups: ["pangea.pleme.io"]
+            resources: ["infrastructuretemplates", "infrastructuretemplates/status", "infrastructuretemplates/finalizers"]
+            verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+        documentIndex: 0
+
+  - it: set renders a Role and RoleBinding per watched namespace and one in the release namespace
+    set:
+      watchNamespaces: [db-env, db-env-2]
+    asserts:
+      - hasDocuments:
+          count: 8
+      - isKind:
+          of: Role
+        documentIndex: 2
+      - equal:
+          path: metadata.namespace
+          value: db-env
+        documentIndex: 2
+      - equal:
+          path: metadata.namespace
+          value: db-env-2
+        documentIndex: 4
+      - equal:
+          path: metadata.namespace
+          value: pangea-system
+        documentIndex: 6
+      - isKind:
+          of: RoleBinding
+        documentIndex: 7
+      - equal:
+          path: roleRef.kind
+          value: Role
+        documentIndex: 7
+
+  - it: set keeps only cluster-scoped kinds in the ClusterRole and names the watched namespaces
+    set:
+      watchNamespaces: [db-env]
+    documentIndex: 0
+    asserts:
+      - isKind:
+          of: ClusterRole
+      - contains:
+          path: rules
+          content:
+            apiGroups: ["pangea.pleme.io"]
+            resources: ["operatorpolicies", "operatorpolicies/status"]
+            verbs: ["get", "list", "watch", "patch", "update"]
+      - contains:
+          path: rules
+          content:
+            apiGroups: [""]
+            resources: ["namespaces"]
+            resourceNames: ["db-env"]
+            verbs: ["get"]
+      - notContains:
+          path: rules
+          content:
+            apiGroups: ["pangea.pleme.io"]
+            resources: ["infrastructuretemplates", "infrastructuretemplates/status", "infrastructuretemplates/finalizers"]
+            verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+      - notContains:
+          path: rules
+          content:
+            apiGroups: [""]
+            resources: ["secrets"]
+            verbs: ["get", "list", "watch", "create", "patch", "update"]
+
+  - it: a watched namespace Role grants the namespaced kinds and no lease
+    set:
+      watchNamespaces: [db-env]
+    documentIndex: 2
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: db-env
+      - contains:
+          path: rules
+          content:
+            apiGroups: ["pangea.pleme.io"]
+            resources: ["infrastructuretemplates", "infrastructuretemplates/status", "infrastructuretemplates/finalizers"]
+            verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+      - contains:
+          path: rules
+          content:
+            apiGroups: ["batch"]
+            resources: ["jobs"]
+            verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+      - notContains:
+          path: rules
+          content:
+            apiGroups: ["coordination.k8s.io"]
+            resources: ["leases"]
+            verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+  - it: the release namespace Role carries the lease, and joins the watched rules when it is watched too
+    set:
+      watchNamespaces: [pangea-system]
+    asserts:
+      - hasDocuments:
+          count: 4
+      - equal:
+          path: metadata.namespace
+          value: pangea-system
+        documentIndex: 2
+      - contains:
+          path: rules
+          content:
+            apiGroups: ["coordination.k8s.io"]
+            resources: ["leases"]
+            verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+        documentIndex: 2
+      - contains:
+          path: rules
+          content:
+            apiGroups: ["pangea.pleme.io"]
+            resources: ["infrastructuretemplates", "infrastructuretemplates/status", "infrastructuretemplates/finalizers"]
+            verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+        documentIndex: 2
+
+  - it: scopeToWatchNamespaces false keeps the values ClusterRole with watchNamespaces set
+    set:
+      watchNamespaces: [db-env]
+      rbac:
+        scopeToWatchNamespaces: false
+    asserts:
+      - hasDocuments:
+          count: 2
+      - contains:
+          path: rules
+          content:
+            apiGroups: ["coordination.k8s.io"]
+            resources: ["leases"]
+            verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+        documentIndex: 0

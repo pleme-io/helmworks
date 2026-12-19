@@ -153,6 +153,19 @@
         }
       ]
     },
+    "rbac": {
+      "description": "Operator RBAC. create renders it; rules is the ClusterRole when every namespace is watched; scopeToWatchNamespaces renders, when watchNamespaces is set, a Role per watched namespace and one in the release namespace from the operator's declared needs (rbac/access.yaml), keeping a ClusterRole only for cluster-scoped kinds.",
+      "default": {
+        "create": true,
+        "scopeToWatchNamespaces": true,
+        "rules": []
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/RbacValues"
+        }
+      ]
+    },
     "stateDatabase": {
       "description": "A CNPG Cluster for pangea_state, or an external Postgres, wired into the operator's PG* env. Off by default.",
       "default": {
@@ -328,7 +341,7 @@
       "type": "object",
       "properties": {
         "dialects": {
-          "description": "Template dialects: auto, ruby, lava, json and hcl each on or off, json_strip_comment_keys, and enforce.",
+          "description": "Template dialects: auto, ruby, lava, json and hcl each on or off, json_strip_comment_keys, hcl_modules (flatten nested module calls at compile time), and enforce.",
           "anyOf": [
             {
               "$ref": "#/definitions/DialectsConfig"
@@ -459,6 +472,10 @@
           "type": "boolean"
         },
         "hcl": {
+          "default": true,
+          "type": "boolean"
+        },
+        "hcl_modules": {
           "default": true,
           "type": "boolean"
         },
@@ -893,6 +910,25 @@
         }
       },
       "additionalProperties": false
+    },
+    "RbacValues": {
+      "type": "object",
+      "properties": {
+        "create": {
+          "default": true,
+          "type": "boolean"
+        },
+        "rules": {
+          "default": [],
+          "type": "array",
+          "items": true
+        },
+        "scopeToWatchNamespaces": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
     },
     "ResourcePolicy": {
       "description": "Which resource changes a plan may carry. Enforced at plan time: a plan with any change outside the policy is refused before approval and never applies. Empty lists place no bound.",

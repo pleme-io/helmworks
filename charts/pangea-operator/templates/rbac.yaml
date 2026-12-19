@@ -1,28 +1,83 @@
 {{- if .Values.controlPlane.enabled }}
 {{- if .Values.rbac.create }}
+{{- $watch := .Values.watchNamespaces | default list | uniq | sortAlpha }}
+{{- $fullname := include "pleme-lib.fullname" . }}
+{{- $release := include "pleme-lib.namespace" . }}
+{{- $scoped := and $watch (ne .Values.rbac.scopeToWatchNamespaces false) }}
+{{- $access := dict }}
+{{- if $scoped }}
+{{- $access = .Files.Get "rbac/access.yaml" | fromYaml }}
+{{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: {{ include "pleme-lib.fullname" . }}
+  name: {{ $fullname }}
   labels:
     {{- include "pleme-lib.labels" . | nindent 4 }}
 rules:
+{{- if $scoped }}
+  {{- toYaml $access.cluster | nindent 2 }}
+  {{- range $access.watchedNamespaceObjects }}
+  - apiGroups: {{ toJson .apiGroups }}
+    resources: {{ toJson .resources }}
+    resourceNames: {{ toJson $watch }}
+    verbs: {{ toJson .verbs }}
+  {{- end }}
+{{- else }}
   {{- toYaml .Values.rbac.rules | nindent 2 }}
+{{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: {{ include "pleme-lib.fullname" . }}
+  name: {{ $fullname }}
   labels:
     {{- include "pleme-lib.labels" . | nindent 4 }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: {{ include "pleme-lib.fullname" . }}
+  name: {{ $fullname }}
 subjects:
   - kind: ServiceAccount
     name: {{ include "pleme-lib.serviceAccountName" . }}
-    namespace: {{ include "pleme-lib.namespace" . }}
+    namespace: {{ $release }}
+{{- if $scoped }}
+{{- range $ns := append $watch $release | uniq | sortAlpha }}
+{{- $rules := list }}
+{{- if has $ns $watch }}
+{{- $rules = concat $rules $access.watched }}
+{{- end }}
+{{- if eq $ns $release }}
+{{- $rules = concat $rules $access.operator }}
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $fullname }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "pleme-lib.labels" $ | nindent 4 }}
+rules:
+  {{- toYaml $rules | nindent 2 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $fullname }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "pleme-lib.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $fullname }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "pleme-lib.serviceAccountName" $ }}
+    namespace: {{ $release }}
+{{- end }}
+{{- end }}
 {{- end }}
 {{- end }}

@@ -75,6 +75,7 @@ stateDatabase:
 rbac:
   # -- Create ClusterRole and ClusterRoleBinding
   create: true
+  scopeToWatchNamespaces: true
   # -- RBAC rules for the operator
   rules:
     # ── Infrastructure CRDs ──

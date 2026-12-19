@@ -1,0 +1,324 @@
+cluster:
+- apiGroups:
+  - pangea.pleme.io
+  resources:
+  - architecturegems
+  - architecturegems/status
+  - architecturegems/finalizers
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - pangea.pleme.io
+  resources:
+  - workspacecatalogs
+  - workspacecatalogs/status
+  - workspacecatalogs/finalizers
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - pangea.pleme.io
+  resources:
+  - pangeanamespaces
+  - pangeanamespaces/status
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - pangea.pleme.io
+  resources:
+  - synthesizerformats
+  - synthesizerformats/status
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - pangea.pleme.io
+  resources:
+  - operatorpolicies
+  - operatorpolicies/status
+  verbs:
+  - get
+  - list
+  - watch
+  - patch
+  - update
+- apiGroups:
+  - pangea.pleme.io
+  resources:
+  - pangeafleetstatuses
+  - pangeafleetstatuses/status
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - patch
+  - update
+- apiGroups:
+  - pangea.pleme.io
+  resources:
+  - reconciliationloops
+  - reconciliationloops/status
+  - reconciliationloops/finalizers
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - patch
+  - update
+operator:
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - ''
+  resources:
+  - secrets
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - patch
+  - update
+- apiGroups:
+  - ''
+  resources:
+  - events
+  verbs:
+  - create
+  - patch
+- apiGroups:
+  - events.k8s.io
+  resources:
+  - events
+  verbs:
+  - create
+  - patch
+  - update
+- apiGroups:
+  - ''
+  resources:
+  - pods
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - coordination.k8s.io
+  resources:
+  - leases
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+watched:
+- apiGroups:
+  - pangea.pleme.io
+  resources:
+  - infrastructuretemplates
+  - infrastructuretemplates/status
+  - infrastructuretemplates/finalizers
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - pangea.pleme.io
+  resources:
+  - infrastructureflows
+  - infrastructureflows/status
+  - infrastructureflows/finalizers
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - pangea.pleme.io
+  resources:
+  - packerbuilds
+  - packerbuilds/status
+  - packerbuilds/finalizers
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - pangea.pleme.io
+  resources:
+  - amitests
+  - amitests/status
+  - amitests/finalizers
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - pangea.pleme.io
+  resources:
+  - imagepipelines
+  - imagepipelines/status
+  - imagepipelines/finalizers
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - pangea.pleme.io
+  resources:
+  - complianceschedules
+  - complianceschedules/status
+  - complianceschedules/finalizers
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - pangea.pleme.io
+  resources:
+  - compliancebindings
+  - compliancebindings/status
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - pangea.pleme.io
+  resources:
+  - pangeadashboards
+  - pangeadashboards/status
+  verbs:
+  - get
+  - list
+  - watch
+  - patch
+  - update
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - ''
+  resources:
+  - secrets
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - patch
+  - update
+- apiGroups:
+  - ''
+  resources:
+  - events
+  verbs:
+  - create
+  - patch
+- apiGroups:
+  - events.k8s.io
+  resources:
+  - events
+  verbs:
+  - create
+  - patch
+  - update
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - batch
+  resources:
+  - cronjobs
+  verbs:
+  - get
+  - list
+  - watch
+watchedNamespaceObjects:
+- apiGroups:
+  - ''
+  resources:
+  - namespaces
+  verbs:
+  - get
