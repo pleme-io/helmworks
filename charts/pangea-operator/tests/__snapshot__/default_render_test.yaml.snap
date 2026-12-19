@@ -1,0 +1,2840 @@
+the defaults render the 0.11.9 objects:
+  1: |
+    apiVersion: breathe.pleme.io/v1
+    kind: CpuBand
+    metadata:
+      labels:
+        app: pangea-operator
+        app.kubernetes.io/instance: pangea-operator
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pangea-operator
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 0.8.17
+        helm.sh/chart: pangea-operator-0.11.9
+      name: pangea-operator-cpu
+      namespace: pangea-system
+    spec:
+      ceiling: 2000m
+      disruptionPolicy: restartFreeOnly
+      dryRun: true
+      floor: 200m
+      mode: shadow
+      postureRef: critical
+      targetRef:
+        apiVersion: apps/v1
+        kind: Deployment
+        name: pangea-operator
+  2: |
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      labels:
+        app: pangea-operator
+        app.kubernetes.io/instance: pangea-operator
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pangea-operator
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 0.8.17
+        helm.sh/chart: pangea-operator-0.11.9
+      name: pangea-operator
+      namespace: pangea-system
+    spec:
+      replicas: 1
+      selector:
+        matchLabels:
+          app.kubernetes.io/instance: pangea-operator
+          app.kubernetes.io/name: pangea-operator
+      strategy:
+        type: Recreate
+      template:
+        metadata:
+          annotations:
+            prometheus.io/path: /metrics
+            prometheus.io/port: "9090"
+            prometheus.io/scrape: "true"
+          labels:
+            app: pangea-operator
+            app.kubernetes.io/instance: pangea-operator
+            app.kubernetes.io/name: pangea-operator
+        spec:
+          automountServiceAccountToken: true
+          containers:
+            - env:
+                - name: POD_NAME
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.name
+                - name: POD_NAMESPACE
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.namespace
+                - name: NODE_NAME
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: spec.nodeName
+                - name: RUST_LOG
+                  value: pangea_operator=info
+                - name: TOFU_BINARY
+                  value: /usr/local/bin/tofu
+                - name: PANGEA_FORBID_TOFU
+                  value: "true"
+                - name: PANGEA_TIMEOUT
+                  value: "600"
+                - name: PACKER_BINARY
+                  value: /usr/local/bin/packer
+                - name: PACKER_TIMEOUT
+                  value: "2700"
+                - name: PANGEA_WORKSPACE_BASE
+                  value: /var/pangea/workspaces
+                - name: COMPILER_ENDPOINT
+                  value: http://localhost:8082
+                - name: PANGEA_COMPILER_BACKEND
+                  value: lava
+                - name: PANGEA_LAVA_RUBY
+                  value: "on"
+                - name: PANGEA_GEM_CACHE_DIR
+                  value: /var/pangea/gems
+                - name: PANGEA_RUBY_WORKERS
+                  value: "1"
+                - name: PANGEA_HONOR_RECONCILE_REQUESTS
+                  value: "false"
+                - name: POD_NAME
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.name
+              image: ghcr.io/pleme-io/pangea-operator:0.8.17
+              imagePullPolicy: IfNotPresent
+              livenessProbe:
+                failureThreshold: 3
+                httpGet:
+                  path: /healthz
+                  port: http
+                initialDelaySeconds: 5
+                periodSeconds: 10
+                timeoutSeconds: 1
+              name: pangea-operator
+              ports:
+                - containerPort: 8080
+                  name: http
+                  protocol: TCP
+                - containerPort: 9090
+                  name: metrics
+                  protocol: TCP
+                - containerPort: 8081
+                  name: graphql
+                  protocol: TCP
+              readinessProbe:
+                failureThreshold: 2
+                httpGet:
+                  path: /readyz
+                  port: http
+                initialDelaySeconds: 5
+                periodSeconds: 5
+                timeoutSeconds: 1
+              resources:
+                limits:
+                  cpu: "1"
+                  memory: 512Mi
+                requests:
+                  cpu: 200m
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+                readOnlyRootFilesystem: true
+                seccompProfile:
+                  type: RuntimeDefault
+              startupProbe:
+                failureThreshold: 30
+                httpGet:
+                  path: /healthz
+                  port: http
+                initialDelaySeconds: 5
+                periodSeconds: 5
+              volumeMounts:
+                - mountPath: /var/pangea/workspaces
+                  name: workspaces
+                - mountPath: /tmp
+                  name: tmp
+          securityContext:
+            fsGroup: 1000
+            runAsNonRoot: true
+            runAsUser: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          serviceAccountName: pangea-operator
+          terminationGracePeriodSeconds: 30
+          volumes:
+            - emptyDir:
+                sizeLimit: 2Gi
+              name: workspaces
+            - emptyDir:
+                sizeLimit: 256Mi
+              name: tmp
+  3: |
+    apiVersion: operator.victoriametrics.com/v1beta1
+    kind: VMServiceScrape
+    metadata:
+      labels:
+        app: pangea-operator
+        app.kubernetes.io/instance: pangea-operator
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pangea-operator
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 0.8.17
+        helm.sh/chart: pangea-operator-0.11.9
+      name: pangea-operator
+      namespace: pangea-system
+    spec:
+      endpoints:
+        - interval: 30s
+          path: /metrics
+          port: metrics
+          scrapeTimeout: 10s
+      selector:
+        matchLabels:
+          app.kubernetes.io/instance: pangea-operator
+          app.kubernetes.io/name: pangea-operator
+  4: |
+    apiVersion: operator.victoriametrics.com/v1beta1
+    kind: VMRule
+    metadata:
+      labels:
+        app: pangea-operator
+        app.kubernetes.io/instance: pangea-operator
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pangea-operator
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 0.8.17
+        helm.sh/chart: pangea-operator-0.11.9
+      name: pangea-operator
+      namespace: pangea-system
+    spec:
+      groups:
+        - interval: 30s
+          name: pangea-operator
+          rules:
+            - alert: PangeaMagmaApplyFailing
+              annotations:
+                description: '{{ $value }} resources failed in the last magma apply for {{ $labels.template }} ({{ $labels.target_namespace }}) for 10m.'
+                summary: Magma apply partially failing for {{ $labels.template }}
+              expr: max by (template, target_namespace) (pangea_magma_resources_failed) > 0
+              for: 10m
+              labels:
+                severity: critical
+            - alert: PangeaOperatorDown
+              annotations:
+                description: The pangea-operator metrics endpoint has been unreachable for 5m.
+                summary: pangea-operator is down
+              expr: up{job="pangea-operator"} == 0
+              for: 5m
+              labels:
+                severity: critical
+            - alert: PangeaReconcileRateHigh
+              annotations:
+                description: Controller {{ $labels.controller }} is reconciling >1/s for 5m — likely a self-trigger status-write loop.
+                summary: Reconcile rate high for {{ $labels.controller }}
+              expr: sum by (controller) (rate(pangea_controller_reconciliations_total[1m])) > 1
+              for: 5m
+              labels:
+                severity: warning
+            - alert: PangeaOperatorErrorRate
+              annotations:
+                description: Reconcile errors >0.5/s for 5m. Check operator logs + template status.
+                summary: pangea-operator reconcile error rate elevated
+              expr: rate(pangea_controller_reconciliations_total{result="error"}[5m]) > 0.5
+              for: 5m
+              labels:
+                severity: warning
+            - alert: PangeaTemplateNotSettled
+              annotations:
+                description: Template {{ $labels.template }} ({{ $labels.target_namespace }}) has Settled=False for 15m.
+                summary: Template not settled for {{ $labels.template }}
+              expr: pangea_settled == 0
+              for: 15m
+              labels:
+                severity: warning
+            - alert: PangeaSettlingEscalation
+              annotations:
+                description: A settling-failure escalation fired ({{ $labels.reason }}) for {{ $labels.template }} ({{ $labels.target_namespace }}).
+                summary: Settling escalation for {{ $labels.template }}
+              expr: increase(pangea_settling_failures_total[5m]) > 0
+              for: 5m
+              labels:
+                severity: warning
+            - alert: PangeaTemplateStuckCompiling
+              annotations:
+                description: '{{ $value }} consecutive compile failures for {{ $labels.target_namespace }}/{{ $labels.name }}.'
+                summary: 'Template stuck compiling: {{ $labels.name }}'
+              expr: pangea_template_consecutive_compile_failures >= 3
+              for: 5m
+              labels:
+                severity: warning
+            - alert: PangeaCompileQueueBacklog
+              annotations:
+                description: The magnus compile dispatcher queue has held >10 pending requests for 10m — compile is the serialization bottleneck.
+                summary: Compile dispatcher queue backlog
+              expr: pangea_compile_queue_depth > 10
+              for: 10m
+              labels:
+                severity: warning
+        - interval: 30s
+          name: pangea-operator-truth
+          rules:
+            - alert: PangeaConditionBehindGeneration
+              annotations:
+                remedy: 'auto: the pass watchdog re-dispatches a generation not started within its deadline (stall pendingNotStarted); PangeaGenerationLagUnremedied pages if it does not converge'
+                summary: '{{ $labels.namespace }}/{{ $labels.template }} reports {{ $labels.type }}=True for a generation {{ $value }} behind spec'
+              expr: pangea_template_condition_generations_behind{type=~"Ready|Settled"} > 0 and on (template, namespace, type) pangea_template_condition{status="True"} == 1
+              for: 10m
+              labels:
+                remedy_mode: auto
+                severity: warning
+            - alert: PangeaGenerationLagUnremedied
+              annotations:
+                remedy: 'page: the automatic re-dispatch did not converge; read status.pass and status.reactions, then the operator log for the template'
+                summary: '{{ $labels.namespace }}/{{ $labels.template }} has trailed its spec by {{ $value }} generation(s) for 30m'
+              expr: pangea_template_generations_behind > 0 unless on (template, namespace) pangea_template_awaiting_approval == 1
+              for: 30m
+              labels:
+                remedy_mode: page
+                severity: critical
+        - interval: 30s
+          name: pangea-operator-progress
+          rules:
+            - alert: PangeaPassStalled
+              annotations:
+                remedy: 'auto: queuedBehind waits on the blocking pass; pendingNotStarted, heartbeatLost and noProgress re-dispatch the reconcile; orphanedPhase resumes under this incarnation'
+                summary: '{{ $labels.namespace }}/{{ $labels.template }} pass stalled ({{ $labels.state }})'
+              expr: pangea_template_stall{state!="unnamed"} == 1
+              for: 5m
+              labels:
+                remedy_mode: auto
+                severity: warning
+            - alert: PangeaPassStallUnremedied
+              annotations:
+                remedy: 'page: the re-dispatch did not move the pass; check pangea_template_reactions and the in-flight provider RPC'
+                summary: '{{ $labels.namespace }}/{{ $labels.template }} pass stalled ({{ $labels.state }}) for 30m despite its remedy'
+              expr: pangea_template_stall{state!="unnamed"} == 1
+              for: 30m
+              labels:
+                remedy_mode: page
+                severity: critical
+            - alert: PangeaPassStallUnnamed
+              annotations:
+                remedy: 'page: name the state in StallState and give it a remedy'
+                summary: '{{ $labels.namespace }}/{{ $labels.template }} pass is in a stall state the operator cannot name'
+              expr: pangea_template_stall{state="unnamed"} == 1
+              for: 1m
+              labels:
+                remedy_mode: page
+                severity: critical
+            - alert: PangeaProviderRpcHung
+              annotations:
+                remedy: 'auto: no progress past the phase deadline names the stall noProgress and re-dispatches, which restarts the provider process'
+                summary: '{{ $labels.namespace }}/{{ $labels.template }} provider RPC {{ $labels.rpc }} outstanding for {{ $value }}s'
+              expr: pangea_template_in_flight_rpc_age_seconds > 900
+              for: 2m
+              labels:
+                remedy_mode: auto
+                severity: warning
+            - alert: PangeaPhaseTooLong
+              annotations:
+                remedy: 'auto: the reactive policy escalates a phase past its bound; PangeaPassStallUnremedied pages if the pass is also stalled'
+                summary: '{{ $labels.namespace }}/{{ $labels.template }} has been in one expensive phase for over an hour'
+              expr: pangea_template_phase_age_seconds > 3600 and on (template, namespace) pangea_template_phase{phase=~"Compiling|Planning|Applying"} == 1 unless on (template, namespace) pangea_template_awaiting_approval == 1
+              for: 5m
+              labels:
+                remedy_mode: auto
+                severity: warning
+            - alert: PangeaOperatorWedged
+              annotations:
+                remedy: 'auto: /healthz fails on the same gate, so the kubelet restarts the operator; PangeaOperatorRestarting pages if restarts repeat'
+                summary: pangea-operator has pending work and no template reconcile finished inside the wedge window
+              expr: pangea_operator_progress{reading="wedged"} == 1
+              for: 1m
+              labels:
+                remedy_mode: auto
+                severity: critical
+            - alert: PangeaProjectionStale
+              annotations:
+                remedy: 'page: every projected alert is blind until it ticks; read the operator log for ''status projection'''
+                summary: pangea-operator's status projection has not ticked for over 5m
+              expr: time() - pangea_operator_progress{reading="projection_timestamp_seconds"} > 300 unless on (job, instance) pleme:target_host_settling
+              for: 5m
+              labels:
+                remedy_mode: page
+                severity: warning
+            - alert: PangeaAdmissionDeferring
+              annotations:
+                remedy: 'page: real contention; raise the workspace concurrency budget or spread the work'
+                summary: workspace {{ $labels.scope }} has deferred {{ $labels.phase }} for an hour
+              expr: sum by (scope, phase) (rate(pangea_admission_deferred_total[15m])) > 0
+              for: 1h
+              labels:
+                remedy_mode: page
+                severity: info
+        - interval: 30s
+          name: pangea-operator-imports
+          rules:
+            - alert: PangeaImportLooping
+              annotations:
+                remedy: 'page: a retry cannot import an object that does not exist; fix importHints or the declared resource'
+                summary: '{{ $labels.namespace }}/{{ $labels.template }} failed {{ $value }} imports in an hour'
+              expr: sum by (template, namespace, workspace) (increase(pangea_template_events_total{reason="ImportFailed"}[1h])) >= 3
+              for: 5m
+              labels:
+                remedy_mode: page
+                severity: warning
+        - interval: 30s
+          name: pangea-operator-stack
+          rules:
+            - alert: PangeaCronJobFailing
+              annotations:
+                remedy: 'page: the job''s program is red (read the newest failed pod''s log); the CronJob retries on its schedule'
+                summary: CronJob {{ $labels.namespace }}/{{ $labels.cronjob }} failed {{ $value }} runs in a row
+              expr: pangea_cronjob_consecutive_failures >= 2
+              for: 1m
+              labels:
+                remedy_mode: page
+                severity: warning
+            - alert: PangeaCronJobNoSuccess
+              annotations:
+                remedy: 'page: fix the program the job runs; nothing downstream of it is current'
+                summary: CronJob {{ $labels.namespace }}/{{ $labels.cronjob }} has not succeeded for over 2h
+              expr: time() - pangea_cronjob_last_success_timestamp_seconds > 7200
+              for: 5m
+              labels:
+                remedy_mode: page
+                severity: critical
+            - alert: PangeaPostgresRestartStorm
+              annotations:
+                remedy: 'page, never auto: each restart is a crash recovery of the state store; read its log for the shutdown cause before anything restarts it again'
+                summary: pangea-postgres restarted {{ $value }} times in an hour
+              expr: increase(pangea_stack_container_restarts{app="pangea-postgres"}[1h]) >= 3 unless on (job, instance) max_over_time(pleme:target_host_settling[1h])
+              for: 1m
+              labels:
+                remedy_mode: page
+                severity: critical
+            - alert: PangeaPostgresNotReady
+              annotations:
+                remedy: 'page: every magma pass blocks on the state store'
+                summary: pangea-postgres is not ready
+              expr: pangea_stack_container_ready{app="pangea-postgres"} == 0 unless on (job, instance) pleme:target_host_settling
+              for: 5m
+              labels:
+                remedy_mode: page
+                severity: critical
+            - alert: PangeaOperatorRestarting
+              annotations:
+                remedy: 'page: repeated restarts mean the liveness remedy is not curing the cause; read the previous container''s log'
+                summary: pangea-operator restarted {{ $value }} times in an hour
+              expr: increase(pangea_stack_container_restarts{app="pangea-operator"}[1h]) >= 3 unless on (job, instance) max_over_time(pleme:target_host_settling[1h])
+              for: 1m
+              labels:
+                remedy_mode: page
+                severity: warning
+        - interval: 30s
+          name: pangea-operator-leaves
+          rules:
+            - alert: PangeaWorkspaceLeavesUnhealthy
+              annotations:
+                remedy: 'page: the siblings keep converging; read the parent status.leaves for the named leaves, then each leaf''s status.pass'
+                summary: '{{ $labels.namespace }}/{{ $labels.workspace }} has {{ $value }} leaves {{ $labels.state }}'
+              expr: sum by (workspace, namespace, state) (pangea_workspace_leaves{state=~"failed|stalled|rate_limited|blocked"}) > 0
+              for: 15m
+              labels:
+                remedy_mode: page
+                severity: warning
+        - interval: 30s
+          name: pangea-operator-sync
+          rules:
+            - alert: PangeaTemplateFailed
+              annotations:
+                remedy: 'page: read status.lastError and the operator log for the template, fix the cause, then let it reconcile; a catalog''s leaves page through PangeaWorkspaceLeavesUnhealthy instead'
+                summary: '{{ $labels.namespace }}/{{ $labels.template }} is in phase Failed'
+              expr: pangea_template_phase{phase="Failed"} == 1 unless on (workspace, namespace) group by (workspace, namespace) (pangea_workspace_leaves)
+              for: 5m
+              labels:
+                remedy_mode: page
+                severity: critical
+            - alert: PangeaTemplateNotReady
+              annotations:
+                remedy: 'page: read the Ready condition''s reason and message, then status.pass; Failed, Drifted and Pending have their own alerts, and a suspended template is not projected'
+                summary: '{{ $labels.namespace }}/{{ $labels.template }} has reported Ready={{ $labels.status }} for over 2h'
+              expr: pangea_template_condition{type="Ready",status!="True"} == 1 unless on (template, namespace, workspace) pangea_template_phase{phase=~"Failed|Drifted|Pending"} == 1 unless on (workspace, namespace) group by (workspace, namespace) (pangea_workspace_leaves)
+              for: 2h
+              labels:
+                remedy_mode: page
+                severity: warning
+            - alert: PangeaTemplateDriftedUnreconciled
+              annotations:
+                remedy: 'page: with autoApprove false the drift waits for approval; approve the plan, set autoApprove, or undo the out-of-band change'
+                summary: '{{ $labels.namespace }}/{{ $labels.template }} has been Drifted for {{ $value | humanizeDuration }} without a reconcile'
+              expr: pangea_template_phase_age_seconds > 7200 and on (template, namespace, workspace) pangea_template_phase{phase="Drifted"} == 1 unless on (workspace, namespace) group by (workspace, namespace) (pangea_workspace_leaves)
+              for: 5m
+              labels:
+                remedy_mode: page
+                severity: warning
+            - alert: PangeaTemplatePendingTooLong
+              annotations:
+                remedy: 'page: no pass started; check admission (PangeaAdmissionDeferring), the source, and status.pass'
+                summary: '{{ $labels.namespace }}/{{ $labels.template }} has been Pending for {{ $value | humanizeDuration }}'
+              expr: pangea_template_phase_age_seconds > 7200 and on (template, namespace, workspace) pangea_template_phase{phase="Pending"} == 1 unless on (workspace, namespace) group by (workspace, namespace) (pangea_workspace_leaves)
+              for: 5m
+              labels:
+                remedy_mode: page
+                severity: warning
+            - alert: PangeaWorkspaceLeavesNotSynced
+              annotations:
+                remedy: 'page: the parent status.leaves names them; read each leaf''s phase and status.pass (a Drifted leaf waits for approval when autoApprove is false)'
+                summary: '{{ $labels.namespace }}/{{ $labels.workspace }} has {{ $value }} leaves out of Ready for over 2h'
+              expr: count by (workspace, namespace) (pangea_template_phase_age_seconds > 7200 and on (template, namespace, workspace) pangea_template_phase{phase!~"Ready|Failed"} == 1 and on (workspace, namespace) group by (workspace, namespace) (pangea_workspace_leaves)) > 0
+              for: 5m
+              labels:
+                remedy_mode: page
+                severity: warning
+            - alert: PangeaRouterLeafAwaitingApproval
+              annotations:
+                remedy: 'page: read the Healthy condition (reason AwaitingPlanApproval names each pending change and the plan hash); the operator approves with spec.approvedPlanHash or undoes the change on the router; never apply by hand'
+                summary: 'router leaf {{ $labels.namespace }}/{{ $labels.template }} holds a proven plan for approval for {{ $value | humanizeDuration }}: the router or its declaration changed'
+              expr: pangea_template_phase_age_seconds{workspace=~"(roteador|repetidor)-.+"} > 900 and on (template, namespace, workspace) pangea_template_awaiting_approval == 1
+              for: 1m
+              labels:
+                remedy_mode: page
+                severity: warning
+            - alert: PangeaRouterLeafNotReady
+              annotations:
+                remedy: 'page: read the Healthy condition and status.lastEscalationReason, then status.pass and status.lastError; a Stalled pass names its wedge state'
+                summary: router leaf {{ $labels.namespace }}/{{ $labels.template }} has been {{ $labels.phase }} for over 15m
+              expr: pangea_template_phase{phase!="Ready",workspace=~"(roteador|repetidor)-.+"} == 1 and on (template, namespace, workspace) pangea_template_phase_age_seconds > 900 unless on (template, namespace, workspace) pangea_template_awaiting_approval == 1
+              for: 1m
+              labels:
+                remedy_mode: page
+                severity: warning
+            - alert: PangeaWorkspaceLeavesUnlabeled
+              annotations:
+                remedy: 'page: these leaves carry no per-leaf series, so no age; read the parent status.leaves'
+                summary: workspace {{ $labels.workspace }} has had unhealthy leaves past the per-leaf series cap for 6h ({{ $value }} now)
+              expr: pangea_workspace_leaves_unlabeled > 0
+              for: 6h
+              labels:
+                remedy_mode: page
+                severity: warning
+            - alert: PangeaWorkspaceCatalogSuspended
+              annotations:
+                remedy: 'page: a manual brake left on; set spec.suspend to false once its reason is gone'
+                summary: WorkspaceCatalog {{ $labels.workspace }} has been suspended for over 1h; none of its templates reconcile
+              expr: pangea_workspace_catalog_suspended == 1
+              for: 1h
+              labels:
+                remedy_mode: page
+                severity: warning
+            - alert: PangeaOperatorMetricsAbsent
+              annotations:
+                remedy: 'page: check the scrape target (up{job="pangea-operator"}), the operator pod, and whether the /metrics body finishes inside the scrape timeout'
+                summary: pangea-operator metrics are absent; every pangea alert is blind
+              expr: absent(pangea_operator_progress{reading="projection_timestamp_seconds"}) unless on () pleme:target_host_settling{job="pangea-operator"}
+              for: 10m
+              labels:
+                remedy_mode: page
+                severity: warning
+        - interval: 5m
+          name: pangea-operator-credentials
+          rules:
+            - alert: PangeaRolesAnywhereCertExpiring
+              annotations:
+                remedy: 'page: reissue the leaf from the workload-identity CA, sops set workload-identity/<leaf>/tls-crt and tls-key in nix secrets.yaml, then rebuild the node that seeds the Secret'
+                summary: '{{ $labels.namespace }}/{{ $labels.cert }} Roles Anywhere certificate expires in {{ printf "%.0f" $value }} days'
+              expr: (pangea_roles_anywhere_cert_not_after_seconds - time()) / 86400 < 30
+              for: 1h
+              labels:
+                remedy_mode: page
+                severity: warning
+            - alert: PangeaRolesAnywhereCertExpired
+              annotations:
+                remedy: 'page: reissue the leaf from the workload-identity CA, sops set workload-identity/<leaf>/tls-crt and tls-key in nix secrets.yaml, then rebuild the node that seeds the Secret'
+                summary: '{{ $labels.namespace }}/{{ $labels.cert }} Roles Anywhere certificate has expired; every leaf using it fails to sign in'
+              expr: pangea_roles_anywhere_cert_not_after_seconds - time() < 0
+              for: 5m
+              labels:
+                remedy_mode: page
+                severity: critical
+        - interval: 1m
+          name: pangea-operator-errors
+          rules:
+            - alert: PangeaReconcileErrors
+              annotations:
+                remedy: 'page: the environment is not error-free; open the pangea-operator dashboard''s errors row for the failing objects, then read each one''s status.lastError'
+                summary: '{{ $labels.error_type }} reconciles failed {{ printf "%.0f" $value }} times in the last hour ({{ $labels.reason }}), every hour for an hour'
+              expr: sum by (error_type, reason) (increase(pangea_reconciliation_errors_total[1h])) > 0
+              for: 1h
+              labels:
+                remedy_mode: page
+                severity: warning
+            - alert: PangeaTemplateErrorLoop
+              annotations:
+                remedy: 'page: the requeue retries a cause that does not clear; read status.lastError and the operator log for the template, fix the source or its credentials'
+                summary: '{{ $labels.target_namespace }}/{{ $labels.name }} failed {{ printf "%.0f" $value }} reconciles in an hour ({{ $labels.reason }})'
+              expr: sum by (name, target_namespace, reason) (increase(pangea_reconciliation_errors_total{error_type="template"}[1h])) >= 6
+              for: 30m
+              labels:
+                remedy_mode: page
+                severity: warning
+            - alert: PangeaTemplateStallLoop
+              annotations:
+                remedy: 'page: each re-dispatch clears the stall but the next pass stalls again; read status.pass and the in-flight provider RPC for the cause'
+                summary: '{{ $labels.namespace }}/{{ $labels.template }} stalled {{ printf "%.0f" $value }} times in 6h ({{ $labels.state }})'
+              expr: sum by (template, namespace, state) (increase(pangea_template_stalls_total[6h])) >= 3 unless on () count(sum by (template, namespace) (increase(pangea_template_stalls_total[6h])) >= 3) > 10
+              for: 10m
+              labels:
+                remedy_mode: page
+                severity: warning
+            - alert: PangeaStallLoopWidespread
+              annotations:
+                remedy: 'page: one cause behind many templates (provider, state store, operator saturation); read pangea_template_stalls_total by state on the pangea-operator dashboard, fix the shared cause, not single templates'
+                summary: '{{ $value }} templates stalled 3 or more times each in the last 6h'
+              expr: count(sum by (template, namespace) (increase(pangea_template_stalls_total[6h])) >= 3) > 10
+              for: 10m
+              labels:
+                remedy_mode: page
+                severity: warning
+            - alert: PangeaStallStorm
+              annotations:
+                remedy: 'page: a fleet-wide cause (provider rate limit, state store, operator saturation); read pangea_template_stalls_total by state and the compile queue depth before touching single templates'
+                summary: pangea templates entered Stalled {{ printf "%.0f" $value }} times in the last hour
+              expr: sum(increase(pangea_template_stalls_total[1h])) > 100
+              for: 30m
+              labels:
+                remedy_mode: page
+                severity: critical
+            - alert: PangeaCompileFailing
+              annotations:
+                remedy: 'page: the template source does not compile; read status.lastError, fix the source in pangea-architectures, and let the next pass compile it'
+                summary: '{{ $labels.target_namespace }}/{{ $labels.name }} failed {{ $value }} compiles in a row'
+              expr: pangea_template_consecutive_compile_failures >= 3
+              for: 15m
+              labels:
+                remedy_mode: page
+                severity: warning
+            - alert: PangeaPassHeartbeatUnwatched
+              annotations:
+                remedy: 'page: the pass watchdog is blind to this pass; read status.pass and the operator log, then restart the pass by bumping spec'
+                summary: '{{ $labels.namespace }}/{{ $labels.template }} pass has not beaten for {{ $value }}s and the watchdog has not named a stall'
+              expr: pangea_template_pass_heartbeat_age_seconds > 300 and on (template, namespace, workspace) pangea_template_pass{kind=~"planning|applying"} == 1 unless on (template, namespace, workspace) pangea_template_stall == 1 unless on (template, namespace) pangea_template_pass_parked == 1
+              for: 10m
+              labels:
+                remedy_mode: page
+                severity: critical
+            - alert: PangeaPassWatchdogSilent
+              annotations:
+                remedy: 'page: read the operator log for ''template pass watchdog running'' and the per-tick work; an operator before the watchdog tick metric never reports it'
+                summary: the template pass watchdog on {{ $labels.instance }} has not finished a tick; no stall can be named and every PangeaPassHeartbeatUnwatched is its symptom
+              expr: (time() - pangea_pass_watchdog_last_tick_timestamp_seconds > 300) or (pangea_operator_progress{reading="projection_timestamp_seconds"} unless on (job, instance) pangea_pass_watchdog_last_tick_timestamp_seconds)
+              for: 10m
+              labels:
+                remedy_mode: page
+                severity: critical
+        - interval: 5m
+          name: pangea-operator-latency
+          rules:
+            - expr: histogram_quantile(0.95, sum by (le, workspace) (rate(pangea_leaf_plan_seconds_bucket[1h])))
+              record: pangea:leaf_plan_seconds:p95_1h
+            - alert: PangeaLeafPlanRegressed
+              annotations:
+                remedy: 'page: plans got slower; compare provider RPC latency (pangea_provider_rpc_seconds) and the compile queue depth, then the operator change that landed when the curve moved'
+                summary: workspace {{ $labels.workspace }} leaf plan p95 is {{ printf "%.0f" $value }}s, over twice its 7-day median
+              expr: pangea:leaf_plan_seconds:p95_1h > 2 * quantile_over_time(0.5, pangea:leaf_plan_seconds:p95_1h[7d] offset 1h) and pangea:leaf_plan_seconds:p95_1h > 30
+              for: 1h
+              labels:
+                remedy_mode: page
+                severity: warning
+  5: |
+    apiVersion: v1
+    data:
+      pangea-operator.json: |
+        {
+          "annotations": {
+            "list": [
+
+            ]
+          },
+          "description": "",
+          "editable": true,
+          "fiscalYearStartMonth": 0,
+          "graphTooltip": 1,
+          "id": null,
+          "links": [
+
+          ],
+          "panels": [
+            {
+              "id": 1,
+              "type": "row",
+              "title": "Status — what needs attention?",
+              "gridPos": {
+                "h": 1,
+                "w": 24,
+                "x": 0,
+                "y": 0
+              },
+              "collapsed": false,
+              "panels": [
+
+              ]
+            },
+            {
+              "id": 2,
+              "title": "Operator down",
+              "type": "stat",
+              "gridPos": {
+                "h": 4,
+                "w": 4,
+                "x": 0,
+                "y": 1
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "count(up{job=\"pangea-operator\"} == 0) or vector(0)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  }
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "orange",
+                        "value": 1.0
+                      },
+                      {
+                        "color": "red",
+                        "value": 1.0
+                      }
+                    ]
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "auto",
+                "justifyMode": "auto",
+                "wideLayout": true,
+                "colorMode": "background",
+                "graphMode": "area"
+              },
+              "description": "1 = the operator metrics endpoint is down. Nothing reconciles. Red = page. (Not-wired vs down: see Data presence below.)"
+            },
+            {
+              "id": 3,
+              "title": "Templates not settled",
+              "type": "stat",
+              "gridPos": {
+                "h": 4,
+                "w": 4,
+                "x": 4,
+                "y": 1
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "count(pangea_settled == 0) or vector(0)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  }
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "orange",
+                        "value": 1.0
+                      },
+                      {
+                        "color": "red",
+                        "value": 3.0
+                      }
+                    ]
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "auto",
+                "justifyMode": "auto",
+                "wideLayout": true,
+                "colorMode": "background",
+                "graphMode": "area"
+              },
+              "description": "Templates whose Settled condition is False — still converging, drifting, or stuck. The headline SLI: 0 = the whole fleet is at rest."
+            },
+            {
+              "id": 4,
+              "title": "Resources failing apply",
+              "type": "stat",
+              "gridPos": {
+                "h": 4,
+                "w": 4,
+                "x": 8,
+                "y": 1
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "max(pangea_magma_resources_failed) or vector(0)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  }
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "orange",
+                        "value": 1.0
+                      },
+                      {
+                        "color": "red",
+                        "value": 1.0
+                      }
+                    ]
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "auto",
+                "justifyMode": "auto",
+                "wideLayout": true,
+                "colorMode": "background",
+                "graphMode": "area"
+              },
+              "description": "Max resources failed in the last magma apply across templates. Any >0 = a template is not fully applying — see Magma apply outcomes."
+            },
+            {
+              "id": 5,
+              "title": "Consecutive compile fails",
+              "type": "stat",
+              "gridPos": {
+                "h": 4,
+                "w": 4,
+                "x": 12,
+                "y": 1
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "max(pangea_template_consecutive_compile_failures) or vector(0)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  }
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "orange",
+                        "value": 1.0
+                      },
+                      {
+                        "color": "red",
+                        "value": 5.0
+                      }
+                    ]
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "auto",
+                "justifyMode": "auto",
+                "wideLayout": true,
+                "colorMode": "background",
+                "graphMode": "area"
+              },
+              "description": "Worst per-template consecutive compile-failure streak. Rising = a template's Ruby/gem source is broken; at 5 it escalates (settling)."
+            },
+            {
+              "id": 6,
+              "title": "Reconcile errors /s",
+              "type": "stat",
+              "gridPos": {
+                "h": 4,
+                "w": 4,
+                "x": 16,
+                "y": 1
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum(rate(pangea_controller_reconciliations_total{result=\"error\"}[5m])) or vector(0)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  }
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "reqps",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "orange",
+                        "value": 0.1
+                      },
+                      {
+                        "color": "red",
+                        "value": 0.5
+                      }
+                    ]
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "auto",
+                "justifyMode": "auto",
+                "wideLayout": true,
+                "colorMode": "background",
+                "graphMode": "area"
+              },
+              "description": "Reconcile error rate across all controllers. Green 0 = clean. See the ERROR logs window at the bottom for the cause."
+            },
+            {
+              "id": 7,
+              "title": "Reconcile loop (rate)",
+              "type": "stat",
+              "gridPos": {
+                "h": 4,
+                "w": 4,
+                "x": 20,
+                "y": 1
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "max(sum by (controller) (rate(pangea_controller_reconciliations_total[1m]))) or vector(0)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  }
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "reqps",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "orange",
+                        "value": 1.0
+                      },
+                      {
+                        "color": "red",
+                        "value": 5.0
+                      }
+                    ]
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "auto",
+                "justifyMode": "auto",
+                "wideLayout": true,
+                "colorMode": "background",
+                "graphMode": "area"
+              },
+              "description": "Busiest controller's reconcile/s. >1/s sustained = a self-trigger status-write loop (the rio firefighting class) burning CPU + etcd."
+            },
+            {
+              "id": 8,
+              "type": "row",
+              "title": "Data presence",
+              "gridPos": {
+                "h": 1,
+                "w": 24,
+                "x": 0,
+                "y": 5
+              },
+              "collapsed": false,
+              "panels": [
+
+              ]
+            },
+            {
+              "id": 9,
+              "title": "Scrape targets — up (1) / down (0)",
+              "type": "table",
+              "gridPos": {
+                "h": 9,
+                "w": 24,
+                "x": 0,
+                "y": 6
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "up{job=~\"pangea-operator\"}",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  },
+                  "instant": true
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+              },
+              "description": "Per (job,instance) scrape health. 1 = scraped + healthy, 0 = target DOWN. A job absent from this table is NOT WIRED (no scrape config) — that is the real cause of its panels' no-data."
+            },
+            {
+              "id": 10,
+              "title": "Targets down",
+              "type": "stat",
+              "gridPos": {
+                "h": 4,
+                "w": 6,
+                "x": 0,
+                "y": 15
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "count(up{job=~\"pangea-operator\"} == 0) or vector(0)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  }
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "red",
+                        "value": 1.0
+                      }
+                    ]
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "auto",
+                "justifyMode": "auto",
+                "wideLayout": true,
+                "colorMode": "value",
+                "graphMode": "area"
+              },
+              "description": "Number of expected scrape targets reporting up==0. >0 = a real target is failing (not \"no data yet\")."
+            },
+            {
+              "id": 11,
+              "title": "Expected jobs present (of 1)",
+              "type": "stat",
+              "gridPos": {
+                "h": 4,
+                "w": 6,
+                "x": 6,
+                "y": 15
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "count(group by (job) (up{job=~\"pangea-operator\"})) or vector(0)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  }
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "yellow",
+                        "value": 1.0
+                      },
+                      {
+                        "color": "green",
+                        "value": 1.0
+                      }
+                    ]
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "auto",
+                "justifyMode": "auto",
+                "wideLayout": true,
+                "colorMode": "value",
+                "graphMode": "area"
+              },
+              "description": "Distinct jobs reporting `up` out of the 1 this dashboard depends on. Below target = an exporter is not deployed/scraped (e.g. node-exporter) — fix the scrape, do not wait for data."
+            },
+            {
+              "id": 12,
+              "type": "row",
+              "title": "Reconcile health",
+              "gridPos": {
+                "h": 1,
+                "w": 24,
+                "x": 0,
+                "y": 19
+              },
+              "collapsed": false,
+              "panels": [
+
+              ]
+            },
+            {
+              "id": 13,
+              "title": "Reconciliations per second (by controller + result)",
+              "type": "timeseries",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 20
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum by (controller, result)(rate(pangea_controller_reconciliations_total[5m])) or vector(0)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  },
+                  "legendFormat": "{{controller}} · {{result}}"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "reqps",
+                  "custom": {
+                    "fillOpacity": 12,
+                    "gradientMode": "opacity",
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "lineInterpolation": "linear",
+                    "pointSize": 5,
+                    "axisBorderShow": false
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                },
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull",
+                    "max",
+                    "mean"
+                  ]
+                }
+              }
+            },
+            {
+              "id": 14,
+              "title": "Active reconciliations",
+              "type": "stat",
+              "gridPos": {
+                "h": 4,
+                "w": 6,
+                "x": 12,
+                "y": 20
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "pangea_active_reconciliations",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  }
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "auto",
+                "justifyMode": "auto",
+                "wideLayout": true,
+                "colorMode": "value",
+                "graphMode": "area"
+              }
+            },
+            {
+              "id": 15,
+              "title": "p95 reconciliation duration (by phase)",
+              "type": "timeseries",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 28
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "histogram_quantile(0.95, sum by (phase, le)(rate(pangea_reconciliation_duration_seconds_bucket[5m])))",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  },
+                  "legendFormat": "{{phase}}"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "s",
+                  "min": 0.0,
+                  "custom": {
+                    "fillOpacity": 12,
+                    "gradientMode": "opacity",
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "lineInterpolation": "linear",
+                    "pointSize": 5,
+                    "axisBorderShow": false
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                },
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull",
+                    "max",
+                    "mean"
+                  ]
+                }
+              }
+            },
+            {
+              "id": 16,
+              "type": "row",
+              "title": "Template phases",
+              "gridPos": {
+                "h": 1,
+                "w": 24,
+                "x": 0,
+                "y": 36
+              },
+              "collapsed": false,
+              "panels": [
+
+              ]
+            },
+            {
+              "id": 17,
+              "title": "InfrastructureTemplates by phase",
+              "type": "timeseries",
+              "gridPos": {
+                "h": 8,
+                "w": 16,
+                "x": 0,
+                "y": 37
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum by (phase)(pangea_templates_by_phase)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  },
+                  "legendFormat": "{{phase}}"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "stacking": {
+                      "mode": "normal",
+                      "group": "A"
+                    }
+                  }
+                }
+              },
+              "options": {
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                },
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull",
+                    "max",
+                    "mean"
+                  ]
+                }
+              }
+            },
+            {
+              "id": 18,
+              "title": "Settled templates",
+              "type": "stat",
+              "gridPos": {
+                "h": 4,
+                "w": 8,
+                "x": 16,
+                "y": 37
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum(pangea_settled)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  }
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "red",
+                        "value": null
+                      },
+                      {
+                        "color": "green",
+                        "value": 1.0
+                      }
+                    ]
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "auto",
+                "justifyMode": "auto",
+                "wideLayout": true,
+                "colorMode": "background",
+                "graphMode": "area"
+              },
+              "description": "Entities that reached the good terminal phase. Green = converged."
+            },
+            {
+              "id": 19,
+              "title": "Max consecutive drift cycles",
+              "type": "stat",
+              "gridPos": {
+                "h": 4,
+                "w": 6,
+                "x": 0,
+                "y": 45
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "max(pangea_consecutive_drift_cycles)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  }
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "red",
+                        "value": 1.0
+                      }
+                    ]
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "auto",
+                "justifyMode": "auto",
+                "wideLayout": true,
+                "colorMode": "value",
+                "graphMode": "area"
+              }
+            },
+            {
+              "id": 20,
+              "type": "row",
+              "title": "Magma apply outcomes",
+              "gridPos": {
+                "h": 1,
+                "w": 24,
+                "x": 0,
+                "y": 49
+              },
+              "collapsed": false,
+              "panels": [
+
+              ]
+            },
+            {
+              "id": 21,
+              "title": "Resources FAILED in last magma apply (by template)",
+              "type": "table",
+              "gridPos": {
+                "h": 9,
+                "w": 24,
+                "x": 0,
+                "y": 50
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum by (template, target_namespace)(pangea_magma_resources_failed) > 0",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  },
+                  "instant": true
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "red",
+                        "value": 1.0
+                      }
+                    ]
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+              },
+              "description": "Each row is a resource currently failing. Empty = all healthy."
+            },
+            {
+              "id": 22,
+              "title": "Resources applied in last magma apply (by template)",
+              "type": "timeseries",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 59
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum by (template) (pangea_magma_resources_applied)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  },
+                  "legendFormat": "{{template}}"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "fillOpacity": 12,
+                    "gradientMode": "opacity",
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "lineInterpolation": "linear",
+                    "pointSize": 5,
+                    "axisBorderShow": false
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                },
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull",
+                    "max",
+                    "mean"
+                  ]
+                }
+              }
+            },
+            {
+              "id": 23,
+              "title": "Magma apply runs/sec — Failed phase (by template)",
+              "type": "timeseries",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 59
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum by (template)(rate(pangea_magma_apply_total{phase=\"Failed\"}[5m])) or vector(0)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  },
+                  "legendFormat": "{{template}}"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "reqps",
+                  "custom": {
+                    "fillOpacity": 12,
+                    "gradientMode": "opacity",
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "lineInterpolation": "linear",
+                    "pointSize": 5,
+                    "axisBorderShow": false
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                },
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull",
+                    "max",
+                    "mean"
+                  ]
+                }
+              }
+            },
+            {
+              "id": 24,
+              "title": "Failed-change churn/sec (by template)",
+              "type": "timeseries",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 67
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum by (template)(rate(pangea_magma_failed_changes_total[5m])) or vector(0)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  },
+                  "legendFormat": "{{template}}"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "reqps",
+                  "custom": {
+                    "fillOpacity": 12,
+                    "gradientMode": "opacity",
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "lineInterpolation": "linear",
+                    "pointSize": 5,
+                    "axisBorderShow": false
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                },
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull",
+                    "max",
+                    "mean"
+                  ]
+                }
+              }
+            },
+            {
+              "id": 25,
+              "type": "row",
+              "title": "Drift",
+              "gridPos": {
+                "h": 1,
+                "w": 24,
+                "x": 0,
+                "y": 75
+              },
+              "collapsed": false,
+              "panels": [
+
+              ]
+            },
+            {
+              "id": 26,
+              "title": "Drift detections per second",
+              "type": "timeseries",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 76
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum(rate(pangea_drift_detected_total[5m])) or vector(0)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  },
+                  "legendFormat": "drift/s"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "reqps",
+                  "custom": {
+                    "fillOpacity": 12,
+                    "gradientMode": "opacity",
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "lineInterpolation": "linear",
+                    "pointSize": 5,
+                    "axisBorderShow": false
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                },
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull",
+                    "max",
+                    "mean"
+                  ]
+                }
+              }
+            },
+            {
+              "id": 27,
+              "title": "Pending changes (by template · action · risk)",
+              "type": "table",
+              "gridPos": {
+                "h": 9,
+                "w": 24,
+                "x": 0,
+                "y": 84
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum by (template, action, risk)(pangea_template_drift_detail) > 0",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  },
+                  "instant": true
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "red",
+                        "value": 1.0
+                      }
+                    ]
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+              },
+              "description": "Each row is a resource currently failing. Empty = all healthy."
+            },
+            {
+              "id": 28,
+              "type": "row",
+              "title": "Compile & escalation",
+              "gridPos": {
+                "h": 1,
+                "w": 24,
+                "x": 0,
+                "y": 93
+              },
+              "collapsed": false,
+              "panels": [
+
+              ]
+            },
+            {
+              "id": 29,
+              "title": "Compile failures per second (by template)",
+              "type": "timeseries",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 94
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum by (target_namespace, name)(rate(pangea_compile_failures_total[5m])) or vector(0)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  },
+                  "legendFormat": "{{target_namespace}}/{{name}}"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "reqps",
+                  "custom": {
+                    "fillOpacity": 12,
+                    "gradientMode": "opacity",
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "lineInterpolation": "linear",
+                    "pointSize": 5,
+                    "axisBorderShow": false
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                },
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull",
+                    "max",
+                    "mean"
+                  ]
+                }
+              }
+            },
+            {
+              "id": 30,
+              "title": "Max consecutive compile failures",
+              "type": "stat",
+              "gridPos": {
+                "h": 4,
+                "w": 6,
+                "x": 12,
+                "y": 94
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "max(pangea_template_consecutive_compile_failures)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  }
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "yellow",
+                        "value": 1.0
+                      },
+                      {
+                        "color": "red",
+                        "value": 5.0
+                      }
+                    ]
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "auto",
+                "justifyMode": "auto",
+                "wideLayout": true,
+                "colorMode": "value",
+                "graphMode": "area"
+              }
+            },
+            {
+              "id": 31,
+              "title": "Recommended escalation rung depth (by template)",
+              "type": "timeseries",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 102
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "max by (target_namespace, name) (pangea_escalation_recommended_depth)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  },
+                  "legendFormat": "{{target_namespace}}/{{name}}"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "fillOpacity": 12,
+                    "gradientMode": "opacity",
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "lineInterpolation": "linear",
+                    "pointSize": 5,
+                    "axisBorderShow": false
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                },
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull",
+                    "max",
+                    "mean"
+                  ]
+                }
+              }
+            },
+            {
+              "id": 32,
+              "title": "Escalation actions recommended/sec (by action)",
+              "type": "timeseries",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 12,
+                "y": 102
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum by (action)(rate(pangea_escalation_actions_total[5m])) or vector(0)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  },
+                  "legendFormat": "{{action}}"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "reqps",
+                  "custom": {
+                    "fillOpacity": 12,
+                    "gradientMode": "opacity",
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "lineInterpolation": "linear",
+                    "pointSize": 5,
+                    "axisBorderShow": false
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                },
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull",
+                    "max",
+                    "mean"
+                  ]
+                }
+              }
+            },
+            {
+              "id": 33,
+              "title": "Settling-failure escalations/sec (by reason)",
+              "type": "timeseries",
+              "gridPos": {
+                "h": 8,
+                "w": 12,
+                "x": 0,
+                "y": 110
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "sum by (reason)(rate(pangea_settling_failures_total[5m])) or vector(0)",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  },
+                  "legendFormat": "{{reason}}"
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "reqps",
+                  "custom": {
+                    "fillOpacity": 12,
+                    "gradientMode": "opacity",
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "lineInterpolation": "linear",
+                    "pointSize": 5,
+                    "axisBorderShow": false
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                },
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "calcs": [
+                    "lastNotNull",
+                    "max",
+                    "mean"
+                  ]
+                }
+              }
+            },
+            {
+              "id": 34,
+              "title": "Compile dispatcher queue depth",
+              "type": "stat",
+              "gridPos": {
+                "h": 4,
+                "w": 6,
+                "x": 12,
+                "y": 110
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "pangea_compile_queue_depth",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "vm"
+                  }
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "yellow",
+                        "value": 5.0
+                      },
+                      {
+                        "color": "red",
+                        "value": 10.0
+                      }
+                    ]
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "auto",
+                "justifyMode": "auto",
+                "wideLayout": true,
+                "colorMode": "value",
+                "graphMode": "area"
+              }
+            },
+            {
+              "id": 35,
+              "type": "row",
+              "title": "Logs",
+              "gridPos": {
+                "h": 1,
+                "w": 24,
+                "x": 0,
+                "y": 118
+              },
+              "collapsed": false,
+              "panels": [
+
+              ]
+            },
+            {
+              "id": 36,
+              "title": "pangea-operator logs (last window)",
+              "type": "table",
+              "gridPos": {
+                "h": 9,
+                "w": 24,
+                "x": 0,
+                "y": 119
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "{namespace=\"pangea-system\",app=\"pangea-operator\"}",
+                  "datasource": {
+                    "type": "victoriametrics-logs-datasource",
+                    "uid": "vlogs"
+                  },
+                  "instant": true
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+              },
+              "description": "All log lines for this workload — full context. Use the ERROR window below for fast triage."
+            },
+            {
+              "id": 37,
+              "title": "pangea-operator — ERROR logs (last window)",
+              "type": "table",
+              "gridPos": {
+                "h": 9,
+                "w": 24,
+                "x": 0,
+                "y": 128
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "{namespace=\"pangea-system\",app=\"pangea-operator\"} level:error OR level:fatal OR level:critical OR level:panic",
+                  "datasource": {
+                    "type": "victoriametrics-logs-datasource",
+                    "uid": "vlogs"
+                  },
+                  "instant": true
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+              },
+              "description": "Error-class log lines only (level:error OR level:fatal OR level:critical OR level:panic) — the fast-triage window. Empty = no errors."
+            },
+            {
+              "id": 38,
+              "title": "pangea-operator — error log lines / sec",
+              "type": "stat",
+              "gridPos": {
+                "h": 4,
+                "w": 6,
+                "x": 0,
+                "y": 137
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "{namespace=\"pangea-system\",app=\"pangea-operator\"} level:error OR level:fatal OR level:critical OR level:panic | stats count() errors",
+                  "datasource": {
+                    "type": "victoriametrics-logs-datasource",
+                    "uid": "vlogs"
+                  }
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "logs/s",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": null
+                      },
+                      {
+                        "color": "yellow",
+                        "value": 1.0
+                      },
+                      {
+                        "color": "red",
+                        "value": 5.0
+                      }
+                    ]
+                  }
+                },
+                "overrides": [
+
+                ]
+              },
+              "options": {
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "auto",
+                "justifyMode": "auto",
+                "wideLayout": true,
+                "colorMode": "value",
+                "graphMode": "area"
+              },
+              "description": "Rate of error-class log lines. Green = none."
+            }
+          ],
+          "schemaVersion": 39,
+          "tags": [
+            "rio",
+            "pangea",
+            "operator",
+            "iac"
+          ],
+          "templating": {
+            "list": [
+
+            ]
+          },
+          "time": {
+            "from": "now-1h",
+            "to": "now"
+          },
+          "timepicker": {
+          },
+          "timezone": "utc",
+          "title": "pangea-operator",
+          "uid": "pangea-operator",
+          "version": 1
+        }
+    kind: ConfigMap
+    metadata:
+      labels:
+        app: pangea-operator
+        app.kubernetes.io/instance: pangea-operator
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pangea-operator
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 0.8.17
+        grafana_dashboard: "1"
+        helm.sh/chart: pangea-operator-0.11.9
+      name: pangea-operator-dashboard
+      namespace: pangea-system
+  6: |
+    apiVersion: pangea.pleme.io/v1alpha1
+    kind: OperatorPolicy
+    metadata:
+      annotations:
+        helm.sh/hook: post-install,post-upgrade
+        helm.sh/hook-weight: "-5"
+        helm.sh/resource-policy: keep
+      labels:
+        app.kubernetes.io/instance: pangea-operator
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pangea-operator
+        helm.sh/chart: pangea-operator-0.11.9
+      name: default
+    spec:
+      controllerSuspend:
+        amiTest: false
+        architectureGem: false
+        complianceBinding: false
+        complianceSchedule: false
+        dashboard: false
+        flow: false
+        imagePipeline: false
+        namespace: false
+        packerBuild: false
+        synthesizerFormat: false
+        template: false
+        workspaceCatalog: false
+      globalSuspend: false
+      workspaceSuspend: null
+  7: |
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRole
+    metadata:
+      labels:
+        app: pangea-operator
+        app.kubernetes.io/instance: pangea-operator
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pangea-operator
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 0.8.17
+        helm.sh/chart: pangea-operator-0.11.9
+      name: pangea-operator
+    rules:
+      - apiGroups:
+          - pangea.pleme.io
+        resources:
+          - infrastructuretemplates
+          - infrastructuretemplates/status
+          - infrastructuretemplates/finalizers
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - update
+          - patch
+          - delete
+      - apiGroups:
+          - pangea.pleme.io
+        resources:
+          - pangeanamespaces
+          - pangeanamespaces/status
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - update
+          - patch
+          - delete
+      - apiGroups:
+          - pangea.pleme.io
+        resources:
+          - infrastructureflows
+          - infrastructureflows/status
+          - infrastructureflows/finalizers
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - update
+          - patch
+          - delete
+      - apiGroups:
+          - pangea.pleme.io
+        resources:
+          - packerbuilds
+          - packerbuilds/status
+          - packerbuilds/finalizers
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - update
+          - patch
+          - delete
+      - apiGroups:
+          - pangea.pleme.io
+        resources:
+          - amitests
+          - amitests/status
+          - amitests/finalizers
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - update
+          - patch
+          - delete
+      - apiGroups:
+          - pangea.pleme.io
+        resources:
+          - imagepipelines
+          - imagepipelines/status
+          - imagepipelines/finalizers
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - update
+          - patch
+          - delete
+      - apiGroups:
+          - pangea.pleme.io
+        resources:
+          - complianceschedules
+          - complianceschedules/status
+          - complianceschedules/finalizers
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - update
+          - patch
+          - delete
+      - apiGroups:
+          - pangea.pleme.io
+        resources:
+          - compliancebindings
+          - compliancebindings/status
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - update
+          - patch
+          - delete
+      - apiGroups:
+          - pangea.pleme.io
+        resources:
+          - synthesizerformats
+          - synthesizerformats/status
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - update
+          - patch
+          - delete
+      - apiGroups:
+          - pangea.pleme.io
+        resources:
+          - architecturegems
+          - architecturegems/status
+          - architecturegems/finalizers
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - update
+          - patch
+          - delete
+      - apiGroups:
+          - pangea.pleme.io
+        resources:
+          - workspacecatalogs
+          - workspacecatalogs/status
+          - workspacecatalogs/finalizers
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - update
+          - patch
+          - delete
+      - apiGroups:
+          - pangea.pleme.io
+        resources:
+          - operatorpolicies
+          - operatorpolicies/status
+        verbs:
+          - get
+          - list
+          - watch
+          - patch
+          - update
+      - apiGroups:
+          - pangea.pleme.io
+        resources:
+          - pangeadashboards
+          - pangeadashboards/status
+        verbs:
+          - get
+          - list
+          - watch
+          - patch
+          - update
+      - apiGroups:
+          - pangea.pleme.io
+        resources:
+          - pangeaalerts
+          - pangeaalerts/status
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - update
+          - patch
+          - delete
+      - apiGroups:
+          - operator.victoriametrics.com
+        resources:
+          - vmrules
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - update
+          - patch
+          - delete
+      - apiGroups:
+          - monitoring.coreos.com
+        resources:
+          - prometheusrules
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - update
+          - patch
+          - delete
+      - apiGroups:
+          - pangea.pleme.io
+        resources:
+          - pangeafleetstatuses
+          - pangeafleetstatuses/status
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - patch
+          - update
+      - apiGroups:
+          - pangea.pleme.io
+        resources:
+          - reconciliationloops
+          - reconciliationloops/status
+          - reconciliationloops/finalizers
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - patch
+          - update
+      - apiGroups:
+          - ""
+        resources:
+          - events
+        verbs:
+          - create
+          - patch
+      - apiGroups:
+          - events.k8s.io
+        resources:
+          - events
+        verbs:
+          - create
+          - patch
+          - update
+      - apiGroups:
+          - ""
+        resources:
+          - configmaps
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - update
+          - patch
+          - delete
+      - apiGroups:
+          - ""
+        resources:
+          - secrets
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - update
+          - patch
+      - apiGroups:
+          - coordination.k8s.io
+        resources:
+          - leases
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - update
+          - patch
+          - delete
+      - apiGroups:
+          - ""
+        resources:
+          - pods
+        verbs:
+          - get
+          - list
+          - watch
+      - apiGroups:
+          - batch
+        resources:
+          - cronjobs
+        verbs:
+          - get
+          - list
+          - watch
+      - apiGroups:
+          - batch
+        resources:
+          - jobs
+        verbs:
+          - get
+          - list
+          - watch
+          - create
+          - update
+          - patch
+          - delete
+  8: |
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRoleBinding
+    metadata:
+      labels:
+        app: pangea-operator
+        app.kubernetes.io/instance: pangea-operator
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pangea-operator
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 0.8.17
+        helm.sh/chart: pangea-operator-0.11.9
+      name: pangea-operator
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: pangea-operator
+    subjects:
+      - kind: ServiceAccount
+        name: pangea-operator
+        namespace: pangea-system
+  9: |
+    apiVersion: v1
+    kind: Service
+    metadata:
+      labels:
+        app: pangea-operator
+        app.kubernetes.io/instance: pangea-operator
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pangea-operator
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 0.8.17
+        helm.sh/chart: pangea-operator-0.11.9
+      name: pangea-operator
+      namespace: pangea-system
+    spec:
+      ports:
+        - name: http
+          port: 8080
+          protocol: TCP
+          targetPort: http
+        - name: metrics
+          port: 9090
+          protocol: TCP
+          targetPort: metrics
+        - name: graphql
+          port: 8081
+          protocol: TCP
+          targetPort: graphql
+      selector:
+        app.kubernetes.io/instance: pangea-operator
+        app.kubernetes.io/name: pangea-operator
+      type: ClusterIP
+  10: |
+    apiVersion: v1
+    kind: ServiceAccount
+    metadata:
+      labels:
+        app: pangea-operator
+        app.kubernetes.io/instance: pangea-operator
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: pangea-operator
+        app.kubernetes.io/part-of: nexus-platform
+        app.kubernetes.io/version: 0.8.17
+        helm.sh/chart: pangea-operator-0.11.9
+      name: pangea-operator
+      namespace: pangea-system

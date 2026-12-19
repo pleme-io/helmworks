@@ -1,0 +1,10 @@
+suite: the default values render every object chart 0.11.9 rendered
+chart:
+  version: 0.11.9
+release:
+  name: pangea-operator
+  namespace: pangea-system
+tests:
+  - it: the defaults render the 0.11.9 objects
+    asserts:
+      - matchSnapshot: {}
