@@ -22,7 +22,12 @@ on:
     branches: [main]
     paths:
       - "charts/**"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      before:
+        description: "Diff base SHA for chart detection; empty means HEAD~1"
+        required: false
+        default: ""
 
 jobs:
   resolve:
@@ -37,11 +42,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: ${{ inputs.before != '' && '0' || '2' }}
       - id: set
         uses: pleme-io/actions/changed-charts@main
         with:
-          before: ${{ github.event.before }}
+          before: ${{ github.event.before || inputs.before }}
 
   pangea-operator-gate:
     name: pangea-operator chart gate
