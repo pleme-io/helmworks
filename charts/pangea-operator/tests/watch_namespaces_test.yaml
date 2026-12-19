@@ -1,0 +1,28 @@
+suite: watchNamespaces narrows the template controller to the listed namespaces
+templates:
+  - templates/deployment.yaml
+release:
+  name: pangea-operator
+  namespace: pangea-system
+tests:
+  - it: renders no watch env by default, so every namespace is watched
+    documentIndex: 0
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PANGEA_WATCH_NAMESPACES
+          any: true
+
+  - it: joins the listed namespaces into PANGEA_WATCH_NAMESPACES
+    documentIndex: 0
+    set:
+      watchNamespaces:
+        - db-env
+        - db-env-2
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PANGEA_WATCH_NAMESPACES
+            value: db-env,db-env-2

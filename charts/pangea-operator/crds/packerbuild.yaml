@@ -411,6 +411,32 @@ spec:
                     - key
                     - name
                     type: object
+                  gcs:
+                    description: A GCS object holding the template body or a tar bundle, read with the template's providerCredentials.google.
+                    nullable: true
+                    properties:
+                      bucket:
+                        description: Bucket name.
+                        type: string
+                      entrypoint:
+                        description: Path of the entrypoint inside the bundle. Defaults by dialect.
+                        nullable: true
+                        type: string
+                      generation:
+                        description: Object generation. Pins the object on a versioned bucket.
+                        nullable: true
+                        type: string
+                      object:
+                        description: Object name.
+                        type: string
+                      sha256:
+                        description: sha256 of the object bytes.
+                        nullable: true
+                        type: string
+                    required:
+                    - bucket
+                    - object
+                    type: object
                   gitRepository:
                     description: Reference to a Git repository containing the template.
                     nullable: true
@@ -443,10 +469,134 @@ spec:
                     - path
                     - url
                     type: object
+                  https:
+                    description: An HTTPS URL holding the template body or a tar bundle, verified against sha256.
+                    nullable: true
+                    properties:
+                      entrypoint:
+                        description: Path of the entrypoint inside the bundle. Defaults by dialect.
+                        nullable: true
+                        type: string
+                      sha256:
+                        description: sha256 of the fetched bytes, `<64 hex>` or `sha256:<64 hex>`.
+                        nullable: true
+                        type: string
+                      url:
+                        description: The https:// URL.
+                        type: string
+                    required:
+                    - url
+                    type: object
                   inline:
                     description: Inline Ruby DSL template content.
                     nullable: true
                     type: string
+                  ociArtifact:
+                    description: An OCI artifact holding the template body or a tar bundle, pulled by manifest digest; every layer is verified against its digest.
+                    nullable: true
+                    properties:
+                      digest:
+                        description: Manifest digest, `sha256:<64 hex>`.
+                        type: string
+                      entrypoint:
+                        description: Path of the entrypoint inside the bundle. Defaults by dialect.
+                        nullable: true
+                        type: string
+                      pullSecretRef:
+                        description: Secret of type kubernetes.io/dockerconfigjson used to authenticate the pull.
+                        nullable: true
+                        properties:
+                          name:
+                            description: Name of the Secret.
+                            type: string
+                          namespace:
+                            description: Namespace of the Secret (defaults to same namespace as the resource).
+                            nullable: true
+                            type: string
+                        required:
+                        - name
+                        type: object
+                      ref:
+                        description: 'Repository reference, `registry/repository`, optionally with a tag that is ignored for resolution: the digest is the pin.'
+                        type: string
+                    required:
+                    - digest
+                    - ref
+                    type: object
+                  s3:
+                    description: An S3 object holding the template body or a tar bundle, read with the template's providerCredentials.aws.
+                    nullable: true
+                    properties:
+                      bucket:
+                        description: Bucket name.
+                        type: string
+                      endpoint:
+                        description: Endpoint override (an S3-compatible store), `https://host[:port]`. Path-style addressing is used.
+                        nullable: true
+                        type: string
+                      entrypoint:
+                        description: Path of the entrypoint inside the bundle. Defaults by dialect.
+                        nullable: true
+                        type: string
+                      key:
+                        description: Object key.
+                        type: string
+                      region:
+                        description: Bucket region. Defaults to providerCredentials.aws.region, then us-east-1.
+                        nullable: true
+                        type: string
+                      sha256:
+                        description: sha256 of the object bytes.
+                        nullable: true
+                        type: string
+                      versionId:
+                        description: Object version id. Pins the object on a versioned bucket.
+                        nullable: true
+                        type: string
+                    required:
+                    - bucket
+                    - key
+                    type: object
+                  secretRef:
+                    description: A Secret key holding the template body, for bodies that must not sit in a ConfigMap.
+                    nullable: true
+                    properties:
+                      key:
+                        description: Key within the Secret holding the template body.
+                        type: string
+                      name:
+                        description: Name of the Secret.
+                        type: string
+                      namespace:
+                        description: Namespace of the Secret. Defaults to the template's namespace.
+                        nullable: true
+                        type: string
+                    required:
+                    - key
+                    - name
+                    type: object
+                  terraformModule:
+                    description: A Terraform or OpenTofu registry module at a pinned version, compiled as the template body through the hcl dialect.
+                    nullable: true
+                    properties:
+                      sha256:
+                        description: 'sha256 of the module tree: the operator''s canonical digest of every file path and its bytes, reported in the refusal when it differs.'
+                        nullable: true
+                        type: string
+                      source:
+                        description: Registry module address, `<namespace>/<name>/<provider>`, optionally prefixed by a registry host.
+                        type: string
+                      subdir:
+                        description: Subdirectory of the module package to compile. Defaults to the package's own subdirectory, else its root.
+                        nullable: true
+                        type: string
+                      version:
+                        description: Exact module version.
+                        type: string
+                    required:
+                    - source
+                    - version
+                    type: object
                 type: object
               suspend:
                 default: false

@@ -1,146 +1,401 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "additionalProperties": true,
-  "allOf": [
-    {
-      "if": {
-        "properties": {
-          "useEmbeddedRuby": {
-            "const": true
+  "title": "ChartValues",
+  "description": "Top-level pangea-operator chart values.",
+  "type": "object",
+  "properties": {
+    "aws": {
+      "description": "AWS identity of the operator pod. webIdentity.roleArn annotates the ServiceAccount for IRSA; a template selects it with providerCredentials.aws.webIdentity.",
+      "default": {
+        "webIdentity": {
+          "roleArn": "",
+          "projectedToken": {
+            "enabled": false,
+            "audience": "sts.amazonaws.com",
+            "expirationSeconds": 86400,
+            "mountPath": "/var/run/secrets/eks.amazonaws.com/serviceaccount"
           }
-        },
-        "required": [
-          "useEmbeddedRuby"
-        ]
+        }
       },
-      "then": {
-        "properties": {
-          "gemAuth": {
-            "properties": {
-              "tokenSecret": {
-                "properties": {
-                  "name": {
-                    "minLength": 1,
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "name"
-                ]
-              }
-            },
-            "required": [
-              "tokenSecret"
-            ]
+      "allOf": [
+        {
+          "$ref": "#/definitions/AwsValues"
+        }
+      ]
+    },
+    "compilerBackend": {
+      "description": "Compiler backend: lava (default when unset and useEmbeddedRuby is false), embedded, process or http. Empty derives it from useEmbeddedRuby/rubyIsolation.",
+      "default": "",
+      "allOf": [
+        {
+          "$ref": "#/definitions/CompilerBackendChoice"
+        }
+      ]
+    },
+    "config": {
+      "description": "The operator config file. Its typed sections scope, sources and dialects are checked here; every other section passes through.",
+      "default": {
+        "file": {
+          "data": {}
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/ConfigValues"
+        }
+      ]
+    },
+    "gemAuth": {
+      "description": "Authentication for fetching operator-runtime gems (only consulted when use_embedded_ruby=true).",
+      "default": {
+        "tokenSecret": null
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/GemAuth"
+        }
+      ]
+    },
+    "lavaRuby": {
+      "description": "Ruby templates compiled by the lava backend's contained interpreter (PANGEA_LAVA_RUBY). On by default; enabled: false refuses them with a typed error.",
+      "default": {
+        "enabled": true,
+        "loadPath": ""
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/LavaRubyValues"
+        }
+      ]
+    },
+    "leaf": {
+      "description": "Leaf work queue and its JetStream stream (pangea-operator docs/LEAVES.md §17). queue: in_process renders no worker, no HPA and no stream.",
+      "default": {
+        "queue": "in_process",
+        "nats": {
+          "url": "",
+          "auth": {
+            "secretName": "",
+            "userKey": "user",
+            "passwordKey": "password"
           }
         },
-        "required": [
-          "gemAuth"
-        ]
+        "credentials": [],
+        "jetstream": {
+          "declare": true,
+          "stream": "PANGEA_LEAF",
+          "duplicateWindow": "10m",
+          "ackWait": "60s",
+          "maxDeliver": 5
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/LeafValues"
+        }
+      ]
+    },
+    "logLevel": {
+      "description": "tracing-subscriber EnvFilter directive, threaded into RUST_LOG by the deployment template (Q4 / chart 0.8.5).",
+      "default": "pangea_operator=info",
+      "type": "string"
+    },
+    "monitoring": {
+      "description": "Observability toggles (chart-side; the operator's own metrics are always emitted).",
+      "default": {
+        "enabled": true
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/ToggleSection"
+        }
+      ]
+    },
+    "operatorPolicy": {
+      "description": "OperatorPolicy/default singleton CR config.",
+      "default": {
+        "create": false,
+        "globalSuspend": false,
+        "globalSuspendReason": "",
+        "controllerSuspend": {
+          "template": false,
+          "namespace": false,
+          "workspaceCatalog": false,
+          "architectureGem": false,
+          "complianceBinding": false,
+          "complianceSchedule": false,
+          "imagePipeline": false,
+          "flow": false,
+          "dashboard": false,
+          "amiTest": false,
+          "packerBuild": false,
+          "synthesizerFormat": false
+        },
+        "workspaceSuspend": {
+          "templates": {},
+          "catalogs": {}
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/OperatorPolicyValues"
+        }
+      ]
+    },
+    "prometheusRules": {
+      "description": "PrometheusRule CR rendering toggle.",
+      "default": {
+        "enabled": true
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/ToggleSection"
+        }
+      ]
+    },
+    "stateDatabase": {
+      "description": "A CNPG Cluster for pangea_state, or an external Postgres, wired into the operator's PG* env. Off by default.",
+      "default": {
+        "enabled": false,
+        "clusterName": "",
+        "ha": false,
+        "instances": 1,
+        "imageName": "ghcr.io/cloudnative-pg/postgresql:16.6",
+        "database": "pangea_state",
+        "owner": "pangea",
+        "keepOnUninstall": true,
+        "storage": {
+          "size": "1Gi",
+          "storageClass": ""
+        },
+        "resources": {
+          "requests": {
+            "cpu": "50m",
+            "memory": "128Mi"
+          },
+          "limits": {
+            "memory": "256Mi"
+          }
+        },
+        "postgresql": {
+          "sharedBuffers": "32MB",
+          "maxConnections": 20
+        },
+        "external": {
+          "host": "",
+          "port": 5432,
+          "database": "pangea_state",
+          "secretRef": {
+            "name": "",
+            "userKey": "username",
+            "passwordKey": "password"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/StateDatabaseValues"
+        }
+      ]
+    },
+    "tofuWorkers": {
+      "description": "The legacy KEDA tofu worker pools (one Deployment, ScaledObject and PangeaWorkClass per class). Off by default: tofu is configured-off legacy.",
+      "default": {
+        "enabled": false,
+        "keda": {
+          "enabled": false,
+          "prometheusUrl": ""
+        },
+        "scaling": {
+          "pollingInterval": 0,
+          "cooldownPeriod": 0,
+          "targetPendingPerReplica": 0
+        },
+        "providerPluginCache": {
+          "enabled": false,
+          "storageClassName": "",
+          "size": "",
+          "accessMode": ""
+        },
+        "classes": {}
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/TofuWorkers"
+        }
+      ]
+    },
+    "useEmbeddedRuby": {
+      "description": "When true, operator runs the magnus+CRuby compiler in-process (no sidecar). Requires `gem_auth.token_secret.name` to be set to a non-empty Secret name.",
+      "default": false,
+      "type": "boolean"
+    },
+    "watchNamespaces": {
+      "description": "Namespaces whose InfrastructureTemplates the operator lists and watches, rendered as PANGEA_WATCH_NAMESPACES. Empty watches every namespace.",
+      "type": "array",
+      "items": {
+        "type": "string"
       }
     },
-    {
-      "else": {
-        "properties": {
-          "stateDatabase": {
-            "properties": {
-              "instances": {
-                "const": 1
-              }
-            }
-          }
-        }
-      },
-      "if": {
-        "properties": {
-          "stateDatabase": {
-            "properties": {
-              "ha": {
-                "const": true
-              }
-            },
-            "required": [
-              "ha"
-            ]
-          }
+    "workers": {
+      "description": "Leaf workers and their autoscaling, the operator's own workers.* settings one to one (LEAVES.md §17). Rendered only with leaf.queue: jetstream and leaf.nats.url.",
+      "default": {
+        "replicas": 0,
+        "memory": "derived",
+        "derivation": {
+          "baseMi": 24,
+          "leafPeakMi": 56,
+          "concurrency": 4,
+          "providers": 1,
+          "providerMi": 33
         },
-        "required": [
-          "stateDatabase"
-        ]
-      },
-      "then": {
-        "properties": {
-          "stateDatabase": {
-            "properties": {
-              "instances": {
-                "minimum": 2
-              }
-            }
-          }
+        "autoscaling": {
+          "enabled": true,
+          "min": 0,
+          "max": 4,
+          "target": 600,
+          "horizonSecs": 300,
+          "scaleDownStabilizationSecs": 300
         }
-      }
+      },
+      "allOf": [
+        {
+          "$ref": "#/definitions/LeafWorkers"
+        }
+      ]
     }
-  ],
+  },
+  "additionalProperties": true,
   "definitions": {
     "AwsValues": {
-      "additionalProperties": false,
+      "type": "object",
       "properties": {
         "webIdentity": {
+          "default": {
+            "roleArn": "",
+            "projectedToken": {
+              "enabled": false,
+              "audience": "sts.amazonaws.com",
+              "expirationSeconds": 86400,
+              "mountPath": "/var/run/secrets/eks.amazonaws.com/serviceaccount"
+            }
+          },
           "allOf": [
             {
               "$ref": "#/definitions/AwsWebIdentityValues"
             }
-          ],
-          "default": {
-            "projectedToken": {
-              "audience": "sts.amazonaws.com",
-              "enabled": false,
-              "expirationSeconds": 86400,
-              "mountPath": "/var/run/secrets/eks.amazonaws.com/serviceaccount"
-            },
-            "roleArn": ""
-          }
+          ]
         }
       },
-      "type": "object"
+      "additionalProperties": false
     },
     "AwsWebIdentityValues": {
-      "additionalProperties": false,
+      "type": "object",
       "properties": {
         "projectedToken": {
+          "default": {
+            "enabled": false,
+            "audience": "sts.amazonaws.com",
+            "expirationSeconds": 86400,
+            "mountPath": "/var/run/secrets/eks.amazonaws.com/serviceaccount"
+          },
           "allOf": [
             {
               "$ref": "#/definitions/ProjectedTokenValues"
             }
-          ],
-          "default": {
-            "audience": "sts.amazonaws.com",
-            "enabled": false,
-            "expirationSeconds": 86400,
-            "mountPath": "/var/run/secrets/eks.amazonaws.com/serviceaccount"
-          }
+          ]
         },
         "roleArn": {
-          "default": "",
           "description": "IAM role the pod assumes; rendered as the ServiceAccount's eks.amazonaws.com/role-arn annotation.",
-          "pattern": "^(arn:aws[a-z-]*:iam::[0-9]{12}:role/.+)?$",
-          "type": "string"
+          "default": "",
+          "type": "string",
+          "pattern": "^(arn:aws[a-z-]*:iam::[0-9]{12}:role/.+)?$"
         }
       },
-      "type": "object"
+      "additionalProperties": false
     },
     "CompilerBackendChoice": {
+      "type": "string",
       "enum": [
         "",
         "lava",
         "embedded",
         "process",
         "http"
-      ],
-      "type": "string"
+      ]
+    },
+    "ConfigDataValues": {
+      "type": "object",
+      "properties": {
+        "dialects": {
+          "description": "Template dialects: auto, ruby, lava, json and hcl each on or off, json_strip_comment_keys, and enforce.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/DialectsConfig"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scope": {
+          "description": "Template scope: watch_namespaces, enforce_watch_namespaces, default_resource_policy (the operator floor every PangeaNamespace and template can only narrow) and enforce_resource_policy.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ScopeConfig"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sources": {
+          "description": "Template sources: per kind enabled, max_bytes, timeout_secs, allowed (glob allowlist of hosts, registries or buckets) and digest_required; enforce turns every source refusal off.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/SourcesConfig"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "ConfigFileValues": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "default": {},
+          "allOf": [
+            {
+              "$ref": "#/definitions/ConfigDataValues"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "ConfigValues": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "default": {
+            "data": {}
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/ConfigFileValues"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true
     },
     "ControllerSuspendValues": {
       "description": "Per-controller suspend flags. Each maps to a ControllerKind variant.",
+      "type": "object",
       "properties": {
         "amiTest": {
           "default": false,
@@ -190,44 +445,78 @@
           "default": false,
           "type": "boolean"
         }
+      }
+    },
+    "DialectsConfig": {
+      "type": "object",
+      "properties": {
+        "auto": {
+          "default": true,
+          "type": "boolean"
+        },
+        "enforce": {
+          "default": true,
+          "type": "boolean"
+        },
+        "hcl": {
+          "default": true,
+          "type": "boolean"
+        },
+        "json": {
+          "default": true,
+          "type": "boolean"
+        },
+        "json_strip_comment_keys": {
+          "default": true,
+          "type": "boolean"
+        },
+        "lava": {
+          "default": true,
+          "type": "boolean"
+        },
+        "ruby": {
+          "default": true,
+          "type": "boolean"
+        }
       },
-      "type": "object"
+      "additionalProperties": false
     },
     "ExternalStateDatabase": {
-      "additionalProperties": false,
+      "type": "object",
       "properties": {
         "database": {
           "default": "pangea_state",
           "type": "string"
         },
         "host": {
-          "default": "",
           "description": "Set to use this Postgres instead of rendering a CNPG Cluster; secretRef.name is then required.",
+          "default": "",
           "type": "string"
         },
         "port": {
           "default": 5432,
+          "type": "integer",
           "format": "uint32",
           "maximum": 65535.0,
-          "minimum": 1.0,
-          "type": "integer"
+          "minimum": 1.0
         },
         "secretRef": {
+          "default": {
+            "name": "",
+            "userKey": "username",
+            "passwordKey": "password"
+          },
           "allOf": [
             {
               "$ref": "#/definitions/StateDatabaseSecretRef"
             }
-          ],
-          "default": {
-            "name": "",
-            "passwordKey": "password",
-            "userKey": "username"
-          }
+          ]
         }
       },
-      "type": "object"
+      "additionalProperties": false
     },
     "GemAuth": {
+      "type": "object",
       "properties": {
         "tokenSecret": {
           "anyOf": [
@@ -239,93 +528,93 @@
             }
           ]
         }
-      },
-      "type": "object"
+      }
     },
     "LavaRubyValues": {
+      "type": "object",
       "properties": {
         "enabled": {
           "default": true,
           "type": "boolean"
         },
         "loadPath": {
-          "default": "",
           "description": "PANGEA_LAVA_RUBY_LOAD_PATH: colon-separated gem lib dirs. Empty uses every <gem>/lib under /usr/share/lava/ruby, the closure the operator image bakes in.",
+          "default": "",
           "type": "string"
         }
-      },
-      "type": "object"
+      }
     },
     "LeafAutoscaling": {
-      "additionalProperties": false,
+      "type": "object",
       "properties": {
         "enabled": {
-          "default": true,
           "description": "false renders no HPA and fixed workers.replicas.",
+          "default": true,
           "type": "boolean"
         },
         "horizonSecs": {
-          "default": 300,
           "description": "H: each credential's pending work is capped at its rate times H.",
+          "default": 300,
+          "type": "integer",
           "format": "uint32",
-          "minimum": 1.0,
-          "type": "integer"
+          "minimum": 1.0
         },
         "max": {
           "default": 4,
+          "type": "integer",
           "format": "uint32",
-          "minimum": 1.0,
-          "type": "integer"
+          "minimum": 1.0
         },
         "min": {
           "default": 0,
+          "type": "integer",
           "format": "uint32",
-          "minimum": 0.0,
-          "type": "integer"
+          "minimum": 0.0
         },
         "scaleDownStabilizationSecs": {
           "default": 300,
+          "type": "integer",
           "format": "uint32",
-          "minimum": 0.0,
-          "type": "integer"
+          "minimum": 0.0
         },
         "target": {
-          "default": 600,
           "description": "T: weighted pending leaf work per replica (pangea_leaf_pending_work).",
+          "default": 600,
+          "type": "integer",
           "format": "uint32",
-          "minimum": 1.0,
-          "type": "integer"
+          "minimum": 1.0
         }
       },
-      "type": "object"
+      "additionalProperties": false
     },
     "LeafCredential": {
-      "properties": {
-        "cap": {
-          "format": "uint32",
-          "minimum": 1.0,
-          "type": "integer"
-        },
-        "name": {
-          "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
-          "type": "string"
-        }
-      },
+      "type": "object",
       "required": [
         "cap",
         "name"
       ],
-      "type": "object"
+      "properties": {
+        "cap": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 1.0
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+        }
+      }
     },
     "LeafJetStream": {
+      "type": "object",
       "properties": {
         "ackWait": {
           "default": "60s",
           "type": "string"
         },
         "declare": {
-          "default": true,
           "description": "Declare the stream and consumers with the chart's init Job (an OCI nats-box image). false where the node runs no OCI image (engenho native).",
+          "default": true,
           "type": "boolean"
         },
         "duplicateWindow": {
@@ -334,297 +623,521 @@
         },
         "maxDeliver": {
           "default": 5,
+          "type": "integer",
           "format": "uint32",
-          "minimum": 1.0,
-          "type": "integer"
+          "minimum": 1.0
         },
         "stream": {
           "default": "PANGEA_LEAF",
           "type": "string"
         }
-      },
-      "type": "object"
+      }
     },
     "LeafNats": {
+      "type": "object",
       "properties": {
         "auth": {
+          "default": {
+            "secretName": "",
+            "userKey": "user",
+            "passwordKey": "password"
+          },
           "allOf": [
             {
               "$ref": "#/definitions/LeafNatsAuth"
             }
-          ],
-          "default": {
-            "passwordKey": "password",
-            "secretName": "",
-            "userKey": "user"
-          }
+          ]
         },
         "url": {
-          "default": "",
           "description": "nats:// URL of the JetStream broker. Empty with queue: jetstream refuses that entry alone: no worker, HPA or stream renders and the leader stays in process.",
+          "default": "",
           "type": "string"
         }
-      },
-      "type": "object"
+      }
     },
     "LeafNatsAuth": {
+      "type": "object",
       "properties": {
         "passwordKey": {
           "default": "password",
           "type": "string"
         },
         "secretName": {
-          "default": "",
           "description": "Secret holding the broker user and password. Empty connects without auth.",
+          "default": "",
           "type": "string"
         },
         "userKey": {
           "default": "user",
           "type": "string"
         }
-      },
-      "type": "object"
+      }
     },
     "LeafQueue": {
+      "type": "string",
       "enum": [
         "in_process",
         "jetstream"
-      ],
-      "type": "string"
+      ]
     },
     "LeafValues": {
+      "type": "object",
       "properties": {
         "credentials": {
-          "default": [],
           "description": "One durable JetStream consumer per credential, subject pangea.leaf.<name>.>, MaxAckPending = cap.",
+          "default": [],
+          "type": "array",
           "items": {
             "$ref": "#/definitions/LeafCredential"
-          },
-          "type": "array"
+          }
         },
         "jetstream": {
+          "default": {
+            "declare": true,
+            "stream": "PANGEA_LEAF",
+            "duplicateWindow": "10m",
+            "ackWait": "60s",
+            "maxDeliver": 5
+          },
           "allOf": [
             {
               "$ref": "#/definitions/LeafJetStream"
             }
-          ],
-          "default": {
-            "ackWait": "60s",
-            "declare": true,
-            "duplicateWindow": "10m",
-            "maxDeliver": 5,
-            "stream": "PANGEA_LEAF"
-          }
+          ]
         },
         "nats": {
+          "default": {
+            "url": "",
+            "auth": {
+              "secretName": "",
+              "userKey": "user",
+              "passwordKey": "password"
+            }
+          },
           "allOf": [
             {
               "$ref": "#/definitions/LeafNats"
             }
-          ],
-          "default": {
-            "auth": {
-              "passwordKey": "password",
-              "secretName": "",
-              "userKey": "user"
-            },
-            "url": ""
-          }
+          ]
         },
         "queue": {
+          "default": "in_process",
           "allOf": [
             {
               "$ref": "#/definitions/LeafQueue"
             }
-          ],
-          "default": "in_process"
+          ]
         }
-      },
-      "type": "object"
+      }
     },
     "LeafWorkers": {
-      "additionalProperties": false,
+      "type": "object",
       "properties": {
         "autoscaling": {
+          "default": {
+            "enabled": true,
+            "min": 0,
+            "max": 4,
+            "target": 600,
+            "horizonSecs": 300,
+            "scaleDownStabilizationSecs": 300
+          },
           "allOf": [
             {
               "$ref": "#/definitions/LeafAutoscaling"
             }
-          ],
-          "default": {
-            "enabled": true,
-            "horizonSecs": 300,
-            "max": 4,
-            "min": 0,
-            "scaleDownStabilizationSecs": 300,
-            "target": 600
-          }
+          ]
         },
         "derivation": {
+          "default": {
+            "baseMi": 24,
+            "leafPeakMi": 56,
+            "concurrency": 4,
+            "providers": 1,
+            "providerMi": 33
+          },
           "allOf": [
             {
               "$ref": "#/definitions/MemoryDerivation"
             }
-          ],
-          "default": {
-            "baseMi": 24,
-            "concurrency": 4,
-            "leafPeakMi": 56,
-            "providerMi": 33,
-            "providers": 1
-          }
+          ]
         },
         "memory": {
-          "default": "derived",
           "description": "derived: request = baseMi + concurrency * leafPeakMi + providers * providerMi, limit = 1.5 * request. A quantity sets both.",
-          "pattern": "^(derived|[1-9][0-9]*(Mi|Gi))$",
-          "type": "string"
+          "default": "derived",
+          "type": "string",
+          "pattern": "^(derived|[1-9][0-9]*(Mi|Gi))$"
         },
         "replicas": {
-          "default": 0,
           "description": "Fixed replicas when autoscaling.enabled is false.",
+          "default": 0,
+          "type": "integer",
           "format": "uint32",
-          "minimum": 0.0,
-          "type": "integer"
+          "minimum": 0.0
         }
       },
-      "type": "object"
+      "additionalProperties": false
     },
     "MemoryDerivation": {
-      "additionalProperties": false,
+      "type": "object",
       "properties": {
         "baseMi": {
           "default": 24,
+          "type": "integer",
           "format": "uint32",
-          "minimum": 0.0,
-          "type": "integer"
+          "minimum": 0.0
         },
         "concurrency": {
           "default": 4,
+          "type": "integer",
           "format": "uint32",
-          "minimum": 1.0,
-          "type": "integer"
+          "minimum": 1.0
         },
         "leafPeakMi": {
-          "default": 56,
           "description": "Largest status.leaf.peakRssBytes in MiB; the fat-plan peak (55.6 MiB) until calibration.",
+          "default": 56,
+          "type": "integer",
           "format": "uint32",
-          "minimum": 0.0,
-          "type": "integer"
+          "minimum": 0.0
         },
         "providerMi": {
           "default": 33,
+          "type": "integer",
           "format": "uint32",
-          "minimum": 0.0,
-          "type": "integer"
+          "minimum": 0.0
         },
         "providers": {
           "default": 1,
+          "type": "integer",
           "format": "uint32",
-          "minimum": 0.0,
-          "type": "integer"
+          "minimum": 0.0
         }
       },
-      "type": "object"
+      "additionalProperties": false
     },
     "OperatorPolicyValues": {
+      "type": "object",
       "properties": {
         "controllerSuspend": {
+          "description": "Per-controller suspend.",
+          "default": {
+            "template": false,
+            "namespace": false,
+            "workspaceCatalog": false,
+            "architectureGem": false,
+            "complianceBinding": false,
+            "complianceSchedule": false,
+            "imagePipeline": false,
+            "flow": false,
+            "dashboard": false,
+            "amiTest": false,
+            "packerBuild": false,
+            "synthesizerFormat": false
+          },
           "allOf": [
             {
               "$ref": "#/definitions/ControllerSuspendValues"
             }
-          ],
-          "default": {
-            "amiTest": false,
-            "architectureGem": false,
-            "complianceBinding": false,
-            "complianceSchedule": false,
-            "dashboard": false,
-            "flow": false,
-            "imagePipeline": false,
-            "namespace": false,
-            "packerBuild": false,
-            "synthesizerFormat": false,
-            "template": false,
-            "workspaceCatalog": false
-          },
-          "description": "Per-controller suspend."
+          ]
         },
         "create": {
-          "default": true,
           "description": "Whether to render the OperatorPolicy/default CR.",
+          "default": true,
           "type": "boolean"
         },
         "globalSuspend": {
-          "default": false,
           "description": "Master kill-switch.",
+          "default": false,
           "type": "boolean"
         },
         "globalSuspendReason": {
-          "default": "",
           "description": "Operator-readable reason surfaced in logs + Events when global_suspend=true.",
+          "default": "",
           "type": "string"
         },
         "workspaceSuspend": {
+          "description": "Per-workspace tri-state suspend.",
+          "default": {
+            "templates": {},
+            "catalogs": {}
+          },
           "allOf": [
             {
               "$ref": "#/definitions/WorkspaceSuspendValues"
             }
-          ],
-          "default": {
-            "catalogs": {},
-            "templates": {}
-          },
-          "description": "Per-workspace tri-state suspend."
+          ]
         }
-      },
-      "type": "object"
+      }
     },
     "ProjectedTokenValues": {
-      "additionalProperties": false,
+      "type": "object",
       "properties": {
         "audience": {
           "default": "sts.amazonaws.com",
           "type": "string"
         },
         "enabled": {
-          "default": false,
           "description": "Project the ServiceAccount token and set AWS_ROLE_ARN and AWS_WEB_IDENTITY_TOKEN_FILE in the chart, for clusters with no EKS pod identity webhook. Needs roleArn.",
+          "default": false,
           "type": "boolean"
         },
         "expirationSeconds": {
           "default": 86400,
+          "type": "integer",
           "format": "uint32",
-          "minimum": 600.0,
-          "type": "integer"
+          "minimum": 600.0
         },
         "mountPath": {
           "default": "/var/run/secrets/eks.amazonaws.com/serviceaccount",
           "type": "string"
         }
       },
-      "type": "object"
+      "additionalProperties": false
+    },
+    "ResourcePolicy": {
+      "description": "Which resource changes a plan may carry. Enforced at plan time: a plan with any change outside the policy is refused before approval and never applies. Empty lists place no bound.",
+      "type": "object",
+      "properties": {
+        "allowedProviders": {
+          "description": "Provider local names a change may use, e.g. `aws`. The provider is the resource type's prefix before its first underscore. When set, a change on any other provider is refused.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowedResourceTypes": {
+          "description": "Resource type globs a change may target, e.g. `aws_db_*`. When set, a change whose type matches none is refused.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "deniedResourceTypes": {
+          "description": "Resource type globs no change may target. A deny wins over every allow.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ScopeConfig": {
+      "type": "object",
+      "properties": {
+        "default_resource_policy": {
+          "default": {},
+          "allOf": [
+            {
+              "$ref": "#/definitions/ResourcePolicy"
+            }
+          ]
+        },
+        "enforce_resource_policy": {
+          "default": true,
+          "type": "boolean"
+        },
+        "enforce_watch_namespaces": {
+          "default": true,
+          "type": "boolean"
+        },
+        "watch_namespaces": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "SourcePolicy": {
+      "type": "object",
+      "properties": {
+        "allowed": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "digest_required": {
+          "default": true,
+          "type": "boolean"
+        },
+        "enabled": {
+          "default": true,
+          "type": "boolean"
+        },
+        "max_bytes": {
+          "default": 16777216,
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0.0
+        },
+        "timeout_secs": {
+          "default": 60,
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0.0
+        }
+      },
+      "additionalProperties": false
+    },
+    "SourcesConfig": {
+      "type": "object",
+      "properties": {
+        "config_map_ref": {
+          "default": {
+            "enabled": true,
+            "max_bytes": 16777216,
+            "timeout_secs": 60,
+            "allowed": [],
+            "digest_required": true
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/SourcePolicy"
+            }
+          ]
+        },
+        "enforce": {
+          "default": true,
+          "type": "boolean"
+        },
+        "gcs": {
+          "default": {
+            "enabled": true,
+            "max_bytes": 16777216,
+            "timeout_secs": 60,
+            "allowed": [],
+            "digest_required": true
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/SourcePolicy"
+            }
+          ]
+        },
+        "git_repository": {
+          "default": {
+            "enabled": true,
+            "max_bytes": 16777216,
+            "timeout_secs": 120,
+            "allowed": [],
+            "digest_required": true
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/SourcePolicy"
+            }
+          ]
+        },
+        "https": {
+          "default": {
+            "enabled": true,
+            "max_bytes": 16777216,
+            "timeout_secs": 60,
+            "allowed": [],
+            "digest_required": true
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/SourcePolicy"
+            }
+          ]
+        },
+        "inline": {
+          "default": {
+            "enabled": true,
+            "max_bytes": 16777216,
+            "timeout_secs": 60,
+            "allowed": [],
+            "digest_required": true
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/SourcePolicy"
+            }
+          ]
+        },
+        "oci_artifact": {
+          "default": {
+            "enabled": true,
+            "max_bytes": 16777216,
+            "timeout_secs": 60,
+            "allowed": [],
+            "digest_required": true
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/SourcePolicy"
+            }
+          ]
+        },
+        "s3": {
+          "default": {
+            "enabled": true,
+            "max_bytes": 16777216,
+            "timeout_secs": 60,
+            "allowed": [],
+            "digest_required": true
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/SourcePolicy"
+            }
+          ]
+        },
+        "secret_ref": {
+          "default": {
+            "enabled": true,
+            "max_bytes": 16777216,
+            "timeout_secs": 60,
+            "allowed": [],
+            "digest_required": true
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/SourcePolicy"
+            }
+          ]
+        },
+        "terraform_module": {
+          "default": {
+            "enabled": true,
+            "max_bytes": 16777216,
+            "timeout_secs": 60,
+            "allowed": [],
+            "digest_required": true
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/SourcePolicy"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
     },
     "StateDatabasePostgresql": {
-      "additionalProperties": false,
+      "type": "object",
       "properties": {
         "maxConnections": {
           "default": 20,
+          "type": "integer",
           "format": "uint32",
-          "minimum": 5.0,
-          "type": "integer"
+          "minimum": 5.0
         },
         "sharedBuffers": {
           "default": "32MB",
-          "pattern": "^[1-9][0-9]*(kB|MB|GB)$",
-          "type": "string"
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(kB|MB|GB)$"
         }
       },
-      "type": "object"
+      "additionalProperties": false
     },
     "StateDatabaseSecretRef": {
-      "additionalProperties": false,
+      "type": "object",
       "properties": {
         "name": {
           "default": "",
@@ -639,32 +1152,32 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "additionalProperties": false
     },
     "StateDatabaseStorage": {
-      "additionalProperties": false,
+      "type": "object",
       "properties": {
         "size": {
           "default": "1Gi",
-          "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$",
-          "type": "string"
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$"
         },
         "storageClass": {
-          "default": "",
           "description": "Empty uses the cluster's default StorageClass.",
+          "default": "",
           "type": "string"
         }
       },
-      "type": "object"
+      "additionalProperties": false
     },
     "StateDatabaseValues": {
-      "additionalProperties": false,
+      "type": "object",
       "properties": {
         "clusterName": {
-          "default": "",
           "description": "CNPG Cluster name. Empty uses <fullname>-state.",
-          "pattern": "^([a-z0-9]([a-z0-9-]{0,48}[a-z0-9])?)?$",
-          "type": "string"
+          "default": "",
+          "type": "string",
+          "pattern": "^([a-z0-9]([a-z0-9-]{0,48}[a-z0-9])?)?$"
         },
         "database": {
           "default": "pangea_state",
@@ -675,25 +1188,25 @@
           "type": "boolean"
         },
         "external": {
+          "default": {
+            "host": "",
+            "port": 5432,
+            "database": "pangea_state",
+            "secretRef": {
+              "name": "",
+              "userKey": "username",
+              "passwordKey": "password"
+            }
+          },
           "allOf": [
             {
               "$ref": "#/definitions/ExternalStateDatabase"
             }
-          ],
-          "default": {
-            "database": "pangea_state",
-            "host": "",
-            "port": 5432,
-            "secretRef": {
-              "name": "",
-              "passwordKey": "password",
-              "userKey": "username"
-            }
-          }
+          ]
         },
         "ha": {
-          "default": false,
           "description": "More than one instance needs ha: true; ha: true needs at least two.",
+          "default": false,
           "type": "boolean"
         },
         "imageName": {
@@ -702,13 +1215,13 @@
         },
         "instances": {
           "default": 1,
+          "type": "integer",
           "format": "uint32",
-          "minimum": 1.0,
-          "type": "integer"
+          "minimum": 1.0
         },
         "keepOnUninstall": {
-          "default": true,
           "description": "helm.sh/resource-policy: keep on the Cluster, so an uninstall leaves the state and its volumes.",
+          "default": true,
           "type": "boolean"
         },
         "owner": {
@@ -716,43 +1229,43 @@
           "type": "string"
         },
         "postgresql": {
+          "default": {
+            "sharedBuffers": "32MB",
+            "maxConnections": 20
+          },
           "allOf": [
             {
               "$ref": "#/definitions/StateDatabasePostgresql"
             }
-          ],
-          "default": {
-            "maxConnections": 20,
-            "sharedBuffers": "32MB"
-          }
+          ]
         },
         "resources": {
           "default": {
-            "limits": {
-              "memory": "256Mi"
-            },
             "requests": {
               "cpu": "50m",
               "memory": "128Mi"
+            },
+            "limits": {
+              "memory": "256Mi"
             }
           }
         },
         "storage": {
+          "default": {
+            "size": "1Gi",
+            "storageClass": ""
+          },
           "allOf": [
             {
               "$ref": "#/definitions/StateDatabaseStorage"
             }
-          ],
-          "default": {
-            "size": "1Gi",
-            "storageClass": ""
-          }
+          ]
         }
       },
-      "type": "object"
+      "additionalProperties": false
     },
     "TofuKeda": {
-      "additionalProperties": false,
+      "type": "object",
       "properties": {
         "enabled": {
           "default": false,
@@ -763,10 +1276,10 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "additionalProperties": false
     },
     "TofuPluginCache": {
-      "additionalProperties": false,
+      "type": "object",
       "properties": {
         "accessMode": {
           "default": "",
@@ -785,119 +1298,120 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "additionalProperties": false
     },
     "TofuScaling": {
-      "additionalProperties": false,
+      "type": "object",
       "properties": {
         "cooldownPeriod": {
           "default": 0,
+          "type": "integer",
           "format": "uint32",
-          "minimum": 0.0,
-          "type": "integer"
+          "minimum": 0.0
         },
         "pollingInterval": {
           "default": 0,
+          "type": "integer",
           "format": "uint32",
-          "minimum": 0.0,
-          "type": "integer"
+          "minimum": 0.0
         },
         "targetPendingPerReplica": {
           "default": 0,
+          "type": "integer",
           "format": "uint32",
-          "minimum": 0.0,
-          "type": "integer"
+          "minimum": 0.0
         }
       },
-      "type": "object"
+      "additionalProperties": false
     },
     "TofuWorkers": {
-      "additionalProperties": false,
+      "type": "object",
       "properties": {
         "classes": {
-          "additionalProperties": true,
           "default": {},
-          "type": "object"
+          "type": "object",
+          "additionalProperties": true
         },
         "enabled": {
           "default": false,
           "type": "boolean"
         },
         "keda": {
+          "default": {
+            "enabled": false,
+            "prometheusUrl": ""
+          },
           "allOf": [
             {
               "$ref": "#/definitions/TofuKeda"
             }
-          ],
-          "default": {
-            "enabled": false,
-            "prometheusUrl": ""
-          }
+          ]
         },
         "providerPluginCache": {
+          "default": {
+            "enabled": false,
+            "storageClassName": "",
+            "size": "",
+            "accessMode": ""
+          },
           "allOf": [
             {
               "$ref": "#/definitions/TofuPluginCache"
             }
-          ],
-          "default": {
-            "accessMode": "",
-            "enabled": false,
-            "size": "",
-            "storageClassName": ""
-          }
+          ]
         },
         "scaling": {
+          "default": {
+            "pollingInterval": 0,
+            "cooldownPeriod": 0,
+            "targetPendingPerReplica": 0
+          },
           "allOf": [
             {
               "$ref": "#/definitions/TofuScaling"
             }
-          ],
-          "default": {
-            "cooldownPeriod": 0,
-            "pollingInterval": 0,
-            "targetPendingPerReplica": 0
-          }
+          ]
         }
       },
-      "type": "object"
+      "additionalProperties": false
     },
     "ToggleSection": {
+      "type": "object",
       "properties": {
         "enabled": {
           "default": true,
           "type": "boolean"
         }
-      },
-      "type": "object"
+      }
     },
     "TokenSecretRef": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
       "properties": {
         "key": {
-          "default": "token",
           "description": "Key within the Secret. Defaults to \"token\".",
+          "default": "token",
           "type": "string"
         },
         "name": {
           "description": "Secret name. Required-non-empty when use_embedded_ruby=true (enforced via the generator's post-process step).",
           "type": "string"
         }
-      },
-      "required": [
-        "name"
-      ],
-      "type": "object"
+      }
     },
     "WorkspaceState": {
       "description": "Tri-state per-workspace pause directive (mirror of crd::WorkspaceState).",
+      "type": "string",
       "enum": [
         "inherit",
         "paused",
         "active"
-      ],
-      "type": "string"
+      ]
     },
     "WorkspaceSuspendEntry": {
+      "type": "object",
       "properties": {
         "reason": {
           "description": "Optional human-readable reason.",
@@ -907,282 +1421,116 @@
           ]
         },
         "state": {
+          "description": "Tri-state pause directive.",
+          "default": "inherit",
           "allOf": [
             {
               "$ref": "#/definitions/WorkspaceState"
             }
-          ],
-          "default": "inherit",
-          "description": "Tri-state pause directive."
+          ]
         }
-      },
-      "type": "object"
+      }
     },
     "WorkspaceSuspendValues": {
+      "type": "object",
       "properties": {
         "catalogs": {
+          "description": "Per-catalog overrides keyed by WorkspaceCatalog name.",
+          "default": {},
+          "type": "object",
           "additionalProperties": {
             "$ref": "#/definitions/WorkspaceSuspendEntry"
-          },
-          "default": {},
-          "description": "Per-catalog overrides keyed by WorkspaceCatalog name.",
-          "type": "object"
+          }
         },
         "templates": {
+          "description": "Per-template overrides keyed `\"<namespace>/<name>\"`.",
+          "default": {},
+          "type": "object",
           "additionalProperties": {
             "$ref": "#/definitions/WorkspaceSuspendEntry"
-          },
-          "default": {},
-          "description": "Per-template overrides keyed `\"<namespace>/<name>\"`.",
-          "type": "object"
+          }
         }
-      },
-      "type": "object"
+      }
     }
   },
-  "description": "Top-level pangea-operator chart values.",
-  "properties": {
-    "aws": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/AwsValues"
-        }
-      ],
-      "default": {
-        "webIdentity": {
-          "projectedToken": {
-            "audience": "sts.amazonaws.com",
-            "enabled": false,
-            "expirationSeconds": 86400,
-            "mountPath": "/var/run/secrets/eks.amazonaws.com/serviceaccount"
-          },
-          "roleArn": ""
-        }
-      },
-      "description": "AWS identity of the operator pod. webIdentity.roleArn annotates the ServiceAccount for IRSA; a template selects it with providerCredentials.aws.webIdentity."
-    },
-    "compilerBackend": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/CompilerBackendChoice"
-        }
-      ],
-      "default": "",
-      "description": "Compiler backend: lava (default when unset and useEmbeddedRuby is false), embedded, process or http. Empty derives it from useEmbeddedRuby/rubyIsolation."
-    },
-    "gemAuth": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/GemAuth"
-        }
-      ],
-      "default": {
-        "tokenSecret": null
-      },
-      "description": "Authentication for fetching operator-runtime gems (only consulted when use_embedded_ruby=true)."
-    },
-    "lavaRuby": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/LavaRubyValues"
-        }
-      ],
-      "default": {
-        "enabled": true,
-        "loadPath": ""
-      },
-      "description": "Ruby templates compiled by the lava backend's contained interpreter (PANGEA_LAVA_RUBY). On by default; enabled: false refuses them with a typed error."
-    },
-    "leaf": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/LeafValues"
-        }
-      ],
-      "default": {
-        "credentials": [],
-        "jetstream": {
-          "ackWait": "60s",
-          "declare": true,
-          "duplicateWindow": "10m",
-          "maxDeliver": 5,
-          "stream": "PANGEA_LEAF"
-        },
-        "nats": {
-          "auth": {
-            "passwordKey": "password",
-            "secretName": "",
-            "userKey": "user"
-          },
-          "url": ""
-        },
-        "queue": "in_process"
-      },
-      "description": "Leaf work queue and its JetStream stream (pangea-operator docs/LEAVES.md §17). queue: in_process renders no worker, no HPA and no stream."
-    },
-    "logLevel": {
-      "default": "pangea_operator=info",
-      "description": "tracing-subscriber EnvFilter directive, threaded into RUST_LOG by the deployment template (Q4 / chart 0.8.5).",
-      "type": "string"
-    },
-    "monitoring": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/ToggleSection"
-        }
-      ],
-      "default": {
-        "enabled": true
-      },
-      "description": "Observability toggles (chart-side; the operator's own metrics are always emitted)."
-    },
-    "operatorPolicy": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/OperatorPolicyValues"
-        }
-      ],
-      "default": {
-        "controllerSuspend": {
-          "amiTest": false,
-          "architectureGem": false,
-          "complianceBinding": false,
-          "complianceSchedule": false,
-          "dashboard": false,
-          "flow": false,
-          "imagePipeline": false,
-          "namespace": false,
-          "packerBuild": false,
-          "synthesizerFormat": false,
-          "template": false,
-          "workspaceCatalog": false
-        },
-        "create": false,
-        "globalSuspend": false,
-        "globalSuspendReason": "",
-        "workspaceSuspend": {
-          "catalogs": {},
-          "templates": {}
-        }
-      },
-      "description": "OperatorPolicy/default singleton CR config."
-    },
-    "prometheusRules": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/ToggleSection"
-        }
-      ],
-      "default": {
-        "enabled": true
-      },
-      "description": "PrometheusRule CR rendering toggle."
-    },
-    "stateDatabase": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/StateDatabaseValues"
-        }
-      ],
-      "default": {
-        "clusterName": "",
-        "database": "pangea_state",
-        "enabled": false,
-        "external": {
-          "database": "pangea_state",
-          "host": "",
-          "port": 5432,
-          "secretRef": {
-            "name": "",
-            "passwordKey": "password",
-            "userKey": "username"
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "useEmbeddedRuby": {
+            "const": true
           }
         },
-        "ha": false,
-        "imageName": "ghcr.io/cloudnative-pg/postgresql:16.6",
-        "instances": 1,
-        "keepOnUninstall": true,
-        "owner": "pangea",
-        "postgresql": {
-          "maxConnections": 20,
-          "sharedBuffers": "32MB"
-        },
-        "resources": {
-          "limits": {
-            "memory": "256Mi"
-          },
-          "requests": {
-            "cpu": "50m",
-            "memory": "128Mi"
+        "required": [
+          "useEmbeddedRuby"
+        ]
+      },
+      "then": {
+        "required": [
+          "gemAuth"
+        ],
+        "properties": {
+          "gemAuth": {
+            "required": [
+              "tokenSecret"
+            ],
+            "properties": {
+              "tokenSecret": {
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "stateDatabase": {
+            "properties": {
+              "ha": {
+                "const": true
+              }
+            },
+            "required": [
+              "ha"
+            ]
           }
         },
-        "storage": {
-          "size": "1Gi",
-          "storageClass": ""
+        "required": [
+          "stateDatabase"
+        ]
+      },
+      "then": {
+        "properties": {
+          "stateDatabase": {
+            "properties": {
+              "instances": {
+                "minimum": 2
+              }
+            }
+          }
         }
       },
-      "description": "A CNPG Cluster for pangea_state, or an external Postgres, wired into the operator's PG* env. Off by default."
-    },
-    "tofuWorkers": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/TofuWorkers"
+      "else": {
+        "properties": {
+          "stateDatabase": {
+            "properties": {
+              "instances": {
+                "const": 1
+              }
+            }
+          }
         }
-      ],
-      "default": {
-        "classes": {},
-        "enabled": false,
-        "keda": {
-          "enabled": false,
-          "prometheusUrl": ""
-        },
-        "providerPluginCache": {
-          "accessMode": "",
-          "enabled": false,
-          "size": "",
-          "storageClassName": ""
-        },
-        "scaling": {
-          "cooldownPeriod": 0,
-          "pollingInterval": 0,
-          "targetPendingPerReplica": 0
-        }
-      },
-      "description": "The legacy KEDA tofu worker pools (one Deployment, ScaledObject and PangeaWorkClass per class). Off by default: tofu is configured-off legacy."
-    },
-    "useEmbeddedRuby": {
-      "default": false,
-      "description": "When true, operator runs the magnus+CRuby compiler in-process (no sidecar). Requires `gem_auth.token_secret.name` to be set to a non-empty Secret name.",
-      "type": "boolean"
-    },
-    "workers": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/LeafWorkers"
-        }
-      ],
-      "default": {
-        "autoscaling": {
-          "enabled": true,
-          "horizonSecs": 300,
-          "max": 4,
-          "min": 0,
-          "scaleDownStabilizationSecs": 300,
-          "target": 600
-        },
-        "derivation": {
-          "baseMi": 24,
-          "concurrency": 4,
-          "leafPeakMi": 56,
-          "providerMi": 33,
-          "providers": 1
-        },
-        "memory": "derived",
-        "replicas": 0
-      },
-      "description": "Leaf workers and their autoscaling, the operator's own workers.* settings one to one (LEAVES.md §17). Rendered only with leaf.queue: jetstream and leaf.nats.url."
+      }
     }
-  },
-  "title": "ChartValues",
-  "type": "object"
+  ]
 }

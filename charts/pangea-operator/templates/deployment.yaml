@@ -98,6 +98,9 @@ embedded mode and drop the compiler sidecar from the pod spec.
 {{- if .Values.executor.verbose }}
 {{- $executorEnv = append $executorEnv (dict "name" "PANGEA_VERBOSE" "value" "true") }}
 {{- end }}
+{{- with .Values.watchNamespaces }}
+{{- $executorEnv = append $executorEnv (dict "name" "PANGEA_WATCH_NAMESPACES" "value" (join "," .)) }}
+{{- end }}
 {{/* Magma backend wiring.
      When `executor.magma.enabled` is true, PANGEA_EXECUTOR=magma
      becomes the operator-wide default backend. Per-CR override via
