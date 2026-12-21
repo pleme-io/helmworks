@@ -1,0 +1,143 @@
+{{- $gc := .Values.goCompiler | default dict }}
+{{- if and .Values.controlPlane.enabled $gc.enabled }}
+{{- $name := include "pangea-operator.goCompiler.name" . }}
+{{- $port := int $gc.port }}
+{{- $np := $gc.networkPolicy | default dict }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "pleme-lib.namespace" . }}
+  labels:
+    {{- include "pangea-operator.goCompiler.labels" . | nindent 4 }}
+spec:
+  replicas: {{ int $gc.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "pangea-operator.goCompiler.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pangea-operator.goCompiler.selectorLabels" . | nindent 8 }}
+      {{- with $gc.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml $gc.podSecurityContext | nindent 8 }}
+      containers:
+        - name: go-compiler
+          image: {{ include "pangea-operator.goCompiler.image" . | quote }}
+          imagePullPolicy: {{ $gc.image.pullPolicy }}
+          {{- with $gc.command }}
+          command:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $gc.args }}
+          args:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          env:
+            - name: PANGEA_GO_LISTEN
+              value: {{ printf "%s:%d" ($gc.listenHost | default "") $port | quote }}
+            - name: TMPDIR
+              value: {{ $gc.tmpDir | quote }}
+            {{- with $gc.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ $port }}
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 20
+          securityContext:
+            {{- toYaml $gc.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml $gc.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: {{ $gc.tmpDir | quote }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: {{ $gc.tmpSizeLimit | quote }}
+      {{- with $gc.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $gc.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $gc.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "pleme-lib.namespace" . }}
+  labels:
+    {{- include "pangea-operator.goCompiler.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "pangea-operator.goCompiler.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $port }}
+      targetPort: http
+      protocol: TCP
+{{- if $np.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "pleme-lib.namespace" . }}
+  labels:
+    {{- include "pangea-operator.goCompiler.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pangea-operator.goCompiler.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "pleme-lib.selectorLabels" . | nindent 14 }}
+      ports:
+        - port: {{ $port }}
+          protocol: TCP
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+{{- end }}
+{{- end }}

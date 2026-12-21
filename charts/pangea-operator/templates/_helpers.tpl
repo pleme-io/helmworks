@@ -32,3 +32,40 @@ These are injected into the operator container alongside user-provided env vars.
   value: "true"
 {{- end }}
 {{- end }}
+
+{{- define "pangea-operator.goCompiler.name" -}}
+{{- printf "%s-go-compiler" (include "pangea-operator.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{- define "pangea-operator.goCompiler.selectorLabels" -}}
+app.kubernetes.io/name: pangea-go-compiler
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/component: go-compiler
+{{- end }}
+
+{{- define "pangea-operator.goCompiler.labels" -}}
+helm.sh/chart: {{ include "pleme-lib.chart" . }}
+{{ include "pangea-operator.goCompiler.selectorLabels" . }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+app.kubernetes.io/part-of: pangea-operator
+{{- end }}
+
+{{- define "pangea-operator.goCompiler.image" -}}
+{{- $img := .Values.goCompiler.image }}
+{{- if hasPrefix "nix:" $img.repository }}
+{{- $img.repository }}
+{{- else if $img.digest }}
+{{- printf "%s@%s" $img.repository $img.digest }}
+{{- else }}
+{{- fail "goCompiler.image.digest is required: the go compiler image is pinned by digest (a nix: closure needs none)" }}
+{{- end }}
+{{- end }}
+
+{{- define "pangea-operator.goCompiler.backendUrl" -}}
+{{- $gc := .Values.goCompiler }}
+{{- if $gc.backendUrl }}
+{{- $gc.backendUrl }}
+{{- else }}
+{{- printf "http://%s.%s.svc:%d" (include "pangea-operator.goCompiler.name" .) (include "pleme-lib.namespace" .) (int $gc.port) }}
+{{- end }}
+{{- end }}

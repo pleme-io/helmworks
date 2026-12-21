@@ -33,6 +33,49 @@ serviceAccount:
 
 watchNamespaces: []
 
+goCompiler:
+  enabled: false
+  replicaCount: 1
+  image:
+    repository: ghcr.io/pleme-io/pangea-go-compiler
+    digest: ""
+    pullPolicy: IfNotPresent
+  command: []
+  args: []
+  listenHost: ""
+  port: 3000
+  backendUrl: ""
+  operatorTimeoutSeconds: 0
+  tmpDir: /tmp
+  tmpSizeLimit: 2Gi
+  env: []
+  podAnnotations: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    fsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    readOnlyRootFilesystem: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "2"
+      memory: 3Gi
+  networkPolicy:
+    enabled: true
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
 aws:
   webIdentity:
     roleArn: ""

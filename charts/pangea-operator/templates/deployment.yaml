@@ -101,6 +101,12 @@ embedded mode and drop the compiler sidecar from the pod spec.
 {{- with .Values.watchNamespaces }}
 {{- $executorEnv = append $executorEnv (dict "name" "PANGEA_WATCH_NAMESPACES" "value" (join "," .)) }}
 {{- end }}
+{{- if (.Values.goCompiler | default dict).enabled }}
+{{- $executorEnv = append $executorEnv (dict "name" "PANGEA_GO_COMPILER_URL" "value" (include "pangea-operator.goCompiler.backendUrl" .)) }}
+{{- with .Values.goCompiler.operatorTimeoutSeconds }}
+{{- $executorEnv = append $executorEnv (dict "name" "PANGEA_GO_COMPILER_TIMEOUT_SECS" "value" (toString .)) }}
+{{- end }}
+{{- end }}
 {{/* Magma backend wiring.
      When `executor.magma.enabled` is true, PANGEA_EXECUTOR=magma
      becomes the operator-wide default backend. Per-CR override via

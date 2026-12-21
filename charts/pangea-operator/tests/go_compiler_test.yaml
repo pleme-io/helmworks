@@ -1,0 +1,211 @@
+suite: goCompiler renders the go dialect's compiler and points the operator at it
+release:
+  name: pangea-operator
+  namespace: pangea-system
+tests:
+  - it: renders nothing for the compiler by default
+    templates:
+      - templates/go-compiler.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: leaves the operator without a go compiler URL by default
+    templates:
+      - templates/deployment.yaml
+    documentIndex: 0
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PANGEA_GO_COMPILER_URL
+          any: true
+
+  - it: renders a Deployment, Service and NetworkPolicy when enabled
+    templates:
+      - templates/go-compiler.yaml
+    set:
+      goCompiler:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+    asserts:
+      - hasDocuments:
+          count: 3
+      - isKind:
+          of: Deployment
+        documentIndex: 0
+      - isKind:
+          of: Service
+        documentIndex: 1
+      - isKind:
+          of: NetworkPolicy
+        documentIndex: 2
+      - equal:
+          path: metadata.name
+          value: pangea-operator-go-compiler
+        documentIndex: 1
+
+  - it: pins the image by digest and runs it non-root on a read-only root fs with limits
+    templates:
+      - templates/go-compiler.yaml
+    documentIndex: 0
+    set:
+      goCompiler:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/pleme-io/pangea-go-compiler@sha256:1111111111111111111111111111111111111111111111111111111111111111
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation
+          value: false
+      - exists:
+          path: spec.template.spec.containers[0].resources.limits.memory
+      - exists:
+          path: spec.template.spec.containers[0].resources.limits.cpu
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PANGEA_GO_LISTEN
+            value: ":3000"
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: tmp
+            emptyDir:
+              sizeLimit: 2Gi
+
+  - it: refuses an enabled compiler with no digest
+    templates:
+      - templates/go-compiler.yaml
+    set:
+      goCompiler:
+        enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: goCompiler.image.digest is required
+
+  - it: takes a nix closure as the image without a digest
+    templates:
+      - templates/go-compiler.yaml
+    documentIndex: 0
+    set:
+      goCompiler:
+        enabled: true
+        image:
+          repository: nix:/nix/store/00000000000000000000000000000000-pangea-go-compiler
+        command:
+          - /nix/store/00000000000000000000000000000000-pangea-go-compiler/bin/pangea-go-compiler
+        listenHost: 127.0.0.1
+        port: 3010
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: nix:/nix/store/00000000000000000000000000000000-pangea-go-compiler
+      - equal:
+          path: spec.template.spec.containers[0].command[0]
+          value: /nix/store/00000000000000000000000000000000-pangea-go-compiler/bin/pangea-go-compiler
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PANGEA_GO_LISTEN
+            value: 127.0.0.1:3010
+
+  - it: allows only DNS egress and only operator ingress
+    templates:
+      - templates/go-compiler.yaml
+    documentIndex: 2
+    set:
+      goCompiler:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]
+      - lengthEqual:
+          path: spec.egress
+          count: 1
+      - equal:
+          path: spec.egress[0].ports
+          value:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+      - equal:
+          path: spec.ingress[0].from[0].podSelector.matchLabels
+          value:
+            app.kubernetes.io/name: pangea-operator
+            app.kubernetes.io/instance: pangea-operator
+
+  - it: drops the NetworkPolicy when it is turned off
+    templates:
+      - templates/go-compiler.yaml
+    set:
+      goCompiler:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        networkPolicy:
+          enabled: false
+    asserts:
+      - hasDocuments:
+          count: 2
+
+  - it: points the operator at the compiler Service when enabled
+    templates:
+      - templates/deployment.yaml
+    documentIndex: 0
+    set:
+      goCompiler:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PANGEA_GO_COMPILER_URL
+            value: http://pangea-operator-go-compiler.pangea-system.svc:3000
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PANGEA_GO_COMPILER_TIMEOUT_SECS
+          any: true
+
+  - it: takes an explicit backend URL and timeout
+    templates:
+      - templates/deployment.yaml
+    documentIndex: 0
+    set:
+      goCompiler:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        backendUrl: http://127.0.0.1:3010
+        operatorTimeoutSeconds: 240
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PANGEA_GO_COMPILER_URL
+            value: http://127.0.0.1:3010
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PANGEA_GO_COMPILER_TIMEOUT_SECS
+            value: "240"

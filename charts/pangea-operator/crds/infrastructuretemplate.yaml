@@ -223,6 +223,7 @@ spec:
                 - lava
                 - json
                 - hcl
+                - go
                 type: string
               executor:
                 description: |-
