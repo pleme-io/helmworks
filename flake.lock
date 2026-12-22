@@ -3779,6 +3779,27 @@
         "type": "github"
       }
     },
+    "forge-gen": {
+      "inputs": {
+        "substrate": [
+          "pangea-operator",
+          "substrate"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797910599,
+        "narHash": "sha256-XcjJcFh5CuYNPsQlWtKEWUG8ImQKUgm9R+ua3k75NVQ=",
+        "owner": "pleme-io",
+        "repo": "forge-gen",
+        "rev": "771fbc0a9e159431a82a9c1d3285b13621eb4372",
+        "type": "github"
+      },
+      "original": {
+        "owner": "pleme-io",
+        "repo": "forge-gen",
+        "type": "github"
+      }
+    },
     "ghostty": {
       "flake": false,
       "locked": {
@@ -7899,6 +7920,7 @@
     "pangea-operator": {
       "inputs": {
         "bidama-shiryou": "bidama-shiryou",
+        "forge-gen": "forge-gen",
         "lava-architectures": "lava-architectures",
         "nixpkgs": [
           "pangea-operator",
@@ -7926,11 +7948,11 @@
         "tsunagu": "tsunagu"
       },
       "locked": {
-        "lastModified": 1797908124,
-        "narHash": "sha256-YyiynVrX09jI42bImXbF5yPxxjmqYMXoPe3bPRD1wY8=",
+        "lastModified": 1797913796,
+        "narHash": "sha256-UlkEa7GQFHGQtXOuSXUJYJgpR5H/jt0bOFfTcL1s1n8=",
         "owner": "pleme-io",
         "repo": "pangea-operator",
-        "rev": "b87989c612570bdbea51140992cc27bd3788a1aa",
+        "rev": "7d01fd3c15126b2b90d0f23733b7e72e8212f3a7",
         "type": "github"
       },
       "original": {
