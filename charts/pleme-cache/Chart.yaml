@@ -2,7 +2,7 @@ apiVersion: v2
 name: pleme-cache
 description: Valkey cache StatefulSet on pleme-lib, hardened 9.2.2 image, cache-only, auth on
 type: application
-version: 0.3.0
+version: 0.3.1
 appVersion: "9.2.2"
 dependencies:
   - name: pleme-lib

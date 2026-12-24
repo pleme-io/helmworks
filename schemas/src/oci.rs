@@ -1,7 +1,7 @@
 use schemars::gen::SchemaGenerator;
 use schemars::schema::{InstanceType, Schema, SchemaObject, StringValidation};
 
-pub const REPOSITORY: &str = "^$|^[a-z0-9]([a-z0-9._-]*[a-z0-9])?(:[0-9]+)?(/[a-z0-9]([a-z0-9._-]*[a-z0-9])?)*(@sha256:[a-f0-9]{64})?$";
+pub const REPOSITORY: &str = "^$|^[a-z0-9]([a-z0-9._-]*[a-z0-9])?(:[0-9]+)?(/[a-z0-9]([a-z0-9._-]*[a-z0-9])?)*(@sha256:[a-f0-9]{64})?$|^nix:/nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+$";
 
 pub const TAG: &str = "^$|^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$|^sha256:[a-f0-9]{64}$";
 
@@ -46,6 +46,21 @@ mod tests {
             assert!(matches(REPOSITORY, ok), "{ok} should be a repository");
         }
         for bad in ["Ghcr.io/x", "a//b", "/a", "a/", "a b"] {
+            assert!(!matches(REPOSITORY, bad), "{bad} should be refused");
+        }
+    }
+
+    #[test]
+    fn a_repository_may_be_a_closure_that_engenho_runs() {
+        let closure = "nix:/nix/store/dwcb4ch8baigzd7crlp8n8rz1q5z3jfi-qdrant-1.15.5";
+        assert!(matches(REPOSITORY, closure));
+        for bad in [
+            "nix:",
+            "nix:/nix/store/qdrant",
+            "nix:/etc/passwd",
+            "nix:/nix/store/dwcb4ch8baigzd7crlp8n8rz1q5z3jfi-qdrant/bin/qdrant",
+            "nix:/nix/store/dwcb4ch8baigzd7crlp8n8rz1q5z3jfi-qdrant/../x",
+        ] {
             assert!(!matches(REPOSITORY, bad), "{bad} should be refused");
         }
     }
