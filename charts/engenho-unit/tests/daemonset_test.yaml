@@ -66,3 +66,65 @@ tests:
     asserts:
       - hasDocuments:
           count: 0
+
+  - it: says nothing about its life when nothing is declared
+    asserts:
+      - notExists:
+          path: spec.template.spec.terminationGracePeriodSeconds
+      - notExists:
+          path: spec.template.spec.initContainers
+      - notExists:
+          path: spec.template.spec.containers[0].startupProbe
+      - notExists:
+          path: spec.template.spec.containers[0].livenessProbe
+
+  - it: starts after its neighbours, is asked whether it is ready and alive, and is given time to stop
+    set:
+      lifecycle:
+        ready: {port: 9599, path: /readyz}
+        alive: {port: 9599, path: /healthz}
+        startSeconds: 90
+        stopSeconds: 20
+        after: ["http://127.0.0.1:8222/healthz", "tcp://127.0.0.1:5432"]
+        waiter: /nix/store/00000000000000000000000000000000-waiter
+        waiterProgram: wait-for
+    asserts:
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 20
+      - equal:
+          path: spec.template.spec.initContainers[0].image
+          value: nix:/nix/store/00000000000000000000000000000000-waiter
+      - equal:
+          path: spec.template.spec.initContainers[0].command
+          value:
+            - /nix/store/00000000000000000000000000000000-waiter/bin/wait-for
+            - http://127.0.0.1:8222/healthz
+            - tcp://127.0.0.1:5432
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe.failureThreshold
+          value: 90
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet
+          value: {path: /readyz, port: 9599}
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet
+          value: {path: /healthz, port: 9599}
+
+  - it: a port alone is asked for a connection
+    set:
+      lifecycle:
+        ready: {port: 5432}
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.tcpSocket.port
+          value: 5432
+      - notExists:
+          path: spec.template.spec.containers[0].livenessProbe
+
+  - it: refuses to start after something with nobody to ask
+    set:
+      lifecycle:
+        after: ["tcp://127.0.0.1:5432"]
+    asserts:
+      - failedTemplate: {}

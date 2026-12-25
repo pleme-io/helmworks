@@ -33,6 +33,17 @@ engenho:
 user: ""
 group: ""
 
+# How the workload starts, says it is well, and stops. Empty: the pod is ready
+# as soon as its process exists, as before this key.
+#   ready: {port, path}   may others use it; without a path, a connection is enough
+#   alive: {port, path}   if this stops answering for a minute it is restarted
+#   startSeconds          how long the first answer may take (60)
+#   stopSeconds           between SIGTERM and SIGKILL (30)
+#   after: [address]      what must answer before it starts, asked by `waiter`
+#   waiter, waiterProgram a store path and the program in its bin/ that takes
+#                         the addresses and ends 0 when each has answered
+lifecycle: {}
+
 # Render this chart's own DaemonSet. An umbrella chart that depends on this
 # chart for its `engenho-unit.daemonset` template sets it false and renders
 # each of its programs through that template instead.

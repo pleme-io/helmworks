@@ -42,6 +42,77 @@
     },
     "render": {
       "type": "boolean"
+    },
+    "lifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ready": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "port"
+          ],
+          "properties": {
+            "port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^/"
+            }
+          }
+        },
+        "alive": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "port"
+          ],
+          "properties": {
+            "port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^/"
+            }
+          }
+        },
+        "startSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "stopSeconds": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "after": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(http|tcp)://"
+          }
+        },
+        "waiter": {
+          "type": "string",
+          "pattern": "^/nix/store/[^/]+$"
+        },
+        "waiterProgram": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "dependencies": {
+        "after": [
+          "waiter",
+          "waiterProgram"
+        ]
+      }
     }
   },
   "if": {

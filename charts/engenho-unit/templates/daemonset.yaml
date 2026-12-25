@@ -1,3 +1,3 @@
 {{- if .Values.render }}
-{{- include "engenho-unit.daemonset" (dict "name" (include "engenho-unit.name" .) "namespace" .Release.Namespace "unit" (required "unit is required" .Values.unit) "package" (required "engenho.package is required" .Values.engenho.package) "user" .Values.user "group" .Values.group) }}
+{{- include "engenho-unit.daemonset" (dict "name" (include "engenho-unit.name" .) "namespace" .Release.Namespace "unit" (required "unit is required" .Values.unit) "package" (required "engenho.package is required" .Values.engenho.package) "user" .Values.user "group" .Values.group "lifecycle" .Values.lifecycle) }}
 {{- end }}

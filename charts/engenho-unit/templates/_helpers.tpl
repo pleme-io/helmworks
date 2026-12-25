@@ -4,10 +4,29 @@
 {{- end }}
 
 {{/*
+engenho-unit.probe: one question put to the workload on its own host, from a
+dict {port, path, everySeconds, failures}. With a path it is an HTTP GET;
+without one, whether the port accepts a connection.
+*/}}
+{{- define "engenho-unit.probe" -}}
+{{- if .path -}}
+httpGet:
+  path: {{ .path | quote }}
+  port: {{ .port }}
+{{- else -}}
+tcpSocket:
+  port: {{ .port }}
+{{- end }}
+periodSeconds: {{ .everySeconds }}
+timeoutSeconds: 5
+failureThreshold: {{ .failures }}
+{{- end }}
+
+{{/*
 engenho-unit.daemonset: one unit run as an engenho workload, from a dict
-{name, namespace, unit, package, user, group, slice, resources, env}. The chart's
+{name, namespace, unit, package, user, group, slice, resources, env, lifecycle}. The chart's
 own DaemonSet and every program of an umbrella chart render through it, so the
-workload has one shape. slice, resources and env (a container env list) are optional: absent, the object
+workload has one shape. slice, resources, env (a container env list) and lifecycle (values.yaml) are optional: absent, the object
 is the one the chart rendered before they existed.
 */}}
 {{- define "engenho-unit.daemonset" -}}
@@ -38,6 +57,20 @@ spec:
       # its host path and mountPath are the same. A unit never calls the
       # apiserver anyway.
       automountServiceAccountToken: false
+      {{- $life := default dict .lifecycle }}
+      {{- with $life.stopSeconds }}
+      terminationGracePeriodSeconds: {{ . }}
+      {{- end }}
+      {{- if $life.after }}
+      initContainers:
+        - name: after
+          image: nix:{{ required "lifecycle.waiter is required with lifecycle.after" $life.waiter }}
+          command:
+            - {{ $life.waiter }}/bin/{{ $life.waiterProgram }}
+            {{- range $life.after }}
+            - {{ . | quote }}
+            {{- end }}
+      {{- end }}
       containers:
         - name: {{ .name }}
           image: nix:{{ .package }}
@@ -59,6 +92,19 @@ spec:
           {{- with .resources }}
           resources:
             {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- $first := default $life.alive $life.ready }}
+          {{- with $first }}
+          startupProbe:
+            {{- include "engenho-unit.probe" (dict "port" .port "path" .path "everySeconds" 1 "failures" (default 60 $life.startSeconds)) | nindent 12 }}
+          {{- end }}
+          {{- with $life.ready }}
+          readinessProbe:
+            {{- include "engenho-unit.probe" (dict "port" .port "path" .path "everySeconds" 10 "failures" 3) | nindent 12 }}
+          {{- end }}
+          {{- with $life.alive }}
+          livenessProbe:
+            {{- include "engenho-unit.probe" (dict "port" .port "path" .path "everySeconds" 10 "failures" 6) | nindent 12 }}
           {{- end }}
 {{- end }}
 
