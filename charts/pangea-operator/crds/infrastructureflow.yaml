@@ -336,7 +336,8 @@ spec:
                           type: object
                       type: object
                     variables:
-                      additionalProperties: true
+                      additionalProperties:
+                        x-kubernetes-preserve-unknown-fields: true
                       description: Variables for this step. Values may contain {{ steps.X.outputs.Y }} references.
                       nullable: true
                       type: object
@@ -428,7 +429,8 @@ spec:
                       nullable: true
                       type: string
                     outputs:
-                      additionalProperties: true
+                      additionalProperties:
+                        x-kubernetes-preserve-unknown-fields: true
                       description: Outputs from the template (available after Ready).
                       nullable: true
                       type: object

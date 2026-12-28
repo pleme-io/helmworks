@@ -7948,11 +7948,11 @@
         "tsunagu": "tsunagu"
       },
       "locked": {
-        "lastModified": 1797913796,
-        "narHash": "sha256-UlkEa7GQFHGQtXOuSXUJYJgpR5H/jt0bOFfTcL1s1n8=",
+        "lastModified": 1798490364,
+        "narHash": "sha256-vG1STRPvdyf0fMM6EY/Jhhh9lCx+ThFhwk9nQ+69Ik4=",
         "owner": "pleme-io",
         "repo": "pangea-operator",
-        "rev": "7d01fd3c15126b2b90d0f23733b7e72e8212f3a7",
+        "rev": "a5fabbd779350683aa56ed0c42fd97d045363475",
         "type": "github"
       },
       "original": {
