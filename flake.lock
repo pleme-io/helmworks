@@ -7728,11 +7728,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797702485,
-        "narHash": "sha256-3wYYUyFkpaPMhNL7E1VwSvFFwsKCT4jaHvWnik5pNHQ=",
+        "lastModified": 1798571964,
+        "narHash": "sha256-g4hM4X8xM4PQImk8j7UIWEihjYiSJU83RMor8o7PYic=",
         "owner": "pleme-io",
         "repo": "openwrt-uci",
-        "rev": "778e56b350c8c30c6e498a58281c56e36f5398e6",
+        "rev": "366ee751354b463885d98969eae548831283cbda",
         "type": "github"
       },
       "original": {
@@ -7948,11 +7948,11 @@
         "tsunagu": "tsunagu"
       },
       "locked": {
-        "lastModified": 1798566307,
-        "narHash": "sha256-Y0T0UgLnkqpW6iDPaImRazUaepTLjBcpBteY/dwLZSo=",
+        "lastModified": 1798586848,
+        "narHash": "sha256-aB9XVR9sKwjIgQ0sqgapx2g1oa5cMEDRfighn/RAs80=",
         "owner": "pleme-io",
         "repo": "pangea-operator",
-        "rev": "ff7778a67961f37a9571008734546718a58bd97a",
+        "rev": "b12084e61e18d630a382a19d089fabdb8b9378a7",
         "type": "github"
       },
       "original": {
@@ -9197,11 +9197,11 @@
         "uv2nix": "uv2nix_2"
       },
       "locked": {
-        "lastModified": 1798499071,
-        "narHash": "sha256-/YMrLxhNYRhVYK30vtYL4DM15IOt4VkA8pMMKnxWNPg=",
+        "lastModified": 1798507093,
+        "narHash": "sha256-6L7/NJYdlf8ANsAQInvD9wYiT5sNXEeFPeGOCh3btsk=",
         "owner": "pleme-io",
         "repo": "substrate",
-        "rev": "5781ab7eefdb4ba874779c18fdff1d1003060774",
+        "rev": "05a7d335f5ffe460ae1053b405fc956d609a24de",
         "type": "github"
       },
       "original": {
