@@ -5,6 +5,10 @@ helmworks, where every workload's container image comes from a
 cluster-local registry and the cluster has zero direct external
 image-supply egress.
 
+> This is an **image airgap**: where images come from. It does not say that a
+> running pod can reach nothing outside. That is an airgap of the network, held
+> by the `NetworkPolicy` objects of a workload where the cluster enforces them.
+
 > Companion: [`COMPLIANCE-PROOF.md`](./COMPLIANCE-PROOF.md) — the
 > machine-checked proof that consumer charts using only the
 > `pleme-lib.compliance.*` primitives cannot produce a non-compliant

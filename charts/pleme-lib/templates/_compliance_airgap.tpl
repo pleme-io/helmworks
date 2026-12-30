@@ -1,5 +1,6 @@
 {{/*
-pleme-lib: compliance — air-gap primitives
+pleme-lib: compliance — image airgap primitives (where images come from;
+not a proof that a running pod reaches nothing outside)
 
 The air-gap pattern: every workload's container images come from a
 cluster-local registry (Zot), and that registry is the *only* path to
