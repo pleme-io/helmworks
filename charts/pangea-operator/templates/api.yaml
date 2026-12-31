@@ -12,6 +12,9 @@
 {{- if and $acts (not ($api.callersSecret).name) }}
 {{- fail "api.callersSecret.name is required once api.may names somebody: who acts has a token of their own" }}
 {{- end }}
+{{- if and $api.prefix (not (regexMatch "^(/[a-z0-9-]+)+$" $api.prefix)) }}
+{{- fail "api.prefix starts with a slash and does not end with one, such as /operator" }}
+{{- end }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -102,6 +105,10 @@ spec:
             {{- if $acts }}
             - name: PANGEA_OPERATOR_API_CALLERS_FILE
               value: /etc/api-callers/{{ $api.callersSecret.key }}
+            {{- end }}
+            {{- with $api.prefix }}
+            - name: PANGEA_OPERATOR_API_PREFIX
+              value: {{ . | quote }}
             {{- end }}
             {{- with $api.namespace }}
             - name: PANGEA_OPERATOR_API_NAMESPACE

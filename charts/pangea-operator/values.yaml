@@ -41,6 +41,7 @@ api:
     digest: ""
     pullPolicy: IfNotPresent
   port: 8480
+  prefix: ""
   namespace: ""
   tokenSecret:
     name: ""

@@ -169,3 +169,37 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: api.image.digest is required
+
+  - it: answers under a prefix and keeps its probes outside it
+    set:
+      api:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        tokenSecret:
+          name: api-token
+        prefix: /operator
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PANGEA_OPERATOR_API_PREFIX
+            value: /operator
+        documentIndex: 3
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /readyz
+        documentIndex: 3
+
+  - it: refuses a prefix that could not match
+    set:
+      api:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        tokenSecret:
+          name: api-token
+        prefix: operator/
+    asserts:
+      - failedTemplate:
+          errorPattern: api.prefix starts with a slash
