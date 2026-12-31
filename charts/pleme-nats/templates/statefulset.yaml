@@ -43,9 +43,9 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.podSecurityContext }}
+      {{- with (include "pleme-nats.identity" (dict "written" $written "context" .Values.podSecurityContext)) }}
       securityContext:
-        {{- toYaml . | nindent 8 }}
+        {{- . | nindent 8 }}
       {{- end }}
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       {{- if $written }}
@@ -101,9 +101,9 @@ spec:
               exec:
                 command: ["nats-server", "--signal", "ldm=/var/run/nats/nats.pid"]
           {{- end }}
-          {{- with .Values.securityContext }}
+          {{- with (include "pleme-nats.identity" (dict "written" $written "context" .Values.securityContext)) }}
           securityContext:
-            {{- toYaml . | nindent 12 }}
+            {{- . | nindent 12 }}
           {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
@@ -186,9 +186,9 @@ spec:
             - name: metrics
               containerPort: {{ .Values.service.ports.metrics }}
               protocol: TCP
-          {{- with .Values.securityContext }}
+          {{- with (include "pleme-nats.identity" (dict "written" $written "context" .Values.securityContext)) }}
           securityContext:
-            {{- toYaml . | nindent 12 }}
+            {{- . | nindent 12 }}
           {{- end }}
           resources:
             {{- toYaml .Values.exporter.resources | nindent 12 }}

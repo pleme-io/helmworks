@@ -22,6 +22,36 @@ tests:
       - contains: {path: spec.template.spec.volumes, content: {name: state, hostPath: {path: /var/lib/bus, type: DirectoryOrCreate}}}
       - lengthEqual: {path: spec.template.spec.volumes, count: 1}
 
+  - it: "written: the bus runs as the account of the node, which owns its state directory, and stays hardened"
+    template: templates/statefulset.yaml
+    set:
+      global.plexo: {runtime: native, stateRoot: /var/lib/plexo, tools: /nix/store/00000000000000000000000000000000-plexo-tools}
+      closure: /nix/store/00000000000000000000000000000000-nats-server-2.14.4
+      exporter.enabled: false
+    asserts:
+      - equal: {path: spec.template.spec.securityContext, value: {seccompProfile: {type: RuntimeDefault}}}
+      - notExists: {path: "spec.template.spec.containers[0].securityContext.runAsUser"}
+      - notExists: {path: "spec.template.spec.containers[0].securityContext.runAsNonRoot"}
+      - equal: {path: "spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem", value: true}
+
+  - it: "written: the bus keeps an account that its values name"
+    template: templates/statefulset.yaml
+    set:
+      global.plexo: {runtime: native, stateRoot: /var/lib/plexo, tools: /nix/store/00000000000000000000000000000000-plexo-tools}
+      closure: /nix/store/00000000000000000000000000000000-nats-server-2.14.4
+      exporter.enabled: false
+      podSecurityContext.runAsUser: 2000
+      securityContext.runAsUser: 2000
+    asserts:
+      - equal: {path: spec.template.spec.securityContext.runAsUser, value: 2000}
+      - equal: {path: "spec.template.spec.containers[0].securityContext.runAsUser", value: 2000}
+
+  - it: "the bus from its image runs as the account of the image"
+    template: templates/statefulset.yaml
+    asserts:
+      - equal: {path: spec.template.spec.securityContext.runAsUser, value: 1000}
+      - equal: {path: "spec.template.spec.containers[0].securityContext.runAsUser", value: 1000}
+
   - it: "written without a state directory is refused"
     template: templates/statefulset.yaml
     set:

@@ -216,6 +216,7 @@ extraEnv: []
 
 terminationGracePeriodSeconds: 30
 
+# -- 1000 is the account of the OCI image. native.config written leaves it out and runs as the pod account of the node, which owns native.stateDir; any other runAsUser is kept.
 podSecurityContext:
   runAsNonRoot: true
   runAsUser: 1000

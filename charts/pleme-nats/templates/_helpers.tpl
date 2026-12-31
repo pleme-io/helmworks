@@ -47,6 +47,14 @@ nats-jetstream trigger expects this exact shape.
 {{- if not (hasPrefix "nix:/nix/store/" $ref) -}}{{- "" -}}{{- else -}}{{- trimPrefix "nix:" $ref | splitList ":" | first -}}{{- end -}}
 {{- end }}
 
+{{- define "pleme-nats.identity" -}}
+{{- $context := .context | default dict -}}
+{{- if and .written (eq (toString $context.runAsUser) "1000") -}}
+{{- $context = omit $context "runAsUser" "runAsGroup" "runAsNonRoot" "fsGroup" -}}
+{{- end -}}
+{{- if $context -}}{{- toYaml $context -}}{{- end -}}
+{{- end }}
+
 {{- define "pleme-nats.plan" -}}
 {{- $plan := include "pleme-lib.plexo.plan" . | fromJson -}}
 {{- if and .Values.closure (not (hasPrefix "nix:" (toString .Values.image.repository))) (or (eq $plan.runtime "native") (eq (toString .Values.runtime) "native")) -}}
