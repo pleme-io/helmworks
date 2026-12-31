@@ -1,0 +1,40 @@
+{{- $plan := include "pleme-lib.plexo.plan" . | fromJson }}
+{{- $part := $plan.parts.vectors }}
+{{- $native := eq $plan.runtime "native" }}
+{{- $paths := include "pleme-lib.plexo.paths" (dict "context" . "name" $part.name) | fromJson }}
+{{- if and .Values.extraArgs (not $native) (not .Values.command) }}
+{{- fail (printf "pleme-qdrant: %s runs oci, where extraArgs replace the image's own command. Set command with them" $part.name) }}
+{{- end }}
+{{- include "pleme-lib.plexo.sealed" (dict "who" $part.name "auth" "global.plexo.vectors.auth.secretName" "env" .Values.env) }}
+{{- $quantization := .Values.quantization }}
+{{- $env := dict
+  "QDRANT__SERVICE__HOST" $plan.host
+  "QDRANT__SERVICE__HTTP_PORT" (int $part.port)
+  "QDRANT__SERVICE__GRPC_PORT" (int $part.grpcPort)
+  "QDRANT__SERVICE__ENABLE_CORS" .Values.cors
+  "QDRANT__SERVICE__ENABLE_STATIC_CONTENT" .Values.dashboard
+  "QDRANT__STORAGE__STORAGE_PATH" (.Values.storagePath | default (printf "%s/storage" $paths.state))
+  "QDRANT__STORAGE__SNAPSHOTS_PATH" (.Values.snapshotsPath | default (printf "%s/snapshots" $paths.state))
+  "QDRANT__STORAGE__ON_DISK_PAYLOAD" .Values.onDisk.payload
+  "QDRANT__STORAGE__HNSW_INDEX__ON_DISK" .Values.onDisk.index
+  "QDRANT__STORAGE__COLLECTION__VECTORS__ON_DISK" .Values.onDisk.vectors
+  "QDRANT__TELEMETRY_DISABLED" (not .Values.telemetry)
+  "QDRANT__LOG_LEVEL" .Values.logLevel
+  "QDRANT_INIT_FILE_PATH" (printf "%s/.qdrant-initialized" $paths.state)
+}}
+{{- if ne $quantization.type "none" }}
+{{- $row := index (dict "scalar" (list "TYPE" "int8") "binary" (list "ENCODING" "one_bit") "product" (list "COMPRESSION" $quantization.compression)) $quantization.type }}
+{{- $under := printf "QDRANT__STORAGE__COLLECTION__QUANTIZATION__%s" (upper $quantization.type) }}
+{{- $_ := set $env (printf "%s__%s" $under (first $row)) (last $row) }}
+{{- with $quantization.memory }}{{- $_ := set $env (printf "%s__MEMORY" $under) . }}{{- end }}
+{{- end }}
+{{- $env = mergeOverwrite $env (deepCopy .Values.env) }}
+{{- range include "pleme-lib.plexo.credentials" (dict "part" "vectors" "auth" $part.auth "as" (list "QDRANT__SERVICE__API_KEY")) | fromJsonArray }}
+{{- $_ := set $env .name (omit . "name") }}
+{{- end }}
+{{- $probes := include "pleme-lib.plexo.probe" (dict "context" . "path" "/livez" "port" (int $part.port)) | fromJson }}
+{{- $_ := set $probes.readiness "httpGet" (merge (dict "path" "/readyz") $probes.readiness.httpGet) }}
+{{- $role := dict "program" "qdrant" "command" (ternary list .Values.command $native) "args" .Values.extraArgs "ports" (dict "http" $part.port "grpc" $part.grpcPort) "probes" $probes }}
+{{- $program := dict "annotations" .Values.annotations "podAnnotations" .Values.podAnnotations "nodeSelector" .Values.nodeSelector "tolerations" .Values.tolerations "imagePullSecrets" .Values.imagePullSecrets "podSecurityContext" .Values.podSecurityContext "securityContext" .Values.securityContext "image" .Values.image "closure" .Values.closure "state" .Values.state "resources" .Values.resources "env" $env "roles" (dict "vectors" $role) "rests" (include "pleme-lib.plexo.rests" (dict "context" . "name" $part.name)) }}
+{{ include "pleme-lib.plexo.program" (dict "context" . "name" $part.name "part" "vectors" "program" $program) }}
+{{ include "pleme-lib.plexo.around" (dict "context" . "name" $part.name "part" "vectors" "kind" "StatefulSet" "port" $part.port "single" true) }}

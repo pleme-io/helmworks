@@ -128,6 +128,8 @@
             { name = "pleme-victoria-metrics"; chartDir = ./charts/pleme-victoria-metrics; }
             { name = "pleme-clickhouse"; chartDir = ./charts/pleme-clickhouse; }
             { name = "pleme-vmalert"; chartDir = ./charts/pleme-vmalert; }
+            { name = "pleme-rustfs"; chartDir = ./charts/pleme-rustfs; }
+            { name = "pleme-qdrant"; chartDir = ./charts/pleme-qdrant; }
             { name = "pleme-escuta-tap"; chartDir = ./charts/pleme-escuta-tap; }
             { name = "pleme-roles"; chartDir = ./charts/pleme-roles; }
             { name = "plexo"; chartDir = ./charts/plexo; }
@@ -178,7 +180,10 @@
                   "pleme-clickhouse"
                   "pleme-escuta-tap"
                   "pleme-lib"
+                  "pleme-llama-server"
+                  "pleme-qdrant"
                   "pleme-roles"
+                  "pleme-rustfs"
                   "pleme-victoria-logs"
                   "pleme-victoria-metrics"
                   "pleme-vmalert"

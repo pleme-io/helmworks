@@ -1,6 +1,6 @@
 dependencies:
 - name: pleme-lib
   repository: file://../pleme-lib
-  version: 0.51.1
-digest: sha256:b1153dffe51766ff7b4fd05385923239929c34b1384356ae14e86a7c06bf090c
-generated: "2026-09-28T00:07:31.81654-03:00"
+  version: 0.74.0
+digest: sha256:3a58bd65bd78d58d664021b81cbc858878bbd878fe24a31c81673623bd5f6cfe
+generated: "2026-12-31T10:01:29.871984-05:00"

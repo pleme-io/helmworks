@@ -1,0 +1,150 @@
+suite: pleme-qdrant — vectors on disk, no telemetry, the key from a Secret
+templates: [templates/program.yaml]
+release: {name: px, namespace: nerves}
+set:
+  global.plexo: {runtime: oci, vectors: {enabled: true}}
+tests:
+  - it: "the defaults keep vectors, payloads and the graph on disk, quantized, and send no telemetry"
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: QDRANT__STORAGE__COLLECTION__VECTORS__ON_DISK, value: "true"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: QDRANT__STORAGE__ON_DISK_PAYLOAD, value: "true"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: QDRANT__STORAGE__HNSW_INDEX__ON_DISK, value: "true"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: QDRANT__STORAGE__COLLECTION__QUANTIZATION__SCALAR__TYPE, value: int8}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: QDRANT__TELEMETRY_DISABLED, value: "true"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: QDRANT__STORAGE__STORAGE_PATH, value: /var/lib/plexo/storage}}
+      - notContains: {path: "spec.template.spec.containers[0].env", content: {name: QDRANT__SERVICE__API_KEY}, any: true}
+
+  - it: "each placement knob reaches its own setting"
+    set: {onDisk: {vectors: false, payload: false, index: false}, telemetry: true, storagePath: /data/q}
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: QDRANT__STORAGE__COLLECTION__VECTORS__ON_DISK, value: "false"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: QDRANT__STORAGE__ON_DISK_PAYLOAD, value: "false"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: QDRANT__STORAGE__HNSW_INDEX__ON_DISK, value: "false"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: QDRANT__TELEMETRY_DISABLED, value: "false"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: QDRANT__STORAGE__STORAGE_PATH, value: /data/q}}
+
+  - it: "product quantization takes its compression and its memory"
+    set: {quantization: {type: product, compression: x32, memory: pinned}}
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: QDRANT__STORAGE__COLLECTION__QUANTIZATION__PRODUCT__COMPRESSION, value: x32}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: QDRANT__STORAGE__COLLECTION__QUANTIZATION__PRODUCT__MEMORY, value: pinned}}
+      - notContains: {path: "spec.template.spec.containers[0].env", content: {name: QDRANT__STORAGE__COLLECTION__QUANTIZATION__SCALAR__TYPE}, any: true}
+
+  - it: "quantization none sets no quantization"
+    set: {quantization.type: none}
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - notContains: {path: "spec.template.spec.containers[0].env", content: {name: QDRANT__STORAGE__COLLECTION__QUANTIZATION__SCALAR__TYPE}, any: true}
+
+  - it: "both ports are on the Service and the probes need no key"
+    documentSelector: {path: kind, value: Service}
+    asserts:
+      - contains: {path: spec.ports, content: {name: http, port: 6333, targetPort: http, protocol: TCP}}
+      - contains: {path: spec.ports, content: {name: grpc, port: 6334, targetPort: grpc, protocol: TCP}}
+
+  - it: "readiness and liveness are the two open paths of Qdrant"
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - equal: {path: "spec.template.spec.containers[0].readinessProbe.httpGet.path", value: /readyz}
+      - equal: {path: "spec.template.spec.containers[0].livenessProbe.httpGet.path", value: /livez}
+
+  - it: "the API key is a Secret reference"
+    set: {global.plexo.vectors.auth: {secretName: vector-login, passwordKey: api-key}}
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: QDRANT__SERVICE__API_KEY, valueFrom: {secretKeyRef: {name: vector-login, key: api-key}}}}
+
+  - it: "an API key given as a plain value is refused"
+    set: {env: {QDRANT__SERVICE__API_KEY: plain}}
+    asserts:
+      - failedTemplate: {errorPattern: "takes QDRANT__SERVICE__API_KEY from a Secret only"}
+
+  - it: "a plain key is refused in any case of its name, because Qdrant reads every case"
+    set: {env: {qdrant__service__read_only_api_key: {value: plain}}}
+    asserts:
+      - failedTemplate: {errorPattern: "from a Secret only"}
+
+  - it: "a second key by reference is accepted"
+    set: {env: {QDRANT__SERVICE__READ_ONLY_API_KEY: {valueFrom: {secretKeyRef: {name: vector-login, key: read}}}}}
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: QDRANT__SERVICE__READ_ONLY_API_KEY, valueFrom: {secretKeyRef: {name: vector-login, key: read}}}}
+
+  - it: "native runs the closure on loopback, with state under stateRoot and no Service"
+    set: {global.plexo: {runtime: native, stateRoot: /var/lib/plexo, vectors: {enabled: true}}, closure: /nix/store/00000000000000000000000000000000-qdrant-1.20.4}
+    asserts:
+      - hasDocuments: {count: 1}
+      - equal: {path: "spec.template.spec.containers[0].command", value: [/nix/store/00000000000000000000000000000000-qdrant-1.20.4/bin/qdrant]}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: QDRANT__SERVICE__HOST, value: 127.0.0.1}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: QDRANT__STORAGE__STORAGE_PATH, value: /var/lib/plexo/px-vectors/storage}}
+
+  - it: "extra arguments on oci need a command"
+    set: {extraArgs: [--disable-telemetry]}
+    asserts:
+      - failedTemplate: {errorPattern: "Set command with them"}
+
+  - it: "rest is off by default, and the replica count is Helm's"
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - equal: {path: spec.replicas, value: 1}
+
+  - it: "the http arm renders one HTTPScaledObject for the StatefulSet"
+    set:
+      global.plexo.vectors.url: http://interceptor.keda.svc:8080
+      scaleToZero: {enabled: true, wake: {http: {hosts: [vectors.example]}}}
+    documentSelector: {path: kind, value: HTTPScaledObject}
+    asserts:
+      - equal: {path: metadata.name, value: px-vectors}
+      - equal: {path: spec.hosts, value: [vectors.example]}
+      - equal: {path: spec.scaleTargetRef, value: {apiVersion: apps/v1, kind: StatefulSet, name: px-vectors, service: px-vectors, port: 6333}}
+      - equal: {path: spec.replicas, value: {min: 0, max: 1}}
+      - equal: {path: spec.scaledownPeriod, value: 300}
+
+  - it: "a resting server has no replica count of Helm's"
+    set:
+      global.plexo.vectors.url: http://interceptor.keda.svc:8080
+      scaleToZero: {enabled: true, wake: {http: {hosts: [vectors.example]}}}
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - notExists: {path: spec.replicas}
+
+  - it: "the http arm without an address for callers is refused, because nothing would wake it"
+    set: {scaleToZero: {enabled: true, wake: {http: {hosts: [vectors.example]}}}}
+    asserts:
+      - failedTemplate: {errorPattern: "Set global.plexo.vectors.url to the address of the interceptor"}
+
+  - it: "no arm is refused"
+    set: {scaleToZero: {enabled: true}}
+    asserts:
+      - failedTemplate: {errorPattern: "EXACTLY ONE arm"}
+
+  - it: "two arms are refused"
+    set:
+      global.plexo.vectors.url: http://interceptor.keda.svc:8080
+      scaleToZero: {enabled: true, wake: {http: {hosts: [vectors.example]}, queue: {stream: S, consumer: c}}}
+    asserts:
+      - failedTemplate: {errorPattern: "EXACTLY ONE arm"}
+
+  - it: "two copies of one store are refused"
+    set:
+      global.plexo.vectors.url: http://interceptor.keda.svc:8080
+      scaleToZero: {enabled: true, bounds: {min: 0, max: 2}, wake: {http: {hosts: [vectors.example]}}}
+    asserts:
+      - failedTemplate: {errorPattern: "bounds.max is at most 1"}
+
+  - it: "native with scaleToZero is refused, because no KEDA scales a host process"
+    set:
+      global.plexo: {runtime: native, stateRoot: /var/lib/plexo, vectors: {enabled: true, url: "http://127.0.0.1:6333"}}
+      closure: /nix/store/00000000000000000000000000000000-qdrant-1.20.4
+      scaleToZero: {enabled: true, wake: {http: {hosts: [vectors.example]}}}
+    asserts:
+      - failedTemplate: {errorPattern: "px-vectors runs native, where no KEDA scales it"}
+
+  - it: "the network policy selects this part"
+    set: {networkPolicy: {enabled: true}}
+    documentSelector: {path: kind, value: NetworkPolicy}
+    asserts:
+      - equal: {path: 'spec.podSelector.matchLabels["app.kubernetes.io/name"]', value: px-vectors}

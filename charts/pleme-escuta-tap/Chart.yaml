@@ -2,7 +2,7 @@ apiVersion: v2
 name: pleme-escuta-tap
 description: Escuta taps that turn database changes into bus events under escuta.>, for the oci and engenho-native runtimes, with the stream they publish to and what is carried to the stores.
 type: application
-version: 0.1.0
+version: 0.1.1
 appVersion: "1.0.0"
 dependencies:
   - name: pleme-lib

@@ -1,0 +1,26 @@
+# The three parts for search on one machine, on top of examples/plexo.yaml.
+# No KEDA scales a host process: here only the idle model leaves memory.
+# helm template plexo charts/plexo -n plexo -f examples/plexo.yaml -f examples/plexo-vectors-native.yaml
+global:
+  plexo:
+    objects:
+      enabled: true
+      auth: {secretName: plexo-objects}
+    vectors:
+      enabled: true
+      auth: {secretName: plexo-vectors}
+    embedder:
+      enabled: true
+      auth: {secretName: plexo-embedder}
+
+objectStore:
+  closure: /nix/store/00000000000000000000000000000000-rustfs-1.0.7
+vectors:
+  closure: /nix/store/00000000000000000000000000000000-qdrant-1.20.4
+embedder:
+  closure: /nix/store/00000000000000000000000000000000-llama-cpp-1.1.1
+  model:
+    path: /nix/store/00000000000000000000000000000000-embedding/model.gguf
+    alias: embedding
+  scaleToZero:
+    enabled: false

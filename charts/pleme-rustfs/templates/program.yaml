@@ -1,0 +1,38 @@
+{{- $plan := include "pleme-lib.plexo.plan" . | fromJson }}
+{{- $part := $plan.parts.objects }}
+{{- $native := eq $plan.runtime "native" }}
+{{- $paths := include "pleme-lib.plexo.paths" (dict "context" . "name" $part.name) | fromJson }}
+{{- include "pleme-lib.plexo.sealed" (dict "who" $part.name "auth" "global.plexo.objects.auth.secretName" "env" .Values.env "args" .Values.extraArgs "flags" (list "--access-key" "--secret-key")) }}
+{{- $env := dict
+  "RUSTFS_ADDRESS" (printf "%s:%d" $plan.host (int $part.port))
+  "RUSTFS_VOLUMES" (.Values.dataPath | default $paths.state)
+  "RUSTFS_REGION" .Values.region
+  "RUSTFS_CONSOLE_ENABLE" .Values.console.enabled
+  "RUSTFS_CONSOLE_ADDRESS" (printf "%s:%d" $plan.host (int $part.consolePort))
+  "RUSTFS_OBS_ENVIRONMENT" "production"
+  "RUSTFS_OBS_LOGGER_LEVEL" .Values.logLevel
+  "RUSTFS_OBS_LOG_DIRECTORY" ""
+  "RUSTFS_OBS_LOG_STDOUT_ENABLED" true
+}}
+{{- if .Values.metrics.push }}
+{{- $store := "" }}
+{{- if or $plan.parts.metrics.enabled $plan.parts.metrics.told }}{{- $store = printf "%s/opentelemetry/v1/metrics" $plan.parts.metrics.url }}{{- end }}
+{{- with .Values.metrics.endpoint | default $store }}{{- $_ := set $env "RUSTFS_OBS_METRIC_ENDPOINT" . }}{{- end }}
+{{- end }}
+{{- $env = mergeOverwrite $env (deepCopy .Values.env) }}
+{{- range include "pleme-lib.plexo.credentials" (dict "part" "objects" "auth" $part.auth "as" (list "RUSTFS_ACCESS_KEY" "RUSTFS_SECRET_KEY")) | fromJsonArray }}
+{{- $_ := set $env .name (omit . "name") }}
+{{- end }}
+{{- range $name := list "RUSTFS_ACCESS_KEY" "RUSTFS_SECRET_KEY" }}
+{{- if not (or (hasKey $env $name) (hasKey $env (printf "%s_FILE" $name))) }}
+{{- fail (printf "pleme-rustfs: %s has no %s, and RustFS would then answer to its public default login. Name a Secret with the keys user and password in global.plexo.objects.auth.secretName" $part.name $name) }}
+{{- end }}
+{{- end }}
+{{- $ports := dict "s3" $part.port }}
+{{- if .Values.console.enabled }}{{- $_ := set $ports "console" $part.consolePort }}{{- end }}
+{{- $probes := include "pleme-lib.plexo.probe" (dict "context" . "path" "/health" "port" (int $part.port)) | fromJson }}
+{{- $_ := set $probes.readiness "httpGet" (merge (dict "path" "/health/ready") $probes.readiness.httpGet) }}
+{{- $role := dict "program" "rustfs" "command" (ternary list .Values.command $native) "args" .Values.extraArgs "ports" $ports "probes" $probes }}
+{{- $program := dict "annotations" .Values.annotations "podAnnotations" .Values.podAnnotations "nodeSelector" .Values.nodeSelector "tolerations" .Values.tolerations "imagePullSecrets" .Values.imagePullSecrets "podSecurityContext" .Values.podSecurityContext "securityContext" .Values.securityContext "image" .Values.image "closure" .Values.closure "state" .Values.state "resources" .Values.resources "env" $env "roles" (dict "objects" $role) "rests" (include "pleme-lib.plexo.rests" (dict "context" . "name" $part.name)) }}
+{{ include "pleme-lib.plexo.program" (dict "context" . "name" $part.name "part" "objects" "program" $program) }}
+{{ include "pleme-lib.plexo.around" (dict "context" . "name" $part.name "part" "objects" "kind" "StatefulSet" "port" $part.port "single" true) }}

@@ -45,12 +45,24 @@ ChartSchema {
     generate: pleme_lib::schema,
 },
 ChartSchema {
+    chart: "pleme-llama-server",
+    generate: plexo::embedder,
+},
+ChartSchema {
     chart: "pleme-nats",
     generate: pleme_nats::schema,
 },
 ChartSchema {
+    chart: "pleme-qdrant",
+    generate: plexo::vectors,
+},
+ChartSchema {
     chart: "pleme-roles",
     generate: plexo::roles,
+},
+ChartSchema {
+    chart: "pleme-rustfs",
+    generate: plexo::objects,
 },
 ChartSchema {
     chart: "pleme-victoria-logs",

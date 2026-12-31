@@ -100,3 +100,22 @@ tests:
     documentSelector: {path: metadata.name, value: px-self-plexo}
     asserts:
       - notMatchRegex: {path: 'data["rules.yaml"]', pattern: "PlexoHistoryDiskNearLimit"}
+
+  - it: "a part that rests is no alarm, and the others still are"
+    values: [../../examples/plexo-vectors.yaml]
+    documentSelector: {path: metadata.name, value: px-self-plexo}
+    asserts:
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: 'up\{job="plexo",part!~"embedder"\} == 0'}
+
+  - it: "a store of objects that falls silent is an alarm, because nothing scrapes it"
+    values: [../../examples/plexo-vectors.yaml]
+    documentSelector: {path: metadata.name, value: px-self-plexo}
+    asserts:
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoObjectsSilent\n"}
+
+  - it: "a store of objects that rests, or that pushes nothing, has no such alarm"
+    values: [../../examples/plexo-vectors.yaml]
+    set: {objectStore.metrics.push: false}
+    documentSelector: {path: metadata.name, value: px-self-plexo}
+    asserts:
+      - notMatchRegex: {path: 'data["rules.yaml"]', pattern: "PlexoObjectsSilent"}

@@ -2,7 +2,7 @@ apiVersion: v2
 name: pleme-vmalert
 description: One vmalert for the oci and engenho-native runtimes. It reads rule groups from values and from every tied chart, and leaves out a file it cannot read.
 type: application
-version: 0.1.0
+version: 0.1.1
 appVersion: "1.158.0"
 dependencies:
   - name: pleme-lib

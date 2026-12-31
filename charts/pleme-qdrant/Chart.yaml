@@ -1,0 +1,23 @@
+apiVersion: v2
+name: pleme-qdrant
+description: One Qdrant server for the oci and engenho-native runtimes. It keeps the vectors of a plexo on disk and answers nearest-neighbour queries over HTTP and gRPC.
+type: application
+version: 0.1.0
+appVersion: "1.20.4"
+dependencies:
+  - name: pleme-lib
+    version: ">=0.74.0"
+    repository: "file://../pleme-lib"
+keywords:
+  - qdrant
+  - vectors
+  - embeddings
+  - plexo
+home: https://github.com/pleme-io/helmworks
+sources:
+  - https://github.com/pleme-io/helmworks
+maintainers:
+  - name: pleme-io
+    email: team@pleme.io
+annotations:
+  org.opencontainers.image.source: https://github.com/pleme-io/helmworks

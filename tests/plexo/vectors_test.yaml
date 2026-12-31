@@ -1,0 +1,136 @@
+suite: plexo — objects, vectors and embedder, each off until it is asked for
+release:
+  name: px
+  namespace: nerves
+tests:
+  - it: "off by default: nothing of the three is rendered"
+    asserts:
+      - containsDocument: {kind: StatefulSet, apiVersion: apps/v1, name: px-objects, any: true}
+        not: true
+      - containsDocument: {kind: Service, apiVersion: v1, name: px-objects, any: true}
+        not: true
+      - containsDocument: {kind: StatefulSet, apiVersion: apps/v1, name: px-vectors, any: true}
+        not: true
+      - containsDocument: {kind: Service, apiVersion: v1, name: px-vectors, any: true}
+        not: true
+      - containsDocument: {kind: Deployment, apiVersion: apps/v1, name: px-embedder, any: true}
+        not: true
+      - containsDocument: {kind: ScaledObject, apiVersion: keda.sh/v1alpha1, name: px-embedder, any: true}
+        not: true
+
+  - it: "off by default in the native runtime too"
+    values: [../../examples/plexo.yaml]
+    asserts:
+      - containsDocument: {kind: StatefulSet, apiVersion: apps/v1, name: px-objects, any: true}
+        not: true
+      - containsDocument: {kind: StatefulSet, apiVersion: apps/v1, name: px-vectors, any: true}
+        not: true
+      - containsDocument: {kind: Deployment, apiVersion: apps/v1, name: px-embedder, any: true}
+        not: true
+
+  - it: "oci: objects is a hardened container behind a Service"
+    values: [../../examples/plexo-vectors.yaml]
+    template: charts/objectStore/templates/program.yaml
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - equal: {path: metadata.name, value: px-objects}
+      - equal: {path: "spec.template.spec.containers[0].image", value: "rustfs/rustfs:1.0.7"}
+      - equal: {path: "spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem", value: true}
+      - equal: {path: "spec.template.spec.securityContext.runAsNonRoot", value: true}
+      - notExists: {path: "spec.template.spec.containers[0].command"}
+      - equal: {path: "spec.volumeClaimTemplates[0].metadata.name", value: state}
+
+  - it: "oci: vectors is a hardened container behind a Service"
+    values: [../../examples/plexo-vectors.yaml]
+    template: charts/vectors/templates/program.yaml
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - equal: {path: metadata.name, value: px-vectors}
+      - equal: {path: "spec.template.spec.containers[0].image", value: "qdrant/qdrant:v1.20.4-unprivileged"}
+      - equal: {path: "spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem", value: true}
+      - equal: {path: "spec.template.spec.securityContext.runAsNonRoot", value: true}
+      - notExists: {path: "spec.template.spec.containers[0].command"}
+      - equal: {path: "spec.volumeClaimTemplates[0].metadata.name", value: state}
+
+  - it: "oci: embedder is a hardened container that KEDA wakes on the queue of the bus"
+    values: [../../examples/plexo-vectors.yaml]
+    template: charts/embedder/templates/part.yaml
+    asserts:
+      - hasDocuments: {count: 3}
+      - equal: {path: "spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem", value: true}
+        documentSelector: {path: kind, value: Deployment}
+      - contains: {path: "spec.template.spec.containers[0].args", content: --embedding}
+        documentSelector: {path: kind, value: Deployment}
+      - equal: {path: "spec.triggers[0].metadata.natsServerMonitoringEndpoint", value: "px-bus.nerves.svc:8222"}
+        documentSelector: {path: kind, value: ScaledObject}
+      - equal: {path: "spec.triggers[0].metadata.consumer", value: embed}
+        documentSelector: {path: kind, value: ScaledObject}
+
+  - it: "the stream and the consumer that wake the embedder are declared in the same release"
+    values: [../../examples/plexo-vectors.yaml]
+    template: templates/plexo.yaml
+    documentSelector: {path: metadata.name, value: px-self-plexo}
+    asserts:
+      - matchRegex: {path: 'data["bus.json"]', pattern: "stream-DOCS.json"}
+      - matchRegex: {path: 'data["bus.json"]', pattern: "consumer-DOCS-embed.json"}
+
+  - it: "an embedder with no arm is refused, so none rests without a wake"
+    set:
+      global.plexo.embedder.enabled: true
+      embedder.image.repository: registry.example/llama-server
+      embedder.model.path: /models/embed.gguf
+    asserts:
+      - failedTemplate: {errorPattern: "EXACTLY ONE arm"}
+
+  - it: "native: the three run as host processes on loopback, each on its own port"
+    values: [../../examples/plexo.yaml, ../../examples/plexo-vectors-native.yaml]
+    template: charts/vectors/templates/program.yaml
+    asserts:
+      - hasDocuments: {count: 1}
+      - equal: {path: "spec.template.spec.containers[0].image", value: "nix:/nix/store/00000000000000000000000000000000-qdrant-1.20.4"}
+      - equal: {path: "spec.template.spec.containers[0].readinessProbe.httpGet.host", value: 127.0.0.1}
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: state, hostPath: {path: /var/lib/plexo/px-vectors, type: DirectoryOrCreate}}
+
+  - it: "native: objects runs its closure"
+    values: [../../examples/plexo.yaml, ../../examples/plexo-vectors-native.yaml]
+    template: charts/objectStore/templates/program.yaml
+    asserts:
+      - hasDocuments: {count: 1}
+      - equal: {path: "spec.template.spec.containers[0].image", value: "nix:/nix/store/00000000000000000000000000000000-rustfs-1.0.7"}
+      - equal: {path: "spec.template.spec.containers[0].ports[0].containerPort", value: 9000}
+
+  - it: "native: embedder runs its closure and frees an idle model by itself"
+    values: [../../examples/plexo.yaml, ../../examples/plexo-vectors-native.yaml]
+    template: charts/embedder/templates/part.yaml
+    asserts:
+      - hasDocuments: {count: 1}
+      - equal: {path: "spec.template.spec.containers[0].image", value: "nix:/nix/store/00000000000000000000000000000000-llama-cpp-1.1.1"}
+      - contains: {path: "spec.template.spec.containers[0].args", content: --sleep-idle-seconds}
+
+  - it: "native: a scaler is refused by the name of the part"
+    values: [../../examples/plexo.yaml, ../../examples/plexo-vectors-native.yaml]
+    set: {embedder.scaleToZero.enabled: true}
+    asserts:
+      - failedTemplate: {errorPattern: "px-embedder runs native, where no KEDA scales it"}
+
+  - it: "a program in the release gets the addresses and the logins of the three"
+    values: [../../examples/plexo-vectors.yaml]
+    set:
+      global.plexo.roles.enabled: true
+      roles.plexo.program.image: {repository: registry.example/embed-worker, tag: "1"}
+      roles.plexo.roles: {embed: {args: [embed]}}
+    template: charts/roles/templates/plexo.yaml
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: PLEXO_OBJECTS_URL, value: "http://px-objects.nerves.svc:9000"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: PLEXO_VECTORS_URL, value: "http://px-vectors.nerves.svc:6333"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: PLEXO_VECTORS_GRPC_URL, value: "http://px-vectors.nerves.svc:6334"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: PLEXO_EMBEDDER_URL, value: "http://px-embedder.nerves.svc:8090"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: PLEXO_VECTORS_API_KEY, valueFrom: {secretKeyRef: {name: plexo-vectors, key: password}}}}
+
+  - it: "a login that is a plain value is refused"
+    set: {global.plexo.vectors: {enabled: true, auth: {value: plain}}}
+    asserts:
+      - failedTemplate: {errorPattern: "additional properties 'value' not allowed"}

@@ -4,7 +4,16 @@
 {{- $w := .Values.watch -}}
 {{- $rules := dict -}}
 {{- $down := $w.componentDown -}}
-{{- $_ := set $rules "PlexoPartDown" (dict "enabled" $down.enabled "expr" "up{job=\"plexo\"} == 0" "for" $down.for "severity" $down.severity "summary" "{{ $labels.part }} does not answer at {{ $labels.instance }}") -}}
+{{- $resting := list -}}
+{{- range $part, $key := dict "objects" "objectStore" "vectors" "vectors" "embedder" "embedder" -}}
+{{- if and (index $parts $part).enabled (dig "scaleToZero" "enabled" false (index $.Values $key)) -}}{{- $resting = append $resting $part -}}{{- end -}}
+{{- end -}}
+{{- $awake := "" -}}
+{{- if $resting -}}{{- $awake = printf ",part!~%q" (join "|" $resting) -}}{{- end -}}
+{{- $_ := set $rules "PlexoPartDown" (dict "enabled" $down.enabled "expr" (printf "up{job=\"plexo\"%s} == 0" $awake) "for" $down.for "severity" $down.severity "summary" "{{ $labels.part }} does not answer at {{ $labels.instance }}") -}}
+{{- if and $parts.objects.enabled $parts.metrics.enabled (not (has "objects" $resting)) (dig "metrics" "push" true .Values.objectStore) -}}
+{{- $_ := set $rules "PlexoObjectsSilent" (dict "enabled" $down.enabled "expr" "absent_over_time(rustfs_start_total[10m])" "for" $down.for "severity" $down.severity "summary" "the object store has pushed no metric for 10 minutes") -}}
+{{- end -}}
 {{- if and $parts.bus.enabled $parts.carrier.enabled -}}
 {{- $bus := $w.busDown -}}
 {{- $_ := set $rules "PlexoBusDown" (dict "enabled" $bus.enabled "expr" (printf "time() - max(last_over_time(plexo_probe_timestamp{probe=\"bus\"}[1h])) > %d" (int $bus.after)) "for" $bus.for "severity" $bus.severity "summary" "the bus has not answered the carrier for {{ $value }} seconds") -}}

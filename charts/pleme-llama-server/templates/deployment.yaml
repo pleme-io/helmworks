@@ -1,3 +1,5 @@
+{{- include "pleme-llama-server.prepare" . -}}
+{{- if not .Values.part -}}
 {{- /* Derive what pleme-lib.deployment reads from the llama-server surface.
        Probe ports are the server's port as a NUMBER, so the probe and the
        server cannot disagree, and a backend need not resolve port names. */ -}}
@@ -16,3 +18,4 @@
 {{- $_ := set .Values.health "host" .Values.server.host -}}
 {{- end -}}
 {{- include "pleme-lib.deployment" . }}
+{{- end }}

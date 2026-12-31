@@ -1,0 +1,4 @@
+global:
+  plexo:
+    objects:
+      auth: {secretName: lint-login}

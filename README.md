@@ -49,8 +49,8 @@ admission. Drift is structurally impossible.
 | `pleme-migration` | Shinka DatabaseMigration CRD |
 | `pleme-operator` / `pleme-bootstrap` / `pleme-namespace` | K8s operators / cluster bootstrap / namespace provisioning |
 | `pleme-gpu-workload` / `pleme-wasm` | Specialized runtimes |
-| `plexo` | Reactive event stack in one release: NATS JetStream, Vector, VictoriaLogs, VictoriaMetrics, ClickHouse, vmalert, escuta taps ([doc](docs/PLEXO.md)) |
-| `pleme-carrier` / `pleme-victoria-logs` / `pleme-victoria-metrics` / `pleme-clickhouse` / `pleme-vmalert` / `pleme-escuta-tap` | The parts of `plexo`, each usable alone, each as an image or a nix closure |
+| `plexo` | Reactive event stack in one release: NATS JetStream, Vector, VictoriaLogs, VictoriaMetrics, ClickHouse, vmalert, escuta taps; optional RustFS, Qdrant and an embedder ([doc](docs/PLEXO.md)) |
+| `pleme-carrier` / `pleme-victoria-logs` / `pleme-victoria-metrics` / `pleme-clickhouse` / `pleme-vmalert` / `pleme-rustfs` / `pleme-qdrant` / `pleme-escuta-tap` | The parts of `plexo`, each usable alone, each as an image or a nix closure |
 | `pleme-roles` | A reactive program from values: one pod, N roles, tied into `plexo` |
 | `pleme-arc-controller` | GitHub Actions Runner Controller — cluster install + GitHub App ExternalSecret |
 | `pleme-arc-runner-pool` | GitHub Actions runner pool — IRSA SA + namespace RBAC + dedicated Karpenter NodePool + AutoscalingRunnerSet |

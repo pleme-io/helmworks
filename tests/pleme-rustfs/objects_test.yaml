@@ -1,0 +1,94 @@
+suite: pleme-rustfs — the S3 API with a login from a Secret, never the default one
+templates: [templates/program.yaml]
+release: {name: px, namespace: nerves}
+set:
+  global.plexo: {runtime: oci, objects: {enabled: true, auth: {secretName: object-login}}}
+tests:
+  - it: "both halves of the login are Secret references"
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: RUSTFS_ACCESS_KEY, valueFrom: {secretKeyRef: {name: object-login, key: user}}}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: RUSTFS_SECRET_KEY, valueFrom: {secretKeyRef: {name: object-login, key: password}}}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: RUSTFS_VOLUMES, value: /var/lib/plexo}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: RUSTFS_CONSOLE_ENABLE, value: "false"}}
+
+  - it: "no login is refused, because RustFS then takes its public default"
+    set: {global.plexo.objects.auth: {secretName: ""}}
+    asserts:
+      - failedTemplate: {errorPattern: "px-objects has no RUSTFS_ACCESS_KEY"}
+
+  - it: "a secret key given as a plain value is refused"
+    set: {env: {RUSTFS_SECRET_KEY: plain}}
+    asserts:
+      - failedTemplate: {errorPattern: "takes RUSTFS_SECRET_KEY from a Secret only"}
+
+  - it: "a secret key given as an argument is refused, in both spellings"
+    set: {extraArgs: [--secret-key=plain]}
+    asserts:
+      - failedTemplate: {errorPattern: "takes no --secret-key argument"}
+
+  - it: "a secret key given as two arguments is refused"
+    set: {extraArgs: [--secret-key, plain]}
+    asserts:
+      - failedTemplate: {errorPattern: "takes no --secret-key argument"}
+
+  - it: "the console is off, and on it is a port of its own"
+    set: {console.enabled: true}
+    documentSelector: {path: kind, value: Service}
+    asserts:
+      - contains: {path: spec.ports, content: {name: console, port: 9001, targetPort: console, protocol: TCP}}
+
+  - it: "off, the console has no port"
+    documentSelector: {path: kind, value: Service}
+    asserts:
+      - equal: {path: spec.ports, value: [{name: s3, port: 9000, targetPort: s3, protocol: TCP}]}
+
+  - it: "metrics are pushed to the metrics part, when it runs"
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: RUSTFS_OBS_METRIC_ENDPOINT, value: "http://px-metrics.nerves.svc:8428/opentelemetry/v1/metrics"}}
+
+  - it: "without a metrics part nothing is pushed"
+    set: {global.plexo.metrics.enabled: false}
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - notContains: {path: "spec.template.spec.containers[0].env", content: {name: RUSTFS_OBS_METRIC_ENDPOINT}, any: true}
+
+  - it: "native runs the closure on loopback, with its objects in the state directory"
+    set: {global.plexo: {runtime: native, stateRoot: /var/lib/plexo, objects: {enabled: true, auth: {secretName: object-login}}}, closure: /nix/store/00000000000000000000000000000000-rustfs-1.0.7}
+    asserts:
+      - hasDocuments: {count: 1}
+      - equal: {path: "spec.template.spec.containers[0].command", value: [/nix/store/00000000000000000000000000000000-rustfs-1.0.7/bin/rustfs]}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: RUSTFS_ADDRESS, value: "127.0.0.1:9000"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: RUSTFS_VOLUMES, value: /var/lib/plexo/px-objects}}
+
+  - it: "the http arm renders one HTTPScaledObject, and Helm sets no replica count"
+    set:
+      global.plexo.objects.url: http://interceptor.keda.svc:8080
+      scaleToZero: {enabled: true, wake: {http: {hosts: [objects.example]}}}
+    documentSelector: {path: kind, value: HTTPScaledObject}
+    asserts:
+      - equal: {path: spec.scaleTargetRef, value: {apiVersion: apps/v1, kind: StatefulSet, name: px-objects, service: px-objects, port: 9000}}
+
+  - it: "two arms are refused"
+    set:
+      global.plexo.objects.url: http://interceptor.keda.svc:8080
+      scaleToZero: {enabled: true, wake: {http: {hosts: [objects.example]}, queue: {stream: S, consumer: c}}}
+    asserts:
+      - failedTemplate: {errorPattern: "EXACTLY ONE arm"}
+
+  - it: "native with scaleToZero is refused"
+    set:
+      global.plexo: {runtime: native, stateRoot: /var/lib/plexo, objects: {enabled: true, url: "http://127.0.0.1:9000", auth: {secretName: object-login}}}
+      closure: /nix/store/00000000000000000000000000000000-rustfs-1.0.7
+      scaleToZero: {enabled: true, wake: {http: {hosts: [objects.example]}}}
+    asserts:
+      - failedTemplate: {errorPattern: "px-objects runs native, where no KEDA scales it"}
+
+  - it: "native with a network policy is refused"
+    set:
+      global.plexo: {runtime: native, stateRoot: /var/lib/plexo, objects: {enabled: true, auth: {secretName: object-login}}}
+      closure: /nix/store/00000000000000000000000000000000-rustfs-1.0.7
+      networkPolicy: {enabled: true}
+    asserts:
+      - failedTemplate: {errorPattern: "a host process no NetworkPolicy selects"}

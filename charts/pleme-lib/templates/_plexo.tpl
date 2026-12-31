@@ -8,14 +8,14 @@
 {{- $host := toString ($g.host | default (ternary "127.0.0.1" "0.0.0.0" $native)) -}}
 {{- $release := toString ($g.release | default .Release.Name) -}}
 {{- $namespace := toString ($g.namespace | default .Release.Namespace) -}}
-{{- $defaults := dict "bus" (dict "port" 4222 "monitorPort" 8222) "carrier" (dict "port" 9598) "logs" (dict "port" 9428) "metrics" (dict "port" 8428) "history" (dict "port" 8123) "rules" (dict "port" 8880) "taps" dict "roles" dict -}}
+{{- $defaults := dict "bus" (dict "port" 4222 "monitorPort" 8222) "carrier" (dict "port" 9598) "logs" (dict "port" 9428) "metrics" (dict "port" 8428) "history" (dict "port" 8123) "rules" (dict "port" 8880) "objects" (dict "port" 9000 "consolePort" 9001) "vectors" (dict "port" 6333 "grpcPort" 6334) "embedder" (dict "port" 8090) "taps" dict "roles" dict -}}
 {{- $parts := dict -}}
 {{- range $part, $ports := $defaults -}}
 {{- $given := index $g $part | default dict -}}
 {{- $name := printf "%s-%s" $release $part | trunc 52 | trimSuffix "-" -}}
 {{- if and (eq $part "bus") (contains "bus" $release) -}}{{- $name = $release -}}{{- end -}}
 {{- $dial := ternary (ternary "127.0.0.1" $host (eq $host "0.0.0.0")) (printf "%s.%s.svc" $name $namespace) $native -}}
-{{- $entry := dict "enabled" (dig "enabled" (and (not (empty $g)) (not (has $part (list "taps" "roles")))) $given) "name" $name "dial" $dial "auth" ($given.auth | default dict) -}}
+{{- $entry := dict "enabled" (dig "enabled" (and (not (empty $g)) (not (has $part (list "taps" "roles" "objects" "vectors" "embedder")))) $given) "name" $name "dial" $dial "auth" ($given.auth | default dict) -}}
 {{- range $key, $port := $ports -}}{{- $_ := set $entry $key (int (index $given $key | default $port)) -}}{{- end -}}
 {{- if hasKey $entry "port" -}}
 {{- $_ := set $entry "url" (toString ($given.url | default (printf "%s://%s:%d" (ternary "nats" "http" (eq $part "bus")) $dial (int $entry.port)))) -}}
@@ -23,6 +23,10 @@
 {{- if hasKey $entry "monitorPort" -}}
 {{- $_ := set $entry "monitorUrl" (toString ($given.monitorUrl | default (printf "http://%s:%d" $dial (int $entry.monitorPort)))) -}}
 {{- end -}}
+{{- if hasKey $entry "grpcPort" -}}
+{{- $_ := set $entry "grpcUrl" (toString ($given.grpcUrl | default (printf "http://%s:%d" $dial (int $entry.grpcPort)))) -}}
+{{- end -}}
+{{- $_ := set $entry "told" (not (empty $given.url)) -}}
 {{- $_ := set $parts $part $entry -}}
 {{- end -}}
 {{- toJson (dict "present" (not (empty $g)) "runtime" $runtime "host" $host "stateRoot" (toString ($g.stateRoot | default "")) "tools" (toString ($g.tools | default "")) "release" $release "namespace" $namespace "parts" $parts "ties" ($g.ties | default dict)) -}}
@@ -96,6 +100,44 @@
 {{- toJson $out -}}
 {{- end -}}
 
+{{- define "pleme-lib.plexo.credentials" -}}
+{{- $names := dict "objects" (list (list "PLEXO_OBJECTS_ACCESS_KEY" "userKey" "user") (list "PLEXO_OBJECTS_SECRET_KEY" "passwordKey" "password")) "vectors" (list (list "PLEXO_VECTORS_API_KEY" "passwordKey" "password")) "embedder" (list (list "PLEXO_EMBEDDER_API_KEY" "passwordKey" "password")) -}}
+{{- $auth := .auth | default dict -}}
+{{- range $key, $_ := $auth -}}
+{{- if not (has $key (list "secretName" "userKey" "passwordKey")) -}}
+{{- fail (printf "pleme-lib.plexo: global.plexo.%s.auth.%s is not read. A credential is a Secret reference: secretName, userKey, passwordKey" $.part $key) -}}
+{{- end -}}
+{{- end -}}
+{{- $out := list -}}
+{{- if $auth.secretName -}}
+{{- range $i, $row := index $names .part -}}
+{{- $name := index $row 0 -}}
+{{- if $.as -}}{{- $name = index $.as $i -}}{{- end -}}
+{{- $out = append $out (dict "name" $name "valueFrom" (dict "secretKeyRef" (dict "name" $auth.secretName "key" (index $auth (index $row 1) | default (index $row 2))))) -}}
+{{- end -}}
+{{- end -}}
+{{- toJson $out -}}
+{{- end -}}
+
+{{- define "pleme-lib.plexo.sealed" -}}
+{{- range $name, $value := .env | default dict -}}
+{{- if regexMatch "(?i)(KEY|SECRET|PASSWORD|TOKEN|CREDENTIALS?)$" $name -}}
+{{- $ref := dict -}}
+{{- if and (kindIs "map" $value) (not (hasKey ($value | default dict) "value")) -}}{{- $ref = ($value.valueFrom | default dict).secretKeyRef | default dict -}}{{- end -}}
+{{- if not (and $ref.name $ref.key) -}}
+{{- fail (printf "pleme-lib.plexo: %s takes %s from a Secret only. Name the Secret in %s, or give env.%s.valueFrom.secretKeyRef" $.who $name $.auth $name) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- range $flag := .flags | default list -}}
+{{- range $arg := $.args | default list -}}
+{{- if or (eq (toString $arg) $flag) (hasPrefix (printf "%s=" $flag) (toString $arg)) -}}
+{{- fail (printf "pleme-lib.plexo: %s takes no %s argument, which would write the credential into the pod. Name a Secret in %s" $.who $flag $.auth) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "pleme-lib.plexo.env" -}}
 {{- $bus := include "pleme-lib.plexo.bus" . | fromJson -}}
 {{- $g := (.Values.global | default dict).plexo | default dict -}}
@@ -107,6 +149,15 @@
 {{- $out = append $out (dict "name" "NATS_URL" "value" $bus.url) -}}
 {{- with $bus.subjectRoot -}}
 {{- $out = append $out (dict "name" "PLEXO_SUBJECT_ROOT" "value" .) -}}
+{{- end -}}
+{{- $plan := include "pleme-lib.plexo.plan" . | fromJson -}}
+{{- range $part := list "objects" "vectors" "embedder" -}}
+{{- $p := index $plan.parts $part -}}
+{{- if or $p.enabled $p.told -}}
+{{- $out = append $out (dict "name" (printf "PLEXO_%s_URL" (upper $part)) "value" $p.url) -}}
+{{- with $p.grpcUrl -}}{{- $out = append $out (dict "name" (printf "PLEXO_%s_GRPC_URL" (upper $part)) "value" .) -}}{{- end -}}
+{{- $out = concat $out (include "pleme-lib.plexo.credentials" (dict "part" $part "auth" $p.auth) | fromJsonArray) -}}
+{{- end -}}
 {{- end -}}
 {{- toYaml $out -}}
 {{- end -}}
@@ -647,7 +698,9 @@ metadata:
     {{- toYaml . | nindent 4 }}
   {{- end }}
 spec:
+  {{- if not $p.rests }}
   replicas: {{ int ($p.replicas | default 1) }}
+  {{- end }}
   {{- if eq $kind "StatefulSet" }}
   serviceName: {{ $name }}
   {{- else }}
@@ -740,6 +793,10 @@ spec:
             {{- end }}
           {{- end }}
           {{- with $r.probes }}
+          {{- with .startup }}
+          startupProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- with .readiness }}
           readinessProbe:
             {{- toYaml . | nindent 12 }}
@@ -858,6 +915,57 @@ spec:
     {{- end }}
 {{- end }}
 {{- end -}}
+{{- end -}}
+
+{{- define "pleme-lib.plexo.rests" -}}
+{{- if (.context.Values.scaleToZero | default dict).enabled -}}
+{{- $plan := include "pleme-lib.plexo.plan" .context | fromJson -}}
+{{- if eq $plan.runtime "native" -}}
+{{- fail (printf "pleme-lib.plexo: %s runs native, where no KEDA scales it, so scaleToZero cannot rest it. Set scaleToZero.enabled to false" .name) -}}
+{{- end -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{- define "pleme-lib.plexo.around" -}}
+{{- $ctx := .context -}}
+{{- $name := .name -}}
+{{- $plan := include "pleme-lib.plexo.plan" $ctx | fromJson -}}
+{{- $native := eq $plan.runtime "native" -}}
+{{- $values := dict "fullnameOverride" $name "nameOverride" $name "image" ($ctx.Values.image | default dict) "global" ($ctx.Values.global | default dict) "networkPolicy" ($ctx.Values.networkPolicy | default (dict "enabled" false)) "scaleToZero" (dict "enabled" false) -}}
+{{- if include "pleme-lib.plexo.rests" (dict "context" $ctx "name" $name) -}}
+{{- $s := deepCopy $ctx.Values.scaleToZero -}}
+{{- $_ := set $s "target" (dict "kind" .kind "name" $name) -}}
+{{- if .single -}}
+{{- $bounds := $s.bounds | default dict -}}
+{{- if gt (int (include "pleme-lib.scaleToZero.num" (list $bounds.max 1))) 1 -}}
+{{- fail (printf "pleme-lib.plexo: %s holds its own state, so two copies would split it. scaleToZero.bounds.max is at most 1" $name) -}}
+{{- end -}}
+{{- $_ := set $s "bounds" (dict "min" (int (include "pleme-lib.scaleToZero.num" (list $bounds.min 0))) "max" 1) -}}
+{{- end -}}
+{{- $wake := $s.wake | default dict -}}
+{{- if hasKey $wake "queue" -}}
+{{- $q := $wake.queue | default dict -}}
+{{- if not (or $q.url $q.monitoringEndpoint) -}}{{- $_ := set $q "monitoringEndpoint" (regexReplaceAll "^https?://" $plan.parts.bus.monitorUrl "" | trimSuffix "/") -}}{{- end -}}
+{{- $_ := set $wake "queue" $q -}}
+{{- end -}}
+{{- if hasKey $wake "http" -}}
+{{- $h := $wake.http | default dict -}}
+{{- if not (index $plan.parts .part).told -}}
+{{- fail (printf "pleme-lib.plexo: %s wakes on http, and only a call through the KEDA HTTP interceptor wakes it. Set global.plexo.%s.url to the address of the interceptor that callers dial" $name .part) -}}
+{{- end -}}
+{{- if not (or $h.port $h.portName) -}}{{- $_ := set $h "port" (int .port) -}}{{- end -}}
+{{- $_ := set $wake "http" $h -}}
+{{- end -}}
+{{- $_ := set $s "wake" $wake -}}
+{{- $_ := set $values "scaleToZero" $s -}}
+{{- end -}}
+{{- if and $native ($ctx.Values.networkPolicy | default dict).enabled -}}
+{{- fail (printf "pleme-lib.plexo: %s runs native, as a host process no NetworkPolicy selects. Set networkPolicy.enabled to false" $name) -}}
+{{- end -}}
+{{- $as := dict "Values" $values "Chart" $ctx.Chart "Release" $ctx.Release "Capabilities" $ctx.Capabilities "Template" $ctx.Template -}}
+{{- include "pleme-lib.scaleToZero.v1" $as -}}
+{{- if not $native -}}{{- include "pleme-lib.networkpolicy.v1" $as -}}{{- end -}}
 {{- end -}}
 
 {{- define "pleme-lib.plexo.objects" -}}

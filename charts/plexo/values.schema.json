@@ -514,6 +514,16 @@
               "port": null,
               "url": ""
             },
+            "embedder": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
             "history": {
               "auth": {
                 "passwordKey": null,
@@ -546,6 +556,17 @@
               "url": ""
             },
             "namespace": "",
+            "objects": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "consolePort": null,
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
             "release": "",
             "roles": {
               "enabled": null
@@ -566,7 +587,19 @@
               "enabled": null
             },
             "ties": {},
-            "tools": ""
+            "tools": "",
+            "vectors": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "grpcPort": null,
+              "grpcUrl": "",
+              "port": null,
+              "url": ""
+            }
           },
           "description": "The plan every plexo chart reads: where each part is and how it runs."
         }
@@ -645,6 +678,51 @@
       ],
       "type": "string"
     },
+    "ObjectsPart": {
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Auth"
+            }
+          ],
+          "default": {
+            "passwordKey": null,
+            "secretName": "",
+            "userKey": null
+          },
+          "description": "Secret with the access key (userKey) and the secret key (passwordKey)."
+        },
+        "consolePort": {
+          "default": null,
+          "description": "Web console, when objectStore.console is on.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        },
+        "port": {
+          "default": null,
+          "description": "S3 API.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "url": {
+          "default": "",
+          "description": "Address callers dial, for a store that runs elsewhere or that wakes on http.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "Part": {
       "additionalProperties": false,
       "properties": {
@@ -703,6 +781,23 @@
           }
         },
         "carrier": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Part"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
+        "embedder": {
           "allOf": [
             {
               "$ref": "#/definitions/Part"
@@ -780,6 +875,24 @@
           "description": "Namespace of the stack, for a chart that ties in from another namespace.",
           "type": "string"
         },
+        "objects": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/ObjectsPart"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "consolePort": null,
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
         "release": {
           "default": "",
           "description": "Release name of the stack, for a chart that ties in from another release.",
@@ -850,6 +963,25 @@
           "description": "Native only: store path with bash, coreutils, grep, jq and nats, for the init containers.",
           "pattern": "^$|^(nix:)?/nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+$",
           "type": "string"
+        },
+        "vectors": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/VectorsPart"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "grpcPort": null,
+            "grpcUrl": "",
+            "port": null,
+            "url": ""
+          }
         }
       },
       "type": "object"
@@ -1330,6 +1462,57 @@
       },
       "type": "object"
     },
+    "VectorsPart": {
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Auth"
+            }
+          ],
+          "default": {
+            "passwordKey": null,
+            "secretName": "",
+            "userKey": null
+          },
+          "description": "Secret with the API key (passwordKey)."
+        },
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        },
+        "grpcPort": {
+          "default": null,
+          "description": "gRPC API.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "grpcUrl": {
+          "default": "",
+          "description": "gRPC address of a server that runs elsewhere.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        },
+        "port": {
+          "default": null,
+          "description": "HTTP API.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "url": {
+          "default": "",
+          "description": "Address callers dial, for a server that runs elsewhere or that wakes on http.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "Watch": {
       "additionalProperties": false,
       "properties": {
@@ -1510,6 +1693,11 @@
       "description": "Values of pleme-carrier.",
       "type": "object"
     },
+    "embedder": {
+      "additionalProperties": true,
+      "description": "Values of pleme-llama-server.",
+      "type": "object"
+    },
     "fullnameOverride": {
       "default": "",
       "type": "string"
@@ -1535,6 +1723,11 @@
     "nameOverride": {
       "default": "",
       "type": "string"
+    },
+    "objectStore": {
+      "additionalProperties": true,
+      "description": "Values of pleme-rustfs, the part objects.",
+      "type": "object"
     },
     "objects": {
       "additionalProperties": {
@@ -1572,6 +1765,11 @@
       "description": "Values of pleme-escuta-tap.",
       "type": "object"
     },
+    "vectors": {
+      "additionalProperties": true,
+      "description": "Values of pleme-qdrant.",
+      "type": "object"
+    },
     "watch": {
       "$ref": "#/definitions/Watch"
     }
@@ -1579,15 +1777,18 @@
   "required": [
     "bus",
     "carrier",
+    "embedder",
     "global",
     "history",
     "logs",
     "metrics",
+    "objectStore",
     "objects",
     "plexo",
     "roles",
     "rules",
     "taps",
+    "vectors",
     "watch"
   ],
   "title": "PlexoValues",

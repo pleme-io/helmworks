@@ -15,7 +15,8 @@ apiVersion: apps/v1
 kind: Deployment
 {{ include "pleme-lib.workload.metadata.v1" . }}
 spec:
-  {{- if not (.Values.autoscaling).enabled }}
+  {{- $rests := and (.Values.scaleToZero).enabled (not ((.Values.scaleToZero).target).name) }}
+  {{- if not (or (.Values.autoscaling).enabled $rests) }}
   {{- /* `default` treats 0 as empty and would silently force replicas
         back to 1 — an explicit nil-check is required so `replicaCount: 0`
         (scale-to-zero) survives. */ -}}

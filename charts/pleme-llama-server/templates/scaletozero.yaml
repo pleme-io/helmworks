@@ -1,0 +1,9 @@
+{{- if and .Values.scaleToZero.enabled (not .Values.part) }}
+{{- $wake := .Values.scaleToZero.wake | default dict }}
+{{- if hasKey $wake "http" }}
+{{- $http := $wake.http | default dict }}
+{{- if not (or $http.port $http.portName) }}{{- $_ := set $http "port" (int .Values.server.port) }}{{- end }}
+{{- $_ := set $wake "http" $http }}
+{{- end }}
+{{- include "pleme-lib.scaleToZero.v1" . }}
+{{- end }}

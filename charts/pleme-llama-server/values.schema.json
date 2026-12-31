@@ -1,53 +1,1266 @@
 {
-  "$schema": "https://json-schema.org/draft-07/schema#",
-  "type": "object",
-  "required": ["image", "model", "server"],
-  "properties": {
-    "image": {
-      "type": "object",
-      "required": ["repository"],
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": true,
+  "definitions": {
+    "ApiKey": {
+      "additionalProperties": false,
       "properties": {
-        "repository": { "type": "string", "minLength": 1 }
+        "passwordKey": {
+          "default": "",
+          "type": "string"
+        },
+        "secretName": {
+          "default": "",
+          "description": "Secret with the API key. Empty is no key.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Arm": {
+      "enum": [
+        "queue",
+        "http"
+      ],
+      "type": "string"
+    },
+    "Auth": {
+      "additionalProperties": false,
+      "properties": {
+        "passwordKey": {
+          "default": null,
+          "type": "string"
+        },
+        "secretName": {
+          "default": "",
+          "description": "Secret with the user and the password. Empty is no login.",
+          "type": "string"
+        },
+        "userKey": {
+          "default": null,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Bounds": {
+      "additionalProperties": false,
+      "properties": {
+        "max": {
+          "default": null,
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "min": {
+          "default": null,
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "BusPart": {
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Auth"
+            }
+          ],
+          "default": {
+            "passwordKey": null,
+            "secretName": "",
+            "userKey": null
+          }
+        },
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        },
+        "monitorPort": {
+          "default": null,
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "monitorUrl": {
+          "default": "",
+          "description": "Monitor address of a bus that runs elsewhere.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        },
+        "port": {
+          "default": null,
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "url": {
+          "default": "",
+          "description": "Address of a bus that runs elsewhere.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "CacheType": {
+      "enum": [
+        "f16",
+        "bf16",
+        "q8_0",
+        "q4_0",
+        "q4_1",
+        "q5_0",
+        "q5_1",
+        "iq4_nl"
+      ],
+      "type": "string"
+    },
+    "Draft": {
+      "additionalProperties": true,
+      "properties": {
+        "path": {
+          "default": "",
+          "pattern": "^$|\\.gguf$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "EmbedderImage": {
+      "additionalProperties": true,
+      "properties": {
+        "repository": {
+          "description": "Empty needs closure.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "repository"
+      ],
+      "type": "object"
+    },
+    "EmbedderPart": {
+      "enum": [
+        "",
+        "embedder"
+      ],
+      "type": "string"
+    },
+    "FlashAttention": {
+      "enum": [
+        "on",
+        "off",
+        "auto"
+      ],
+      "type": "string"
+    },
+    "Global": {
+      "additionalProperties": true,
+      "properties": {
+        "plexo": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Plan"
+            }
+          ],
+          "default": {
+            "bus": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "monitorPort": null,
+              "monitorUrl": "",
+              "port": null,
+              "url": ""
+            },
+            "carrier": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
+            "embedder": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
+            "history": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
+            "host": "",
+            "logs": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
+            "metrics": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
+            "namespace": "",
+            "objects": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "consolePort": null,
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
+            "release": "",
+            "roles": {
+              "enabled": null
+            },
+            "rules": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
+            "runtime": "oci",
+            "stateRoot": "",
+            "taps": {
+              "enabled": null
+            },
+            "ties": {},
+            "tools": "",
+            "vectors": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "grpcPort": null,
+              "grpcUrl": "",
+              "port": null,
+              "url": ""
+            }
+          },
+          "description": "The plan every plexo chart reads: where each part is and how it runs."
+        }
+      },
+      "type": "object"
+    },
+    "HttpArm": {
+      "additionalProperties": false,
+      "properties": {
+        "hosts": {
+          "default": [],
+          "description": "Host headers the interceptor routes here.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "pathPrefixes": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "port": {
+          "default": null,
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "portName": {
+          "default": null,
+          "type": "string"
+        },
+        "scalingMetric": {
+          "additionalProperties": true,
+          "default": {},
+          "description": "requestRate or concurrency, as in HTTPScaledObject.",
+          "type": "object"
+        },
+        "service": {
+          "default": null,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "LlamaServer": {
+      "additionalProperties": true,
+      "properties": {
+        "batchSize": {
+          "default": null,
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "cacheReuse": {
+          "default": null,
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "cacheTypeK": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/CacheType"
+            }
+          ],
+          "default": null
+        },
+        "cacheTypeV": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/CacheType"
+            }
+          ],
+          "default": null
+        },
+        "contextSize": {
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 512.0,
+          "type": "integer"
+        },
+        "embedding": {
+          "default": null,
+          "description": "Serve embeddings only.",
+          "type": "boolean"
+        },
+        "flashAttn": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/FlashAttention"
+            }
+          ],
+          "default": null
+        },
+        "gpuLayers": {
+          "default": null,
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "host": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "jinja": {
+          "default": null,
+          "type": "boolean"
+        },
+        "metrics": {
+          "default": null,
+          "type": "boolean"
+        },
+        "parallel": {
+          "default": null,
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "pooling": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Pooling"
+            }
+          ],
+          "default": "",
+          "description": "Empty takes the model's own."
+        },
+        "port": {
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "reranking": {
+          "default": null,
+          "type": "boolean"
+        },
+        "sleepIdleSeconds": {
+          "default": null,
+          "description": "Seconds without a call before the model is freed. 0 keeps it.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "ubatchSize": {
+          "default": null,
+          "description": "One text to embed must fit in it. 0 is the server's default.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "contextSize",
+        "host",
+        "port"
+      ],
+      "type": "object"
+    },
+    "Model": {
+      "additionalProperties": true,
+      "properties": {
+        "alias": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "path": {
+          "minLength": 1,
+          "pattern": "\\.gguf$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "alias",
+        "path"
+      ],
+      "type": "object"
+    },
+    "ObjectsPart": {
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Auth"
+            }
+          ],
+          "default": {
+            "passwordKey": null,
+            "secretName": "",
+            "userKey": null
+          },
+          "description": "Secret with the access key (userKey) and the secret key (passwordKey)."
+        },
+        "consolePort": {
+          "default": null,
+          "description": "Web console, when objectStore.console is on.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        },
+        "port": {
+          "default": null,
+          "description": "S3 API.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "url": {
+          "default": "",
+          "description": "Address callers dial, for a store that runs elsewhere or that wakes on http.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Part": {
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Auth"
+            }
+          ],
+          "default": {
+            "passwordKey": null,
+            "secretName": "",
+            "userKey": null
+          }
+        },
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        },
+        "port": {
+          "default": null,
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "url": {
+          "default": "",
+          "description": "Address of a part that runs elsewhere.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Plan": {
+      "additionalProperties": false,
+      "properties": {
+        "bus": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/BusPart"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "monitorPort": null,
+            "monitorUrl": "",
+            "port": null,
+            "url": ""
+          }
+        },
+        "carrier": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Part"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
+        "embedder": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Part"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
+        "history": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Part"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
+        "host": {
+          "default": "",
+          "description": "Address the parts listen on. Empty is 127.0.0.1 in native and 0.0.0.0 in oci.",
+          "type": "string"
+        },
+        "logs": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Part"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
+        "metrics": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Part"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
+        "namespace": {
+          "default": "",
+          "description": "Namespace of the stack, for a chart that ties in from another namespace.",
+          "type": "string"
+        },
+        "objects": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/ObjectsPart"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "consolePort": null,
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
+        "release": {
+          "default": "",
+          "description": "Release name of the stack, for a chart that ties in from another release.",
+          "type": "string"
+        },
+        "roles": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Switch"
+            }
+          ],
+          "default": {
+            "enabled": null
+          }
+        },
+        "rules": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Part"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
+        "runtime": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Runtime"
+            }
+          ],
+          "default": "oci",
+          "description": "oci runs container images. native runs nix closures as host processes on an engenho node."
+        },
+        "stateRoot": {
+          "default": "",
+          "description": "Native only: host directory that holds one directory per part.",
+          "pattern": "^$|^/",
+          "type": "string"
+        },
+        "taps": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Switch"
+            }
+          ],
+          "default": {
+            "enabled": null
+          }
+        },
+        "ties": {
+          "additionalProperties": {
+            "$ref": "#/definitions/TieEntry"
+          },
+          "default": {},
+          "description": "Services whose <service>-plexo ConfigMap the stack loads.",
+          "type": "object"
+        },
+        "tools": {
+          "default": "",
+          "description": "Native only: store path with bash, coreutils, grep, jq and nats, for the init containers.",
+          "pattern": "^$|^(nix:)?/nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+$",
+          "type": "string"
+        },
+        "vectors": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/VectorsPart"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "grpcPort": null,
+            "grpcUrl": "",
+            "port": null,
+            "url": ""
+          }
+        }
+      },
+      "type": "object"
+    },
+    "Pooling": {
+      "enum": [
+        "",
+        "none",
+        "mean",
+        "cls",
+        "last",
+        "rank"
+      ],
+      "type": "string"
+    },
+    "QueueArm": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "default": null,
+          "type": "string"
+        },
+        "activationLagThreshold": {
+          "default": null,
+          "type": "string"
+        },
+        "broker": {
+          "default": null,
+          "type": "string"
+        },
+        "consumer": {
+          "default": "",
+          "type": "string"
+        },
+        "lagThreshold": {
+          "default": null,
+          "type": "string"
+        },
+        "monitoringEndpoint": {
+          "default": "",
+          "description": "host:port of the NATS monitor. Empty takes the bus of the plan.",
+          "type": "string"
+        },
+        "stream": {
+          "default": "",
+          "type": "string"
+        },
+        "url": {
+          "default": "",
+          "description": "Empty takes the bus of the plan.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Rest": {
+      "additionalProperties": false,
+      "properties": {
+        "assert": {
+          "additionalProperties": true,
+          "default": {},
+          "description": "Rules that check it came back to rest: enabled, slackSeconds, neverObservedAtMinWindow, severity.",
+          "type": "object"
+        },
+        "cooldownSeconds": {
+          "default": null,
+          "description": "Seconds without demand before it rests.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "pollingIntervalSeconds": {
+          "default": null,
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "Runtime": {
+      "enum": [
+        "oci",
+        "native"
+      ],
+      "type": "string"
+    },
+    "ScaleToZero": {
+      "additionalProperties": false,
+      "properties": {
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "description": "Annotations of the scaler, as autoscaling.keda.sh/paused-replicas.",
+          "type": "object"
+        },
+        "bounds": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Bounds"
+            }
+          ],
+          "default": {
+            "max": null,
+            "min": null
+          }
+        },
+        "enabled": {
+          "default": false,
+          "type": "boolean"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "rest": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Rest"
+            }
+          ],
+          "default": {
+            "assert": {},
+            "cooldownSeconds": null,
+            "pollingIntervalSeconds": null
+          }
+        },
+        "wake": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Wake"
+            }
+          ],
+          "default": {
+            "http": null,
+            "kind": null,
+            "queue": null
+          },
+          "description": "Exactly one arm. The template refuses none and two."
+        }
+      },
+      "type": "object"
+    },
+    "Switch": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "TieEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        },
+        "optional": {
+          "default": null,
+          "description": "true starts the stack when the contract does not exist yet.",
+          "type": "boolean"
+        },
+        "revision": {
+          "default": null,
+          "description": "Change it to restart the parts that read this contract.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "VectorsPart": {
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Auth"
+            }
+          ],
+          "default": {
+            "passwordKey": null,
+            "secretName": "",
+            "userKey": null
+          },
+          "description": "Secret with the API key (passwordKey)."
+        },
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        },
+        "grpcPort": {
+          "default": null,
+          "description": "gRPC API.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "grpcUrl": {
+          "default": "",
+          "description": "gRPC address of a server that runs elsewhere.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        },
+        "port": {
+          "default": null,
+          "description": "HTTP API.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "url": {
+          "default": "",
+          "description": "Address callers dial, for a server that runs elsewhere or that wakes on http.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Wake": {
+      "additionalProperties": false,
+      "properties": {
+        "http": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/HttpArm"
+            }
+          ],
+          "default": null,
+          "description": "Wake on a request through the interceptor of the KEDA HTTP add-on."
+        },
+        "kind": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Arm"
+            }
+          ],
+          "default": null
+        },
+        "queue": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/QueueArm"
+            }
+          ],
+          "default": null,
+          "description": "Wake while messages wait for a JetStream consumer."
+        }
+      },
+      "type": "object"
+    }
+  },
+  "properties": {
+    "auth": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/ApiKey"
+        }
+      ],
+      "default": {
+        "passwordKey": "",
+        "secretName": ""
       }
+    },
+    "closure": {
+      "default": "",
+      "description": "Store path of llama.cpp, read when image.repository is empty.",
+      "pattern": "^$|^(nix:)?/nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+$",
+      "type": "string"
     },
     "command": {
-      "type": "array",
+      "items": {
+        "type": "string"
+      },
       "minItems": 1,
-      "items": { "type": "string" }
-    },
-    "model": {
-      "type": "object",
-      "required": ["path", "alias"],
-      "properties": {
-        "path": { "type": "string", "minLength": 1, "pattern": "\\.gguf$" },
-        "alias": { "type": "string", "minLength": 1 }
-      }
+      "type": "array"
     },
     "draft": {
-      "type": "object",
-      "properties": {
-        "path": { "type": "string", "pattern": "^$|\\.gguf$" }
+      "allOf": [
+        {
+          "$ref": "#/definitions/Draft"
+        }
+      ],
+      "default": {
+        "path": ""
+      }
+    },
+    "extraArgs": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "global": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/Global"
+        }
+      ],
+      "default": {
+        "plexo": {
+          "bus": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "monitorPort": null,
+            "monitorUrl": "",
+            "port": null,
+            "url": ""
+          },
+          "carrier": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
+          "embedder": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
+          "history": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
+          "host": "",
+          "logs": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
+          "metrics": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
+          "namespace": "",
+          "objects": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "consolePort": null,
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
+          "release": "",
+          "roles": {
+            "enabled": null
+          },
+          "rules": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
+          "runtime": "oci",
+          "stateRoot": "",
+          "taps": {
+            "enabled": null
+          },
+          "ties": {},
+          "tools": "",
+          "vectors": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "grpcPort": null,
+            "grpcUrl": "",
+            "port": null,
+            "url": ""
+          }
+        }
+      }
+    },
+    "home": {
+      "default": "",
+      "type": "string"
+    },
+    "image": {
+      "$ref": "#/definitions/EmbedderImage"
+    },
+    "model": {
+      "$ref": "#/definitions/Model"
+    },
+    "part": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/EmbedderPart"
+        }
+      ],
+      "default": "",
+      "description": "Part of a plexo this release serves. Empty is a release of its own."
+    },
+    "replicaCount": {
+      "default": 0,
+      "format": "uint8",
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "scaleToZero": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/ScaleToZero"
+        }
+      ],
+      "default": {
+        "annotations": {},
+        "bounds": {
+          "max": null,
+          "min": null
+        },
+        "enabled": false,
+        "labels": {},
+        "rest": {
+          "assert": {},
+          "cooldownSeconds": null,
+          "pollingIntervalSeconds": null
+        },
+        "wake": {
+          "http": null,
+          "kind": null,
+          "queue": null
+        }
       }
     },
     "server": {
-      "type": "object",
-      "required": ["host", "port", "contextSize"],
-      "properties": {
-        "host": { "type": "string", "minLength": 1 },
-        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
-        "contextSize": { "type": "integer", "minimum": 512 },
-        "gpuLayers": { "type": "integer", "minimum": 0 },
-        "flashAttn": { "type": "string", "enum": ["on", "off", "auto"] },
-        "cacheTypeK": { "type": "string", "enum": ["f16", "bf16", "q8_0", "q4_0", "q4_1", "q5_0", "q5_1", "iq4_nl"] },
-        "cacheTypeV": { "type": "string", "enum": ["f16", "bf16", "q8_0", "q4_0", "q4_1", "q5_0", "q5_1", "iq4_nl"] },
-        "parallel": { "type": "integer", "minimum": 1 },
-        "cacheReuse": { "type": "integer", "minimum": 0 },
-        "jinja": { "type": "boolean" },
-        "metrics": { "type": "boolean" }
-      }
-    },
-    "extraArgs": { "type": "array", "items": { "type": "string" } },
-    "home": { "type": "string" },
-    "replicaCount": { "type": "integer", "minimum": 0, "maximum": 1 }
-  }
+      "$ref": "#/definitions/LlamaServer"
+    }
+  },
+  "required": [
+    "command",
+    "image",
+    "model",
+    "server"
+  ],
+  "title": "EmbedderValues",
+  "type": "object"
 }

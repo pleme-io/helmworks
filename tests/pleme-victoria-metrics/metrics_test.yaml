@@ -38,6 +38,31 @@ tests:
     asserts:
       - matchRegex: {path: 'data["promscrape.yaml"]', pattern: "extra.example:9100"}
 
+  - it: "the vectors and the embedder are scraped when they run, and not before"
+    documentSelector: {path: kind, value: ConfigMap}
+    asserts:
+      - notMatchRegex: {path: 'data["promscrape.yaml"]', pattern: "part: (vectors|embedder|objects)"}
+
+  - it: "a new part without a key joins the job of the stack"
+    set: {global.plexo.vectors: {enabled: true}}
+    documentSelector: {path: kind, value: ConfigMap}
+    asserts:
+      - matchRegex: {path: 'data["promscrape.yaml"]', pattern: "px-vectors.nerves.svc:6333"}
+      - notMatchRegex: {path: 'data["promscrape.yaml"]', pattern: "authorization"}
+
+  - it: "a part with a key is scraped with the key, which stays outside the ConfigMap"
+    set: {global.plexo.vectors: {enabled: true, auth: {secretName: vector-login}}}
+    documentSelector: {path: kind, value: ConfigMap}
+    asserts:
+      - matchRegex: {path: 'data["promscrape.yaml"]', pattern: "credentials: '?%\\{PLEXO_VECTORS_API_KEY\\}"}
+      - matchRegex: {path: 'data["promscrape.yaml"]', pattern: "job_name: plexo-vectors"}
+
+  - it: "the key reaches the scraper as a Secret reference"
+    set: {global.plexo.vectors: {enabled: true, auth: {secretName: vector-login}}}
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: PLEXO_VECTORS_API_KEY, valueFrom: {secretKeyRef: {name: vector-login, key: password}}}}
+
   - it: "a size that is not a size is refused"
     set: {maxMemory: plenty}
     asserts:

@@ -1,0 +1,70 @@
+# -- Container image, read when the runtime is oci.
+image:
+  repository: rustfs/rustfs
+  tag: "1.0.7"
+  pullPolicy: IfNotPresent
+
+# -- Command of the oci runtime. Empty runs the image's own.
+command: []
+
+# -- Nix store path of the RustFS closure, read when the runtime is native.
+closure: ""
+
+# -- Where the objects are. Empty takes the state directory itself. RustFS does not make a directory that is missing.
+dataPath: ""
+# -- Region the S3 API answers with.
+region: us-east-1
+
+# -- The web console, on global.plexo.objects.consolePort.
+console:
+  enabled: false
+
+metrics:
+  # -- Push OTLP metrics to the metrics part. RustFS has no endpoint to scrape.
+  push: true
+  # -- OTLP/HTTP address to push to. Empty takes the metrics part, when it is on.
+  endpoint: ""
+
+# -- error, warn, info, debug or trace.
+logLevel: warn
+
+# -- State volume of the oci runtime. An empty size keeps state in an emptyDir. The native runtime keeps it under global.plexo.stateRoot.
+state:
+  size: "50Gi"
+  storageClassName: ""
+  existingClaim: ""
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 256Mi
+
+# -- Rest at zero through KEDA (pleme-lib.scaleToZero.v1), oci only. The http arm needs three things that this chart does not install: KEDA, the KEDA HTTP add-on with its HTTPScaledObject CRD, and callers that dial the add-on's interceptor with a Host header listed in hosts. Name that address in global.plexo.objects.url, so a tied chart gets it. A call to the Service wakes nothing.
+scaleToZero:
+  enabled: false
+  bounds: {min: 0, max: 1}
+  # -- Exactly one arm: http {hosts, pathPrefixes, scalingMetric}, or queue {stream, consumer}.
+  wake: {}
+  rest: {cooldownSeconds: 300}
+
+# -- Network policy of the oci runtime (pleme-lib.networkpolicy.v1). When it is on, only the peers in allow.ingress reach the ports.
+networkPolicy:
+  enabled: false
+
+# -- Extra command-line arguments.
+extraArgs: []
+# -- Extra environment: NAME: value, or NAME: {valueFrom: ...}. A name that ends in KEY, SECRET, PASSWORD or TOKEN takes a secretKeyRef only.
+env: {}
+
+annotations: {}
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+imagePullSecrets: []
+# -- Pod security context of the oci runtime. Empty takes a non-root default.
+podSecurityContext: {}
+# -- Container security context of the oci runtime. Empty drops every capability and mounts the root read-only.
+securityContext: {}
+
+# -- Shared settings. global.plexo holds the plan: runtime, host, stateRoot, tools and each part's port.
+global: {}

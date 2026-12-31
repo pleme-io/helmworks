@@ -1,0 +1,130 @@
+suite: pleme-llama-server — the embedder part of a plexo
+templates: [templates/part.yaml, templates/deployment.yaml, templates/service.yaml, templates/serviceaccount.yaml, templates/scaletozero.yaml]
+release: {name: px, namespace: nerves}
+set:
+  part: embedder
+  image.repository: registry.example/llama-server
+  image.tag: "1"
+  model.path: /models/embed.gguf
+  server.embedding: true
+  server.sleepIdleSeconds: 300
+  global.plexo: {runtime: oci, embedder: {enabled: true}}
+  scaleToZero: {enabled: true, bounds: {min: 0, max: 1}, wake: {queue: {stream: DOCS, consumer: embed}}}
+tests:
+  - it: "a part is one Deployment, one Service and one scaler, and nothing of a release of its own"
+    asserts:
+      - hasDocuments: {count: 3}
+        template: templates/part.yaml
+      - hasDocuments: {count: 0}
+        template: templates/deployment.yaml
+      - hasDocuments: {count: 0}
+        template: templates/service.yaml
+      - hasDocuments: {count: 0}
+        template: templates/serviceaccount.yaml
+      - hasDocuments: {count: 0}
+        template: templates/scaletozero.yaml
+
+  - it: "it serves embeddings on the port of the plan, and frees the model when idle"
+    template: templates/part.yaml
+    documentSelector: {path: kind, value: Deployment}
+    asserts:
+      - equal: {path: metadata.name, value: px-embedder}
+      - contains: {path: "spec.template.spec.containers[0].args", content: --embedding}
+      - contains: {path: "spec.template.spec.containers[0].args", content: --sleep-idle-seconds}
+      - equal: {path: "spec.template.spec.containers[0].ports[0].containerPort", value: 8090}
+      - equal: {path: "spec.template.spec.containers[0].startupProbe.failureThreshold", value: 180}
+      - notExists: {path: spec.replicas}
+
+  - it: "it wakes on the depth of the consumer, read from the monitor of the bus"
+    template: templates/part.yaml
+    documentSelector: {path: kind, value: ScaledObject}
+    asserts:
+      - equal: {path: spec.scaleTargetRef, value: {kind: Deployment, name: px-embedder}}
+      - equal: {path: spec.minReplicaCount, value: 0}
+      - equal: {path: "spec.triggers[0].type", value: nats-jetstream}
+      - equal: {path: "spec.triggers[0].metadata.stream", value: DOCS}
+      - equal: {path: "spec.triggers[0].metadata.consumer", value: embed}
+      - equal: {path: "spec.triggers[0].metadata.natsServerMonitoringEndpoint", value: "px-bus.nerves.svc:8222"}
+
+  - it: "the monitor follows the port of the plan"
+    template: templates/part.yaml
+    set: {global.plexo.bus: {monitorPort: 18222}}
+    documentSelector: {path: kind, value: ScaledObject}
+    asserts:
+      - equal: {path: "spec.triggers[0].metadata.natsServerMonitoringEndpoint", value: "px-bus.nerves.svc:18222"}
+
+  - it: "a queue arm without a consumer is refused"
+    template: templates/part.yaml
+    set: {scaleToZero: {enabled: true, wake: {queue: {stream: DOCS, consumer: ""}}}}
+    asserts:
+      - failedTemplate: {errorPattern: "consumer is required"}
+
+  - it: "two arms are refused"
+    template: templates/part.yaml
+    set:
+      global.plexo.embedder.url: http://interceptor.keda.svc:8080
+      scaleToZero.wake.http: {hosts: [embedder.example]}
+    asserts:
+      - failedTemplate: {errorPattern: "EXACTLY ONE arm"}
+
+  - it: "without scaleToZero there is no scaler, and Helm sets the replica count"
+    template: templates/part.yaml
+    set: {scaleToZero.enabled: false}
+    asserts:
+      - hasDocuments: {count: 2}
+      - equal: {path: spec.replicas, value: 1}
+        documentSelector: {path: kind, value: Deployment}
+
+  - it: "the API key is a Secret reference"
+    template: templates/part.yaml
+    set: {global.plexo.embedder.auth: {secretName: embedder-login}}
+    documentSelector: {path: kind, value: Deployment}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: LLAMA_API_KEY, valueFrom: {secretKeyRef: {name: embedder-login, key: password}}}}
+
+  - it: "an API key given as an argument is refused"
+    template: templates/part.yaml
+    set: {extraArgs: [--api-key, plain]}
+    asserts:
+      - failedTemplate: {errorPattern: "takes no --api-key argument"}
+
+  - it: "an API key given as a plain value is refused"
+    template: templates/part.yaml
+    set: {env: [{name: LLAMA_API_KEY, value: plain}]}
+    asserts:
+      - failedTemplate: {errorPattern: "takes LLAMA_API_KEY from a Secret only"}
+
+  - it: "native runs the closure on loopback, and the idle model is freed"
+    template: templates/part.yaml
+    set:
+      image.repository: ""
+      image.tag: ""
+      closure: /nix/store/00000000000000000000000000000000-llama-cpp-1.1.1
+      global.plexo: {runtime: native, stateRoot: /var/lib/plexo, embedder: {enabled: true}}
+      scaleToZero.enabled: false
+    asserts:
+      - hasDocuments: {count: 1}
+      - equal: {path: "spec.template.spec.containers[0].image", value: "nix:/nix/store/00000000000000000000000000000000-llama-cpp-1.1.1"}
+      - matchRegex: {path: "spec.template.spec.containers[0].command[0]", pattern: "llama-server$"}
+      - contains: {path: "spec.template.spec.containers[0].args", content: 127.0.0.1}
+      - contains: {path: "spec.template.spec.containers[0].args", content: --sleep-idle-seconds}
+
+  - it: "native with scaleToZero is refused"
+    template: templates/part.yaml
+    set:
+      closure: /nix/store/00000000000000000000000000000000-llama-cpp-1.1.1
+      global.plexo: {runtime: native, stateRoot: /var/lib/plexo, embedder: {enabled: true}}
+    asserts:
+      - failedTemplate: {errorPattern: "px-embedder runs native, where no KEDA scales it"}
+
+  - it: "a release of its own can rest on the same arm, and Helm then sets no replica count"
+    set:
+      part: ""
+      scaleToZero.wake.queue: {url: "nats://bus.example:4222", stream: DOCS, consumer: embed}
+    asserts:
+      - hasDocuments: {count: 1}
+        template: templates/scaletozero.yaml
+      - notExists: {path: spec.replicas}
+        template: templates/deployment.yaml
+      - hasDocuments: {count: 0}
+        template: templates/part.yaml

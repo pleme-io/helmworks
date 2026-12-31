@@ -1,0 +1,84 @@
+# -- Container image, read when the runtime is oci.
+image:
+  repository: qdrant/qdrant
+  tag: "v1.20.4-unprivileged"
+  pullPolicy: IfNotPresent
+
+# -- Command of the oci runtime. Empty runs the image's own.
+command: []
+
+# -- Nix store path of the Qdrant closure, read when the runtime is native.
+closure: ""
+
+# -- Where the collections are. Empty takes storage/ in the state directory.
+storagePath: ""
+# -- Where the snapshots are. Empty takes snapshots/ in the state directory.
+snapshotsPath: ""
+
+# -- Placement a new collection takes when it does not choose. On disk costs a slower first read and saves memory.
+onDisk:
+  # -- The original vectors.
+  vectors: true
+  # -- The payloads. Indexed payload fields stay in memory.
+  payload: true
+  # -- The HNSW graph.
+  index: true
+
+# -- Quantization a new collection takes when it does not choose.
+quantization:
+  # -- none, scalar (int8, a quarter of the size), binary (1 bit, for vectors of 1024 or more) or product.
+  type: scalar
+  # -- Product only: x4, x8, x16, x32 or x64.
+  compression: x16
+  # -- cold, cached or pinned, read by Qdrant 1.19 and later. Empty follows onDisk.vectors.
+  memory: ""
+
+# -- Send usage statistics to the developers of Qdrant.
+telemetry: false
+# -- Answer browsers from any origin.
+cors: false
+# -- Serve the web dashboard, when the image or the closure carries it.
+dashboard: false
+# -- TRACE, DEBUG, INFO, WARN or ERROR.
+logLevel: INFO
+
+# -- State volume of the oci runtime. An empty size keeps state in an emptyDir. The native runtime keeps it under global.plexo.stateRoot.
+state:
+  size: "20Gi"
+  storageClassName: ""
+  existingClaim: ""
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 256Mi
+
+# -- Rest at zero through KEDA (pleme-lib.scaleToZero.v1), oci only. The http arm needs three things that this chart does not install: KEDA, the KEDA HTTP add-on with its HTTPScaledObject CRD, and callers that dial the add-on's interceptor with a Host header listed in hosts. Name that address in global.plexo.vectors.url, so a tied chart gets it. A call to the Service or to the gRPC port wakes nothing.
+scaleToZero:
+  enabled: false
+  bounds: {min: 0, max: 1}
+  # -- Exactly one arm: http {hosts, pathPrefixes, scalingMetric}, or queue {stream, consumer}.
+  wake: {}
+  rest: {cooldownSeconds: 300}
+
+# -- Network policy of the oci runtime (pleme-lib.networkpolicy.v1). When it is on, only the peers in allow.ingress reach the ports.
+networkPolicy:
+  enabled: false
+
+# -- Extra command-line arguments. The oci runtime needs command with them.
+extraArgs: []
+# -- Extra environment: NAME: value, or NAME: {valueFrom: ...}. Any Qdrant setting is QDRANT__SECTION__KEY. A name that ends in KEY, SECRET, PASSWORD or TOKEN takes a secretKeyRef only.
+env: {}
+
+annotations: {}
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+imagePullSecrets: []
+# -- Pod security context of the oci runtime. Empty takes a non-root default.
+podSecurityContext: {}
+# -- Container security context of the oci runtime. Empty drops every capability and mounts the root read-only.
+securityContext: {}
+
+# -- Shared settings. global.plexo holds the plan: runtime, host, stateRoot, tools and each part's port.
+global: {}

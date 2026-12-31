@@ -28,6 +28,20 @@ global:
     rules:
       enabled: true
       port: 8880
+    # -- Off by default, and nothing of it is rendered. consolePort is read when objectStore.console is on.
+    objects:
+      enabled: false
+      port: 9000
+      consolePort: 9001
+    # -- Off by default. port is HTTP.
+    vectors:
+      enabled: false
+      port: 6333
+      grpcPort: 6334
+    # -- Off by default.
+    embedder:
+      enabled: false
+      port: 8090
     taps:
       enabled: false
     roles:
@@ -103,6 +117,35 @@ history: {}
 
 # -- vmalert (pleme-vmalert).
 rules: {}
+
+# -- RustFS (pleme-rustfs), the part objects. The key objects below is older and holds extra Kubernetes objects.
+objectStore: {}
+
+# -- Qdrant (pleme-qdrant).
+vectors: {}
+
+# -- llama-server with an embedding model (pleme-llama-server), an OpenAI-compatible /v1/embeddings. It needs model.path, and image.repository or closure.
+embedder:
+  part: embedder
+  server:
+    contextSize: 8192
+    batchSize: 2048
+    ubatchSize: 2048
+    flashAttn: auto
+    cacheTypeK: f16
+    cacheTypeV: f16
+    cacheReuse: 0
+    jinja: false
+    embedding: true
+    # -- Frees the model after 5 minutes without a call, in both runtimes. The process stays.
+    sleepIdleSeconds: 300
+  # -- Rest at zero through KEDA, oci only. native refuses it, so set enabled to false there.
+  scaleToZero:
+    enabled: true
+    bounds: {min: 0, max: 1}
+    # -- Exactly one arm. queue {stream, consumer} wakes the server while events wait for that consumer; declare both under plexo.streams and plexo.consumers.
+    wake: {}
+    rest: {cooldownSeconds: 300}
 
 # -- Escuta taps (pleme-escuta-tap).
 taps:

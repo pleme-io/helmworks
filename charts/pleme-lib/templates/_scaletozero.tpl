@@ -46,6 +46,16 @@ Values:
         consumer: builder
         lagThreshold: "1"
         activationLagThreshold: "0"
+        monitoringEndpoint: ""  # host:port of the NATS monitor; default: url with
+                                # 4222 -> 8222, wrong for any other port
+      http:                     # the other arm, instead of queue. Needs the KEDA
+                                # HTTP add-on: its CRD, and callers that dial its
+                                # interceptor. A call to the Service wakes nothing.
+        hosts: [api.example]    # Host headers the interceptor routes here
+        pathPrefixes: []
+        service: ""             # default: the target's name
+        port: 8080              # or portName, never both
+        scalingMetric: {}       # requestRate or concurrency; default: the add-on's
     rest:
       cooldownSeconds: 300
       pollingIntervalSeconds: 15
@@ -94,11 +104,11 @@ Args: (list <value> <fallback>)
 {{- fail (printf "scaleToZero.wake.kind is %q but the arm present is %q — the declaration contradicts itself" $s.wake.kind $arm) }}
 {{- end }}
 
-{{- /* ── P0 scope: the queue arm only ─────────────────────────────────────
-     http/cron/custom land in P1+. Failing loudly beats emitting a partially
+{{- /* ── scope: the queue and http arms ──────────────────────────────────
+     cron/custom land later. Failing loudly beats emitting a partially
      configured scaler that never wakes. */ -}}
-{{- if ne $arm "queue" }}
-{{- fail (printf "scaleToZero.wake.%s is not implemented in scaleToZero.v1 yet (P0 ships the queue arm). Use pleme-lib.breathability for now, or wait for P1." $arm) }}
+{{- if not (has $arm (list "queue" "http")) }}
+{{- fail (printf "scaleToZero.wake.%s is not implemented in scaleToZero.v1 yet (it ships the queue and http arms). Use pleme-lib.breathability for now." $arm) }}
 {{- end }}
 
 {{- /* ── the replicas conflict, refused rather than inherited ─────────────
@@ -117,10 +127,22 @@ Args: (list <value> <fallback>)
 {{- $targetKind := default "Deployment" $target.kind }}
 {{- $bounds := $s.bounds | default dict }}
 {{- $rest := $s.rest | default dict }}
-{{- $q := $wake.queue }}
+{{- $q := $wake.queue | default dict }}
+{{- $h := $wake.http | default dict }}
+{{- if eq $arm "http" }}
+{{- if not $h.hosts }}
+{{- fail "scaleToZero.wake.http.hosts is required: the interceptor wakes the workload for a request whose Host header is in that list, so an empty list never wakes it" }}
+{{- end }}
+{{- if eq (empty $h.port) (empty $h.portName) }}
+{{- fail "scaleToZero.wake.http needs exactly one of port and portName, the Service port the interceptor forwards to" }}
+{{- end }}
+{{- if gt (len ($h.scalingMetric | default dict)) 1 }}
+{{- fail "scaleToZero.wake.http.scalingMetric takes one of requestRate and concurrency" }}
+{{- end }}
+{{- end }}
 ---
-apiVersion: keda.sh/v1alpha1
-kind: ScaledObject
+apiVersion: {{ ternary "http.keda.sh/v1alpha1" "keda.sh/v1alpha1" (eq $arm "http") }}
+kind: {{ ternary "HTTPScaledObject" "ScaledObject" (eq $arm "http") }}
 metadata:
   name: {{ $fullname }}
   labels:
@@ -142,6 +164,32 @@ metadata:
     {{- toYaml . | nindent 4 }}
   {{- end }}
 spec:
+  {{- if eq $arm "http" }}
+  hosts:
+    {{- toYaml $h.hosts | nindent 4 }}
+  {{- with $h.pathPrefixes }}
+  pathPrefixes:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: {{ $targetKind }}
+    name: {{ $targetName }}
+    service: {{ $h.service | default $targetName }}
+    {{- if $h.portName }}
+    portName: {{ $h.portName }}
+    {{- else }}
+    port: {{ int $h.port }}
+    {{- end }}
+  replicas:
+    min: {{ include "pleme-lib.scaleToZero.num" (list $bounds.min 0) }}
+    max: {{ include "pleme-lib.scaleToZero.num" (list $bounds.max 4) }}
+  scaledownPeriod: {{ include "pleme-lib.scaleToZero.num" (list $rest.cooldownSeconds 300) }}
+  {{- with $h.scalingMetric }}
+  scalingMetric:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- else }}
   scaleTargetRef:
     kind: {{ $targetKind }}
     name: {{ $targetName }}
@@ -152,12 +200,17 @@ spec:
   triggers:
     - type: {{ default "nats-jetstream" $q.broker }}
       metadata:
+        {{- if $q.monitoringEndpoint }}
+        natsServerMonitoringEndpoint: {{ $q.monitoringEndpoint | quote }}
+        {{- else }}
         natsServerMonitoringEndpoint: {{ required "scaleToZero.wake.queue.url is required" $q.url | replace "nats://" "" | replace ":4222" ":8222" | quote }}
+        {{- end }}
         account: {{ default "$G" $q.account | quote }}
         stream: {{ required "scaleToZero.wake.queue.stream is required" $q.stream | quote }}
         consumer: {{ required "scaleToZero.wake.queue.consumer is required" $q.consumer | quote }}
         lagThreshold: {{ default "1" $q.lagThreshold | quote }}
         activationLagThreshold: {{ default "0" $q.activationLagThreshold | quote }}
+  {{- end }}
 
 {{- /* ── THE SEAL — did it actually come back down? ──────────────────────
      Every scale-to-zero mechanism in the fleet answers "can it reach zero".

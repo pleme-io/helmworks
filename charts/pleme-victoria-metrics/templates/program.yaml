@@ -1,22 +1,32 @@
 {{- $plan := include "pleme-lib.plexo.plan" . | fromJson }}
 {{- $part := $plan.parts.metrics }}
 {{- $paths := include "pleme-lib.plexo.paths" (dict "context" . "name" $part.name) | fromJson }}
+{{- $env := deepCopy .Values.env }}
 {{- $static := list }}
+{{- $guarded := list }}
 {{- if and .Values.scrape.parts $plan.present }}
-{{- range $name := list "carrier" "logs" "metrics" "history" "rules" }}
+{{- range $name := list "carrier" "logs" "metrics" "history" "rules" "vectors" "embedder" }}
 {{- $p := index $plan.parts $name }}
 {{- if $p.enabled }}
-{{- $static = append $static (dict "targets" (list (printf "%s:%d" $p.dial (int $p.port))) "labels" (dict "part" $name)) }}
+{{- $target := dict "targets" (list (printf "%s:%d" $p.dial (int $p.port))) "labels" (dict "part" $name) }}
+{{- if and (has $name (list "vectors" "embedder")) $p.auth.secretName }}
+{{- $key := include "pleme-lib.plexo.credentials" (dict "part" $name "auth" $p.auth) | fromJsonArray | first }}
+{{- $_ := set $env $key.name (omit $key "name") }}
+{{- $guarded = append $guarded (dict "job_name" (printf "plexo-%s" $name) "static_configs" (list $target) "authorization" (dict "credentials" (printf "%%{%s}" $key.name)) "relabel_configs" (list (dict "target_label" "job" "replacement" "plexo"))) }}
+{{- else }}
+{{- $static = append $static $target }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- end }}
 {{- $jobs := list }}
 {{- if $static }}
-{{- $own := dict "job_name" "plexo" "static_configs" $static }}
-{{- with .Values.scrape.drop }}
-{{- $_ := set $own "metric_relabel_configs" (list (dict "action" "drop" "source_labels" (list "__name__") "regex" .)) }}
+{{- $jobs = append $jobs (dict "job_name" "plexo" "static_configs" $static) }}
 {{- end }}
-{{- $jobs = append $jobs $own }}
+{{- $jobs = concat $jobs $guarded }}
+{{- with .Values.scrape.drop }}
+{{- $drop := . }}
+{{- range $jobs }}{{- $_ := set . "metric_relabel_configs" (list (dict "action" "drop" "source_labels" (list "__name__") "regex" $drop)) }}{{- end }}
 {{- end }}
 {{- range $name, $job := .Values.scrape.jobs }}
 {{- if dig "enabled" true $job }}
@@ -41,5 +51,5 @@
 {{- if gt (int .Values.series.daily) 0 }}{{- $args = append $args (printf "-storage.maxDailySeries=%d" (int .Values.series.daily)) }}{{- end }}
 {{- $role := dict "program" "victoria-metrics" "args" (concat $args .Values.extraArgs) "ports" (dict "http" $part.port) "probes" (include "pleme-lib.plexo.probe" (dict "context" . "path" "/health" "port" (int $part.port)) | fromJson) }}
 {{- $files := dict "items" (dict "promscrape.yaml" (toYaml $scrape)) "ties" (include "pleme-lib.plexo.tieFiles" (dict "context" . "keys" (list "scrape.yaml")) | fromJsonArray) }}
-{{- $program := dict "annotations" .Values.annotations "podAnnotations" .Values.podAnnotations "nodeSelector" .Values.nodeSelector "tolerations" .Values.tolerations "imagePullSecrets" .Values.imagePullSecrets "podSecurityContext" .Values.podSecurityContext "securityContext" .Values.securityContext "image" .Values.image "closure" .Values.closure "state" .Values.state "resources" .Values.resources "env" .Values.env "files" $files "roles" (dict "metrics" $role) }}
+{{- $program := dict "annotations" .Values.annotations "podAnnotations" .Values.podAnnotations "nodeSelector" .Values.nodeSelector "tolerations" .Values.tolerations "imagePullSecrets" .Values.imagePullSecrets "podSecurityContext" .Values.podSecurityContext "securityContext" .Values.securityContext "image" .Values.image "closure" .Values.closure "state" .Values.state "resources" .Values.resources "env" $env "files" $files "roles" (dict "metrics" $role) }}
 {{ include "pleme-lib.plexo.program" (dict "context" . "name" $part.name "part" "metrics" "program" $program) }}

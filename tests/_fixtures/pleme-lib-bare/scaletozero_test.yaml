@@ -393,3 +393,113 @@ tests:
             end: "0 20 * * 1-5"
     asserts:
       - failedTemplate: {}
+
+  - it: "http arm emits one HTTPScaledObject of the add-on, and no ScaledObject"
+    set:
+      <<: *defaults
+      scaleToZero:
+        enabled: true
+        bounds: {min: 0, max: 2}
+        wake:
+          http: {hosts: [api.example], pathPrefixes: [/v1], port: 8080}
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: HTTPScaledObject
+      - equal:
+          path: apiVersion
+          value: http.keda.sh/v1alpha1
+      - equal:
+          path: spec
+          value:
+            hosts: [api.example]
+            pathPrefixes: [/v1]
+            scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: t-pleme-lib-bare, service: t-pleme-lib-bare, port: 8080}
+            replicas: {min: 0, max: 2}
+            scaledownPeriod: 300
+
+  - it: "http arm takes a named port and another Service"
+    set:
+      <<: *defaults
+      scaleToZero:
+        enabled: true
+        wake:
+          http: {hosts: [api.example], portName: http, service: front}
+    asserts:
+      - equal:
+          path: spec.scaleTargetRef.portName
+          value: http
+      - notExists:
+          path: spec.scaleTargetRef.port
+      - equal:
+          path: spec.scaleTargetRef.service
+          value: front
+
+  - it: "REFUSES an http arm with no host — no request would ever wake it"
+    set:
+      <<: *defaults
+      scaleToZero:
+        enabled: true
+        wake:
+          http: {port: 8080}
+    asserts:
+      - failedTemplate:
+          errorPattern: "wake.http.hosts is required"
+
+  - it: "REFUSES an http arm with both port and portName"
+    set:
+      <<: *defaults
+      scaleToZero:
+        enabled: true
+        wake:
+          http: {hosts: [api.example], port: 8080, portName: http}
+    asserts:
+      - failedTemplate:
+          errorPattern: "exactly one of port and portName"
+
+  - it: "REFUSES an http arm with neither port nor portName"
+    set:
+      <<: *defaults
+      scaleToZero:
+        enabled: true
+        wake:
+          http: {hosts: [api.example]}
+    asserts:
+      - failedTemplate:
+          errorPattern: "exactly one of port and portName"
+
+  - it: "REFUSES two scaling metrics on the http arm"
+    set:
+      <<: *defaults
+      scaleToZero:
+        enabled: true
+        wake:
+          http: {hosts: [api.example], port: 8080, scalingMetric: {requestRate: {targetValue: 10}, concurrency: {targetValue: 5}}}
+    asserts:
+      - failedTemplate:
+          errorPattern: "one of requestRate and concurrency"
+
+  - it: "queue and http together are refused as two arms"
+    set:
+      <<: *defaults
+      scaleToZero:
+        enabled: true
+        wake:
+          queue: *queue
+          http: {hosts: [api.example], port: 8080}
+    asserts:
+      - failedTemplate:
+          errorPattern: "found 2"
+
+  - it: "a monitor on another port is named, not derived"
+    set:
+      <<: *defaults
+      scaleToZero:
+        enabled: true
+        wake:
+          queue: {stream: S, consumer: C, monitoringEndpoint: "bus.testns.svc:18222"}
+    asserts:
+      - equal:
+          path: spec.triggers[0].metadata.natsServerMonitoringEndpoint
+          value: bus.testns.svc:18222

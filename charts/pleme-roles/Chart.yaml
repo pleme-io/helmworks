@@ -2,7 +2,7 @@ apiVersion: v2
 name: pleme-roles
 description: One program run as many roles, tied to a plexo by values alone. Its streams, carried subjects, metrics, tables, rules and scrape jobs are values, in the oci and engenho-native runtimes.
 type: application
-version: 0.1.0
+version: 0.1.1
 appVersion: "1.0.0"
 dependencies:
   - name: pleme-lib

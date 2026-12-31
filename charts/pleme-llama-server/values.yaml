@@ -12,10 +12,17 @@
 # (templates/_args.tpl); `extraArgs` is the escape hatch for anything else.
 
 image:
-  # nix:/nix/store/…-llama-cpp-<version> on engenho native. Required.
+  # nix:/nix/store/…-llama-cpp-<version> on engenho native. Required, unless
+  # `closure` is given.
   repository: ""
   tag: ""
   pullPolicy: IfNotPresent
+
+# -- Nix store path of the llama.cpp closure, for a native runtime. It is read when image.repository is empty.
+closure: ""
+
+# -- The part of a plexo this release serves: empty for a release of its own, or embedder. A part takes its name, address, port, runtime and login from global.plexo.
+part: ""
 
 command:
   - llama-server
@@ -47,6 +54,23 @@ server:
   # Use the model's own chat template; required for tool calling.
   jinja: true
   metrics: true
+  # -- Serve embeddings only (/v1/embeddings), with an embedding model.
+  embedding: false
+  # -- none, mean, cls, last or rank. Empty takes the model's own.
+  pooling: ""
+  # -- Serve /v1/rerank, with a reranker model.
+  reranking: false
+  # -- Logical batch in tokens. 0 takes the server's default.
+  batchSize: 0
+  # -- Physical batch in tokens. One text to embed must fit in it. 0 takes the server's default.
+  ubatchSize: 0
+  # -- Seconds without a call after which the server frees the model; the next call loads it again. 0 keeps it loaded.
+  sleepIdleSeconds: 0
+
+# -- API key that callers send. It comes from a Secret and is never a value.
+auth:
+  secretName: ""
+  passwordKey: password
 
 extraArgs: []
 
@@ -60,6 +84,10 @@ replicaCount: 1
 # One copy at a time: two would each load the whole model.
 strategy:
   type: Recreate
+
+# -- Rest at zero through KEDA (pleme-lib.scaleToZero.v1), with exactly one arm under wake. The queue arm reads the depth of a JetStream consumer: queue {url, stream, consumer}. The http arm needs KEDA, the KEDA HTTP add-on with its HTTPScaledObject CRD, and callers that dial the add-on's interceptor with a Host header listed in http.hosts.
+scaleToZero:
+  enabled: false
 
 serviceAccount:
   create: true
@@ -104,3 +132,8 @@ monitoring:
   enabled: false
 networkPolicy:
   enabled: false
+
+imagePullSecrets: []
+# -- Volumes and mounts, for a model file that is not in the image.
+volumes: []
+volumeMounts: []

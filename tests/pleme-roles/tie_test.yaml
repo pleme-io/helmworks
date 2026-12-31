@@ -158,3 +158,25 @@ tests:
     set: {plexo.service: hello, plexo.carry.events: {stream: HELLO}}
     asserts:
       - failedTemplate: {errorPattern: "needs subject"}
+
+  - it: "a tied program gets the address of each part for search that is on, and no other"
+    values: [../../examples/plexo-tie.yaml]
+    set:
+      global.plexo.vectors: {enabled: true, auth: {secretName: vector-login}}
+      global.plexo.objects: {url: "http://objects.example:9000", auth: {secretName: object-login, userKey: id, passwordKey: secret}}
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: PLEXO_VECTORS_URL, value: "http://127.0.0.1:6333"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: PLEXO_VECTORS_GRPC_URL, value: "http://127.0.0.1:6334"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: PLEXO_VECTORS_API_KEY, valueFrom: {secretKeyRef: {name: vector-login, key: password}}}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: PLEXO_OBJECTS_URL, value: "http://objects.example:9000"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: PLEXO_OBJECTS_ACCESS_KEY, valueFrom: {secretKeyRef: {name: object-login, key: id}}}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: PLEXO_OBJECTS_SECRET_KEY, valueFrom: {secretKeyRef: {name: object-login, key: secret}}}}
+      - notContains: {path: "spec.template.spec.containers[0].env", content: {name: PLEXO_EMBEDDER_URL}, any: true}
+
+  - it: "with the parts off, a tied program gets none of their names"
+    values: [../../examples/plexo-tie.yaml]
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - notContains: {path: "spec.template.spec.containers[0].env", content: {name: PLEXO_VECTORS_URL}, any: true}
+      - notContains: {path: "spec.template.spec.containers[0].env", content: {name: PLEXO_OBJECTS_URL}, any: true}

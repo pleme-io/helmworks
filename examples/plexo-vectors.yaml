@@ -1,0 +1,38 @@
+# plexo on Kubernetes with the three parts for search: objects, vectors, embedder.
+# helm template px charts/plexo -n plexo -f examples/plexo-vectors.yaml
+global:
+  plexo:
+    runtime: oci
+    objects:
+      enabled: true
+      auth: {secretName: plexo-objects}
+    vectors:
+      enabled: true
+      auth: {secretName: plexo-vectors}
+    embedder:
+      enabled: true
+      auth: {secretName: plexo-embedder}
+
+plexo:
+  bus: {subjectRoot: docs}
+  streams:
+    DOCS: {retention: workqueue}
+  consumers:
+    DOCS:
+      embed: {filterSubject: docs.embed, ackWait: 15m}
+
+embedder:
+  image:
+    repository: registry.example/llama-server
+    tag: "1"
+  model:
+    path: /models/embedding.gguf
+    alias: embedding
+  volumes:
+    - name: models
+      persistentVolumeClaim: {claimName: models, readOnly: true}
+  volumeMounts:
+    - {name: models, mountPath: /models, readOnly: true}
+  scaleToZero:
+    wake:
+      queue: {stream: DOCS, consumer: embed}

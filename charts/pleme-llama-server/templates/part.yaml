@@ -1,0 +1,21 @@
+{{- if .Values.part }}
+{{- include "pleme-llama-server.prepare" . }}
+{{- $plan := include "pleme-lib.plexo.plan" . | fromJson }}
+{{- $part := index $plan.parts .Values.part }}
+{{- $env := dict }}
+{{- range include "pleme-llama-server.env" . | fromYamlArray }}{{- $_ := set $env .name (omit . "name") }}{{- end }}
+{{- $health := .Values.health }}
+{{- $probes := include "pleme-lib.plexo.probe" (dict "context" . "path" $health.path "port" (int $part.port) "delay" $health.livenessInitialDelay) | fromJson }}
+{{- $get := $probes.liveness.httpGet }}
+{{- $_ := set $probes.readiness "httpGet" (merge (dict "path" $health.readyPath) $get) }}
+{{- $startup := .Values.startupProbe }}
+{{- if $startup.enabled }}
+{{- $_ := set $probes "startup" (dict "httpGet" (merge (dict "path" $startup.path) $get) "initialDelaySeconds" (int $startup.initialDelaySeconds) "periodSeconds" (int $startup.periodSeconds) "failureThreshold" (int $startup.failureThreshold)) }}
+{{- end }}
+{{- $closure := .Values.closure }}
+{{- if and (not $closure) (hasPrefix "nix:" .Values.image.repository) }}{{- $closure = .Values.image.repository }}{{- end }}
+{{- $role := dict "command" .Values.command "args" (include "pleme-llama-server.args" . | fromYamlArray) "ports" (dict "http" $part.port) "probes" $probes }}
+{{- $program := dict "kind" "Deployment" "podAnnotations" .Values.podAnnotations "nodeSelector" .Values.nodeSelector "tolerations" .Values.tolerations "imagePullSecrets" .Values.imagePullSecrets "podSecurityContext" .Values.podSecurityContext "securityContext" .Values.securityContext "image" .Values.image "closure" $closure "volumes" .Values.volumes "volumeMounts" .Values.volumeMounts "resources" .Values.resources "env" $env "roles" (dict .Values.part $role) "rests" (include "pleme-lib.plexo.rests" (dict "context" . "name" $part.name)) }}
+{{ include "pleme-lib.plexo.program" (dict "context" . "name" $part.name "part" .Values.part "program" $program) }}
+{{ include "pleme-lib.plexo.around" (dict "context" . "name" $part.name "part" .Values.part "kind" "Deployment" "port" $part.port) }}
+{{- end }}

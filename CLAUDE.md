@@ -139,7 +139,7 @@ not the ceiling; a genuinely-down upstream still red-flags its chart for retry.
 - `pleme-lib.serviceAccounts` — multiple ServiceAccounts from a `.Values.serviceAccounts` map (sibling of the single-SA `pleme-lib.serviceaccount`) (added v0.18.0)
 - `pleme-lib.externalSecret` — External Secrets Operator ExternalSecret resources from a values map; defaults to `cluster-secret-store` (override per entry) (added v0.6.0)
 - **Blue-service and battery primitives** (v0.54.0–0.59.0, incl. `runtime.kind: wasm`): each a no-op when its key is absent. The helpers, values, behaviour and schema: [`docs/BLUE-SERVICES.md` § Primitive reference](docs/BLUE-SERVICES.md#primitive-reference).
-- `pleme-lib.plexo` / `pleme-lib.plexo.*`: ties a chart into the `plexo` event stack from one `plexo:` values key (streams, carried subjects, metrics, tables, rules, roles). Doc: [`docs/PLEXO.md`](docs/PLEXO.md) (v0.73.0)
+- `pleme-lib.plexo` / `pleme-lib.plexo.*`: ties a chart into the `plexo` event stack from one `plexo:` values key (streams, carried subjects, metrics, tables, rules, roles). A program gets the address of each search part (objects, vectors, embedder) as `PLEXO_*` env (v0.74.0). Doc: [`docs/PLEXO.md`](docs/PLEXO.md) (v0.73.0)
 - `pleme-lib.githubAuth.*` — the one GitHub-auth surface (shikumi `GithubAuth`); never a bare Secret name. Doc: `charts/pleme-lib/docs/GITHUB-AUTH.md` (v0.53.0)
 - **Crossplane substrate** (full v1+v2 vocabulary, rendered from `.Values.crossplane.*` maps; added v0.17.0). Each is a no-op on empty map, composes labels + the annotations passthrough, fail()s on missing required fields, and is cluster-scoped except `Usage` (namespaced):
   - `pleme-lib.crossplaneProvider` — `Provider` (+ folded IRSA `DeploymentRuntimeConfig` when `irsaRoleArn` set)

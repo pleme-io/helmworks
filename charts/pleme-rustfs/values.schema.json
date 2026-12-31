@@ -1,0 +1,1159 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "definitions": {
+    "Arm": {
+      "enum": [
+        "queue",
+        "http"
+      ],
+      "type": "string"
+    },
+    "Auth": {
+      "additionalProperties": false,
+      "properties": {
+        "passwordKey": {
+          "default": null,
+          "type": "string"
+        },
+        "secretName": {
+          "default": "",
+          "description": "Secret with the user and the password. Empty is no login.",
+          "type": "string"
+        },
+        "userKey": {
+          "default": null,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Bounds": {
+      "additionalProperties": false,
+      "properties": {
+        "max": {
+          "default": null,
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "min": {
+          "default": null,
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "BusPart": {
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Auth"
+            }
+          ],
+          "default": {
+            "passwordKey": null,
+            "secretName": "",
+            "userKey": null
+          }
+        },
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        },
+        "monitorPort": {
+          "default": null,
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "monitorUrl": {
+          "default": "",
+          "description": "Monitor address of a bus that runs elsewhere.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        },
+        "port": {
+          "default": null,
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "url": {
+          "default": "",
+          "description": "Address of a bus that runs elsewhere.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Global": {
+      "additionalProperties": true,
+      "properties": {
+        "plexo": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Plan"
+            }
+          ],
+          "default": {
+            "bus": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "monitorPort": null,
+              "monitorUrl": "",
+              "port": null,
+              "url": ""
+            },
+            "carrier": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
+            "embedder": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
+            "history": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
+            "host": "",
+            "logs": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
+            "metrics": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
+            "namespace": "",
+            "objects": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "consolePort": null,
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
+            "release": "",
+            "roles": {
+              "enabled": null
+            },
+            "rules": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
+            "runtime": "oci",
+            "stateRoot": "",
+            "taps": {
+              "enabled": null
+            },
+            "ties": {},
+            "tools": "",
+            "vectors": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "grpcPort": null,
+              "grpcUrl": "",
+              "port": null,
+              "url": ""
+            }
+          },
+          "description": "The plan every plexo chart reads: where each part is and how it runs."
+        }
+      },
+      "type": "object"
+    },
+    "HttpArm": {
+      "additionalProperties": false,
+      "properties": {
+        "hosts": {
+          "default": [],
+          "description": "Host headers the interceptor routes here.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "pathPrefixes": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "port": {
+          "default": null,
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "portName": {
+          "default": null,
+          "type": "string"
+        },
+        "scalingMetric": {
+          "additionalProperties": true,
+          "default": {},
+          "description": "requestRate or concurrency, as in HTTPScaledObject.",
+          "type": "object"
+        },
+        "service": {
+          "default": null,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Image": {
+      "additionalProperties": false,
+      "properties": {
+        "pullPolicy": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/PullPolicy"
+            }
+          ],
+          "default": "IfNotPresent"
+        },
+        "repository": {
+          "default": "",
+          "pattern": "^$|^[a-z0-9]([a-z0-9._-]*[a-z0-9])?(:[0-9]+)?(/[a-z0-9]([a-z0-9._-]*[a-z0-9])?)*(@sha256:[a-f0-9]{64})?$|^nix:/nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+$",
+          "type": "string"
+        },
+        "tag": {
+          "default": "",
+          "pattern": "^$|^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$|^sha256:[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ObjectsLog": {
+      "enum": [
+        "error",
+        "warn",
+        "info",
+        "debug",
+        "trace"
+      ],
+      "type": "string"
+    },
+    "ObjectsMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "description": "Empty takes the metrics part.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        },
+        "push": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "endpoint",
+        "push"
+      ],
+      "type": "object"
+    },
+    "ObjectsPart": {
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Auth"
+            }
+          ],
+          "default": {
+            "passwordKey": null,
+            "secretName": "",
+            "userKey": null
+          },
+          "description": "Secret with the access key (userKey) and the secret key (passwordKey)."
+        },
+        "consolePort": {
+          "default": null,
+          "description": "Web console, when objectStore.console is on.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        },
+        "port": {
+          "default": null,
+          "description": "S3 API.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "url": {
+          "default": "",
+          "description": "Address callers dial, for a store that runs elsewhere or that wakes on http.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Part": {
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Auth"
+            }
+          ],
+          "default": {
+            "passwordKey": null,
+            "secretName": "",
+            "userKey": null
+          }
+        },
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        },
+        "port": {
+          "default": null,
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "url": {
+          "default": "",
+          "description": "Address of a part that runs elsewhere.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Plan": {
+      "additionalProperties": false,
+      "properties": {
+        "bus": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/BusPart"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "monitorPort": null,
+            "monitorUrl": "",
+            "port": null,
+            "url": ""
+          }
+        },
+        "carrier": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Part"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
+        "embedder": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Part"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
+        "history": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Part"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
+        "host": {
+          "default": "",
+          "description": "Address the parts listen on. Empty is 127.0.0.1 in native and 0.0.0.0 in oci.",
+          "type": "string"
+        },
+        "logs": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Part"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
+        "metrics": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Part"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
+        "namespace": {
+          "default": "",
+          "description": "Namespace of the stack, for a chart that ties in from another namespace.",
+          "type": "string"
+        },
+        "objects": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/ObjectsPart"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "consolePort": null,
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
+        "release": {
+          "default": "",
+          "description": "Release name of the stack, for a chart that ties in from another release.",
+          "type": "string"
+        },
+        "roles": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Switch"
+            }
+          ],
+          "default": {
+            "enabled": null
+          }
+        },
+        "rules": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Part"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
+        "runtime": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Runtime"
+            }
+          ],
+          "default": "oci",
+          "description": "oci runs container images. native runs nix closures as host processes on an engenho node."
+        },
+        "stateRoot": {
+          "default": "",
+          "description": "Native only: host directory that holds one directory per part.",
+          "pattern": "^$|^/",
+          "type": "string"
+        },
+        "taps": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Switch"
+            }
+          ],
+          "default": {
+            "enabled": null
+          }
+        },
+        "ties": {
+          "additionalProperties": {
+            "$ref": "#/definitions/TieEntry"
+          },
+          "default": {},
+          "description": "Services whose <service>-plexo ConfigMap the stack loads.",
+          "type": "object"
+        },
+        "tools": {
+          "default": "",
+          "description": "Native only: store path with bash, coreutils, grep, jq and nats, for the init containers.",
+          "pattern": "^$|^(nix:)?/nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+$",
+          "type": "string"
+        },
+        "vectors": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/VectorsPart"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "grpcPort": null,
+            "grpcUrl": "",
+            "port": null,
+            "url": ""
+          }
+        }
+      },
+      "type": "object"
+    },
+    "PullPolicy": {
+      "enum": [
+        "Always",
+        "IfNotPresent",
+        "Never"
+      ],
+      "type": "string"
+    },
+    "QueueArm": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "default": null,
+          "type": "string"
+        },
+        "activationLagThreshold": {
+          "default": null,
+          "type": "string"
+        },
+        "broker": {
+          "default": null,
+          "type": "string"
+        },
+        "consumer": {
+          "default": "",
+          "type": "string"
+        },
+        "lagThreshold": {
+          "default": null,
+          "type": "string"
+        },
+        "monitoringEndpoint": {
+          "default": "",
+          "description": "host:port of the NATS monitor. Empty takes the bus of the plan.",
+          "type": "string"
+        },
+        "stream": {
+          "default": "",
+          "type": "string"
+        },
+        "url": {
+          "default": "",
+          "description": "Empty takes the bus of the plan.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Rest": {
+      "additionalProperties": false,
+      "properties": {
+        "assert": {
+          "additionalProperties": true,
+          "default": {},
+          "description": "Rules that check it came back to rest: enabled, slackSeconds, neverObservedAtMinWindow, severity.",
+          "type": "object"
+        },
+        "cooldownSeconds": {
+          "default": null,
+          "description": "Seconds without demand before it rests.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "pollingIntervalSeconds": {
+          "default": null,
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "Runtime": {
+      "enum": [
+        "oci",
+        "native"
+      ],
+      "type": "string"
+    },
+    "ScaleToZero": {
+      "additionalProperties": false,
+      "properties": {
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "description": "Annotations of the scaler, as autoscaling.keda.sh/paused-replicas.",
+          "type": "object"
+        },
+        "bounds": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Bounds"
+            }
+          ],
+          "default": {
+            "max": null,
+            "min": null
+          }
+        },
+        "enabled": {
+          "default": false,
+          "type": "boolean"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "rest": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Rest"
+            }
+          ],
+          "default": {
+            "assert": {},
+            "cooldownSeconds": null,
+            "pollingIntervalSeconds": null
+          }
+        },
+        "wake": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Wake"
+            }
+          ],
+          "default": {
+            "http": null,
+            "kind": null,
+            "queue": null
+          },
+          "description": "Exactly one arm. The template refuses none and two."
+        }
+      },
+      "type": "object"
+    },
+    "State": {
+      "additionalProperties": false,
+      "properties": {
+        "existingClaim": {
+          "default": "",
+          "type": "string"
+        },
+        "size": {
+          "default": "",
+          "description": "oci: size of the volume claim. Empty keeps the state in the pod.",
+          "type": "string"
+        },
+        "storageClassName": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Switch": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "TieEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        },
+        "optional": {
+          "default": null,
+          "description": "true starts the stack when the contract does not exist yet.",
+          "type": "boolean"
+        },
+        "revision": {
+          "default": null,
+          "description": "Change it to restart the parts that read this contract.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "VectorsPart": {
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Auth"
+            }
+          ],
+          "default": {
+            "passwordKey": null,
+            "secretName": "",
+            "userKey": null
+          },
+          "description": "Secret with the API key (passwordKey)."
+        },
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        },
+        "grpcPort": {
+          "default": null,
+          "description": "gRPC API.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "grpcUrl": {
+          "default": "",
+          "description": "gRPC address of a server that runs elsewhere.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        },
+        "port": {
+          "default": null,
+          "description": "HTTP API.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "url": {
+          "default": "",
+          "description": "Address callers dial, for a server that runs elsewhere or that wakes on http.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Wake": {
+      "additionalProperties": false,
+      "properties": {
+        "http": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/HttpArm"
+            }
+          ],
+          "default": null,
+          "description": "Wake on a request through the interceptor of the KEDA HTTP add-on."
+        },
+        "kind": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Arm"
+            }
+          ],
+          "default": null
+        },
+        "queue": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/QueueArm"
+            }
+          ],
+          "default": null,
+          "description": "Wake while messages wait for a JetStream consumer."
+        }
+      },
+      "type": "object"
+    }
+  },
+  "properties": {
+    "annotations": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "closure": {
+      "description": "Store path of the program, read when the runtime is native.",
+      "pattern": "^$|^(nix:)?/nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+$",
+      "type": "string"
+    },
+    "command": {
+      "description": "oci: command of the container. Empty runs the image's own.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "console": {
+      "$ref": "#/definitions/Switch"
+    },
+    "dataPath": {
+      "description": "Directory of the objects. Empty takes the state directory.",
+      "pattern": "^$|^/",
+      "type": "string"
+    },
+    "env": {
+      "additionalProperties": true,
+      "type": "object"
+    },
+    "extraArgs": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "fullnameOverride": {
+      "default": "",
+      "type": "string"
+    },
+    "global": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/Global"
+        }
+      ],
+      "default": {
+        "plexo": {
+          "bus": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "monitorPort": null,
+            "monitorUrl": "",
+            "port": null,
+            "url": ""
+          },
+          "carrier": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
+          "embedder": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
+          "history": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
+          "host": "",
+          "logs": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
+          "metrics": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
+          "namespace": "",
+          "objects": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "consolePort": null,
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
+          "release": "",
+          "roles": {
+            "enabled": null
+          },
+          "rules": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
+          "runtime": "oci",
+          "stateRoot": "",
+          "taps": {
+            "enabled": null
+          },
+          "ties": {},
+          "tools": "",
+          "vectors": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "grpcPort": null,
+            "grpcUrl": "",
+            "port": null,
+            "url": ""
+          }
+        }
+      }
+    },
+    "image": {
+      "$ref": "#/definitions/Image"
+    },
+    "imagePullSecrets": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "logLevel": {
+      "$ref": "#/definitions/ObjectsLog"
+    },
+    "metrics": {
+      "$ref": "#/definitions/ObjectsMetrics"
+    },
+    "nameOverride": {
+      "default": "",
+      "type": "string"
+    },
+    "networkPolicy": {
+      "additionalProperties": true,
+      "description": "As in pleme-lib.networkpolicy.v1.",
+      "type": "object"
+    },
+    "nodeSelector": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "pleme-lib": {
+      "additionalProperties": true,
+      "default": {},
+      "type": "object"
+    },
+    "podAnnotations": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "podSecurityContext": {
+      "additionalProperties": true,
+      "type": "object"
+    },
+    "region": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "resources": {
+      "additionalProperties": true,
+      "type": "object"
+    },
+    "scaleToZero": {
+      "$ref": "#/definitions/ScaleToZero"
+    },
+    "securityContext": {
+      "additionalProperties": true,
+      "type": "object"
+    },
+    "state": {
+      "$ref": "#/definitions/State"
+    },
+    "tolerations": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "annotations",
+    "closure",
+    "command",
+    "console",
+    "dataPath",
+    "env",
+    "extraArgs",
+    "image",
+    "imagePullSecrets",
+    "logLevel",
+    "metrics",
+    "networkPolicy",
+    "nodeSelector",
+    "podAnnotations",
+    "podSecurityContext",
+    "region",
+    "resources",
+    "scaleToZero",
+    "securityContext",
+    "state",
+    "tolerations"
+  ],
+  "title": "ObjectsValues",
+  "type": "object"
+}

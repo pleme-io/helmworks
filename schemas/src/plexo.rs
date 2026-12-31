@@ -85,6 +85,9 @@ pub struct Plan {
     pub metrics: Part,
     pub history: Part,
     pub rules: Part,
+    pub objects: ObjectsPart,
+    pub vectors: VectorsPart,
+    pub embedder: Part,
     pub taps: Switch,
     pub roles: Switch,
     #[schemars(description = "Services whose <service>-plexo ConfigMap the stack loads.")]
@@ -121,6 +124,112 @@ pub struct BusPart {
     #[schemars(schema_with = "url", description = "Monitor address of a bus that runs elsewhere.")]
     pub monitor_url: String,
     pub auth: Auth,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ObjectsPart {
+    pub enabled: Option<bool>,
+    #[schemars(range(min = 1), description = "S3 API.")]
+    pub port: Option<u16>,
+    #[schemars(range(min = 1), description = "Web console, when objectStore.console is on.")]
+    pub console_port: Option<u16>,
+    #[schemars(schema_with = "url", description = "Address callers dial, for a store that runs elsewhere or that wakes on http.")]
+    pub url: String,
+    #[schemars(description = "Secret with the access key (userKey) and the secret key (passwordKey).")]
+    pub auth: Auth,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default)]
+pub struct VectorsPart {
+    pub enabled: Option<bool>,
+    #[schemars(range(min = 1), description = "HTTP API.")]
+    pub port: Option<u16>,
+    #[schemars(range(min = 1), description = "gRPC API.")]
+    pub grpc_port: Option<u16>,
+    #[schemars(schema_with = "url", description = "Address callers dial, for a server that runs elsewhere or that wakes on http.")]
+    pub url: String,
+    #[schemars(schema_with = "url", description = "gRPC address of a server that runs elsewhere.")]
+    pub grpc_url: String,
+    #[schemars(description = "Secret with the API key (passwordKey).")]
+    pub auth: Auth,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ScaleToZero {
+    pub enabled: bool,
+    pub bounds: Bounds,
+    #[schemars(description = "Exactly one arm. The template refuses none and two.")]
+    pub wake: Wake,
+    pub rest: Rest,
+    #[schemars(description = "Annotations of the scaler, as autoscaling.keda.sh/paused-replicas.")]
+    pub annotations: Text,
+    pub labels: Text,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Bounds {
+    pub min: Option<u8>,
+    pub max: Option<u8>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Wake {
+    pub kind: Option<Arm>,
+    #[schemars(description = "Wake while messages wait for a JetStream consumer.")]
+    pub queue: Option<QueueArm>,
+    #[schemars(description = "Wake on a request through the interceptor of the KEDA HTTP add-on.")]
+    pub http: Option<HttpArm>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Arm {
+    Queue,
+    Http,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default)]
+pub struct QueueArm {
+    pub broker: Option<String>,
+    #[schemars(schema_with = "url", description = "Empty takes the bus of the plan.")]
+    pub url: String,
+    #[schemars(description = "host:port of the NATS monitor. Empty takes the bus of the plan.")]
+    pub monitoring_endpoint: String,
+    pub account: Option<String>,
+    pub stream: String,
+    pub consumer: String,
+    pub lag_threshold: Option<String>,
+    pub activation_lag_threshold: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default)]
+pub struct HttpArm {
+    #[schemars(description = "Host headers the interceptor routes here.")]
+    pub hosts: Vec<String>,
+    pub path_prefixes: Vec<String>,
+    pub service: Option<String>,
+    #[schemars(range(min = 1))]
+    pub port: Option<u16>,
+    pub port_name: Option<String>,
+    #[schemars(description = "requestRate or concurrency, as in HTTPScaledObject.")]
+    pub scaling_metric: Open,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Rest {
+    #[schemars(description = "Seconds without demand before it rests.")]
+    pub cooldown_seconds: Option<u32>,
+    pub polling_interval_seconds: Option<u32>,
+    #[schemars(description = "Rules that check it came back to rest: enabled, slackSeconds, neverObservedAtMinWindow, severity.")]
+    pub assert: Open,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
@@ -588,6 +697,280 @@ component!(RulesValues {
     guard: bool,
 });
 
+component!(ObjectsValues {
+    #[schemars(description = "oci: command of the container. Empty runs the image's own.")]
+    command: Vec<String>,
+    #[schemars(schema_with = "directory", description = "Directory of the objects. Empty takes the state directory.")]
+    data_path: String,
+    #[schemars(length(min = 1))]
+    region: String,
+    console: Switch,
+    metrics: ObjectsMetrics,
+    log_level: ObjectsLog,
+    scale_to_zero: ScaleToZero,
+    #[schemars(description = "As in pleme-lib.networkpolicy.v1.")]
+    network_policy: Open,
+});
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ObjectsMetrics {
+    pub push: bool,
+    #[schemars(schema_with = "url", description = "Empty takes the metrics part.")]
+    pub endpoint: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ObjectsLog {
+    Error,
+    Warn,
+    Info,
+    Debug,
+    Trace,
+}
+
+component!(VectorsValues {
+    #[schemars(description = "oci: command of the container. Empty runs the image's own.")]
+    command: Vec<String>,
+    #[schemars(schema_with = "directory", description = "Directory of the collections. Empty takes storage/ in the state directory.")]
+    storage_path: String,
+    #[schemars(schema_with = "directory", description = "Directory of the snapshots. Empty takes snapshots/ in the state directory.")]
+    snapshots_path: String,
+    on_disk: OnDisk,
+    quantization: Quantization,
+    #[schemars(description = "Send usage statistics to the developers of Qdrant.")]
+    telemetry: bool,
+    cors: bool,
+    dashboard: bool,
+    log_level: VectorsLog,
+    scale_to_zero: ScaleToZero,
+    #[schemars(description = "As in pleme-lib.networkpolicy.v1.")]
+    network_policy: Open,
+});
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct OnDisk {
+    pub vectors: bool,
+    pub payload: bool,
+    pub index: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Quantization {
+    pub r#type: QuantizationType,
+    #[schemars(description = "Read when the type is product.")]
+    pub compression: Compression,
+    #[schemars(description = "Read by Qdrant 1.19 and later. Empty follows onDisk.vectors.")]
+    pub memory: Memory,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum QuantizationType {
+    None,
+    Scalar,
+    Binary,
+    Product,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Compression {
+    X4,
+    X8,
+    X16,
+    X32,
+    X64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Memory {
+    #[serde(rename = "")]
+    Inherit,
+    Cold,
+    Cached,
+    Pinned,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum VectorsLog {
+    Trace,
+    Debug,
+    Info,
+    Warn,
+    Error,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct EmbedderValues {
+    pub image: EmbedderImage,
+    #[serde(default)]
+    #[schemars(schema_with = "closure", description = "Store path of llama.cpp, read when image.repository is empty.")]
+    pub closure: String,
+    #[serde(default)]
+    #[schemars(description = "Part of a plexo this release serves. Empty is a release of its own.")]
+    pub part: EmbedderPart,
+    #[schemars(length(min = 1))]
+    pub command: Vec<String>,
+    pub model: Model,
+    #[serde(default)]
+    pub draft: Draft,
+    pub server: LlamaServer,
+    #[serde(default)]
+    pub extra_args: Vec<String>,
+    #[serde(default)]
+    pub home: String,
+    #[serde(default)]
+    #[schemars(range(max = 1))]
+    pub replica_count: u8,
+    #[serde(default)]
+    pub auth: ApiKey,
+    #[serde(default)]
+    pub scale_to_zero: ScaleToZero,
+    #[serde(default)]
+    pub global: Global,
+    #[serde(flatten)]
+    pub other: Open,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum EmbedderPart {
+    #[default]
+    #[serde(rename = "")]
+    None,
+    Embedder,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct EmbedderImage {
+    #[schemars(description = "Empty needs closure.")]
+    pub repository: String,
+    #[serde(flatten)]
+    pub other: Open,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Model {
+    #[schemars(length(min = 1), regex(pattern = "\\.gguf$"))]
+    pub path: String,
+    #[schemars(length(min = 1))]
+    pub alias: String,
+    #[serde(flatten)]
+    pub other: Open,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Draft {
+    #[schemars(regex(pattern = "^$|\\.gguf$"))]
+    pub path: String,
+    #[serde(flatten)]
+    pub other: Open,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ApiKey {
+    #[schemars(description = "Secret with the API key. Empty is no key.")]
+    pub secret_name: String,
+    pub password_key: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum FlashAttention {
+    On,
+    Off,
+    Auto,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CacheType {
+    F16,
+    Bf16,
+    #[serde(rename = "q8_0")]
+    Q80,
+    #[serde(rename = "q4_0")]
+    Q40,
+    #[serde(rename = "q4_1")]
+    Q41,
+    #[serde(rename = "q5_0")]
+    Q50,
+    #[serde(rename = "q5_1")]
+    Q51,
+    #[serde(rename = "iq4_nl")]
+    Iq4Nl,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Pooling {
+    #[default]
+    #[serde(rename = "")]
+    Model,
+    None,
+    Mean,
+    Cls,
+    Last,
+    Rank,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LlamaServer {
+    #[schemars(length(min = 1))]
+    pub host: String,
+    #[schemars(range(min = 1))]
+    pub port: u16,
+    #[schemars(range(min = 512))]
+    pub context_size: u32,
+    #[serde(default)]
+    pub gpu_layers: Option<u32>,
+    #[serde(default)]
+    pub flash_attn: Option<FlashAttention>,
+    #[serde(default)]
+    pub cache_type_k: Option<CacheType>,
+    #[serde(default)]
+    pub cache_type_v: Option<CacheType>,
+    #[serde(default)]
+    #[schemars(range(min = 1))]
+    pub parallel: Option<u32>,
+    #[serde(default)]
+    pub cache_reuse: Option<u32>,
+    #[serde(default)]
+    pub jinja: Option<bool>,
+    #[serde(default)]
+    pub metrics: Option<bool>,
+    #[serde(default)]
+    #[schemars(description = "Serve embeddings only.")]
+    pub embedding: Option<bool>,
+    #[serde(default)]
+    #[schemars(description = "Empty takes the model's own.")]
+    pub pooling: Pooling,
+    #[serde(default)]
+    pub reranking: Option<bool>,
+    #[serde(default)]
+    pub batch_size: Option<u32>,
+    #[serde(default)]
+    #[schemars(description = "One text to embed must fit in it. 0 is the server's default.")]
+    pub ubatch_size: Option<u32>,
+    #[serde(default)]
+    #[schemars(description = "Seconds without a call before the model is freed. 0 keeps it.")]
+    pub sleep_idle_seconds: Option<u32>,
+    #[serde(flatten)]
+    pub other: Open,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Notifier {
@@ -754,6 +1137,12 @@ pub struct PlexoValues {
     pub history: Open,
     #[schemars(description = "Values of pleme-vmalert.")]
     pub rules: Open,
+    #[schemars(description = "Values of pleme-rustfs, the part objects.")]
+    pub object_store: Open,
+    #[schemars(description = "Values of pleme-qdrant.")]
+    pub vectors: Open,
+    #[schemars(description = "Values of pleme-llama-server.")]
+    pub embedder: Open,
     #[schemars(description = "Values of pleme-escuta-tap.")]
     pub taps: Open,
     #[schemars(description = "Values of pleme-roles.")]
@@ -791,6 +1180,21 @@ pub fn history() -> Value {
 #[must_use]
 pub fn rules() -> Value {
     strict_schema_value::<RulesValues>()
+}
+
+#[must_use]
+pub fn objects() -> Value {
+    strict_schema_value::<ObjectsValues>()
+}
+
+#[must_use]
+pub fn vectors() -> Value {
+    strict_schema_value::<VectorsValues>()
+}
+
+#[must_use]
+pub fn embedder() -> Value {
+    strict_schema_value::<EmbedderValues>()
 }
 
 #[must_use]
@@ -849,6 +1253,8 @@ mod tests {
             "pleme-victoria-logs",
             "pleme-clickhouse",
             "pleme-vmalert",
+            "pleme-rustfs",
+            "pleme-qdrant",
             "pleme-escuta-tap",
             "pleme-roles",
         ] {
@@ -876,15 +1282,60 @@ mod tests {
         }
     }
 
+    fn shipped<T: serde::de::DeserializeOwned>(chart: &str) -> T {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../charts")
+            .join(chart)
+            .join("values.yaml");
+        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        serde_yaml::from_str::<T>(&text).unwrap_or_else(|e| panic!("{chart}: {e}"))
+    }
+
+    #[test]
+    fn no_two_parts_of_the_plan_share_a_default_port() {
+        let values: Value = shipped("plexo");
+        let parts = values["global"]["plexo"].as_object().expect("a plan");
+        let mut ports: Vec<i64> = parts
+            .values()
+            .filter_map(Value::as_object)
+            .flat_map(|part| part.iter().filter(|(key, _)| key.to_lowercase().ends_with("port")).filter_map(|(_, port)| port.as_i64()))
+            .collect();
+        let count = ports.len();
+        assert_eq!(count, 12, "{ports:?}");
+        ports.sort_unstable();
+        ports.dedup();
+        assert_eq!(ports.len(), count, "{ports:?}");
+    }
+
+    #[test]
+    fn a_login_of_a_new_part_takes_a_secret_and_no_value() {
+        for schema in [umbrella(), objects(), vectors()] {
+            for definition in ["Auth", "ObjectsPart", "VectorsPart", "ScaleToZero", "Wake"] {
+                if let Some(found) = schema["definitions"].get(definition) {
+                    assert_eq!(found["additionalProperties"], Value::Bool(false), "{definition} is open");
+                }
+            }
+            let auth = schema["definitions"]["Auth"]["properties"].as_object().expect("Auth has properties");
+            let keys: Vec<&str> = auth.keys().map(String::as_str).collect();
+            assert_eq!(keys, ["passwordKey", "secretName", "userKey"]);
+        }
+        let key = embedder()["definitions"]["ApiKey"].clone();
+        assert_eq!(key["additionalProperties"], Value::Bool(false));
+        assert!(key["properties"].get("value").is_none());
+    }
+
+    #[test]
+    fn a_llama_server_release_may_still_carry_a_key_the_schema_does_not_name() {
+        let schema = embedder();
+        assert_ne!(schema["additionalProperties"], Value::Bool(false));
+        assert_ne!(schema["definitions"]["LlamaServer"]["additionalProperties"], Value::Bool(false));
+        assert_eq!(schema["definitions"]["Model"]["properties"]["path"]["pattern"], "\\.gguf$");
+    }
+
     #[test]
     fn the_shipped_values_parse_as_the_types_they_are_checked_against() {
         fn read<T: serde::de::DeserializeOwned>(chart: &str) {
-            let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../charts")
-                .join(chart)
-                .join("values.yaml");
-            let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-            serde_yaml::from_str::<T>(&text).unwrap_or_else(|e| panic!("{chart}: {e}"));
+            shipped::<T>(chart);
         }
         read::<PlexoValues>("plexo");
         read::<CarrierValues>("pleme-carrier");
@@ -892,6 +1343,9 @@ mod tests {
         read::<LogsValues>("pleme-victoria-logs");
         read::<HistoryValues>("pleme-clickhouse");
         read::<RulesValues>("pleme-vmalert");
+        read::<ObjectsValues>("pleme-rustfs");
+        read::<VectorsValues>("pleme-qdrant");
+        read::<EmbedderValues>("pleme-llama-server");
         read::<TapValues>("pleme-escuta-tap");
         read::<RolesValues>("pleme-roles");
     }

@@ -2,7 +2,7 @@ apiVersion: v2
 name: pleme-victoria-logs
 description: One VictoriaLogs server for the oci and engenho-native runtimes. It keeps events as logs, bounded by age and by disk.
 type: application
-version: 0.1.0
+version: 0.1.1
 appVersion: "1.54.0"
 dependencies:
   - name: pleme-lib

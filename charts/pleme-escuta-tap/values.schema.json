@@ -101,6 +101,16 @@
               "port": null,
               "url": ""
             },
+            "embedder": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
             "history": {
               "auth": {
                 "passwordKey": null,
@@ -133,6 +143,17 @@
               "url": ""
             },
             "namespace": "",
+            "objects": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "consolePort": null,
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
             "release": "",
             "roles": {
               "enabled": null
@@ -153,7 +174,19 @@
               "enabled": null
             },
             "ties": {},
-            "tools": ""
+            "tools": "",
+            "vectors": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "grpcPort": null,
+              "grpcUrl": "",
+              "port": null,
+              "url": ""
+            }
           },
           "description": "The plan every plexo chart reads: where each part is and how it runs."
         }
@@ -179,6 +212,51 @@
         "tag": {
           "default": "",
           "pattern": "^$|^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$|^sha256:[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ObjectsPart": {
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Auth"
+            }
+          ],
+          "default": {
+            "passwordKey": null,
+            "secretName": "",
+            "userKey": null
+          },
+          "description": "Secret with the access key (userKey) and the secret key (passwordKey)."
+        },
+        "consolePort": {
+          "default": null,
+          "description": "Web console, when objectStore.console is on.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        },
+        "port": {
+          "default": null,
+          "description": "S3 API.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "url": {
+          "default": "",
+          "description": "Address callers dial, for a store that runs elsewhere or that wakes on http.",
+          "pattern": "^$|^[a-z]+://",
           "type": "string"
         }
       },
@@ -258,6 +336,23 @@
             "url": ""
           }
         },
+        "embedder": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Part"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
         "history": {
           "allOf": [
             {
@@ -318,6 +413,24 @@
           "default": "",
           "description": "Namespace of the stack, for a chart that ties in from another namespace.",
           "type": "string"
+        },
+        "objects": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/ObjectsPart"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "consolePort": null,
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
         },
         "release": {
           "default": "",
@@ -389,6 +502,25 @@
           "description": "Native only: store path with bash, coreutils, grep, jq and nats, for the init containers.",
           "pattern": "^$|^(nix:)?/nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+$",
           "type": "string"
+        },
+        "vectors": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/VectorsPart"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "grpcPort": null,
+            "grpcUrl": "",
+            "port": null,
+            "url": ""
+          }
         }
       },
       "type": "object"
@@ -554,6 +686,57 @@
         }
       },
       "type": "object"
+    },
+    "VectorsPart": {
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Auth"
+            }
+          ],
+          "default": {
+            "passwordKey": null,
+            "secretName": "",
+            "userKey": null
+          },
+          "description": "Secret with the API key (passwordKey)."
+        },
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        },
+        "grpcPort": {
+          "default": null,
+          "description": "gRPC API.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "grpcUrl": {
+          "default": "",
+          "description": "gRPC address of a server that runs elsewhere.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        },
+        "port": {
+          "default": null,
+          "description": "HTTP API.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "url": {
+          "default": "",
+          "description": "Address callers dial, for a server that runs elsewhere or that wakes on http.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        }
+      },
+      "type": "object"
     }
   },
   "properties": {
@@ -600,6 +783,16 @@
             "port": null,
             "url": ""
           },
+          "embedder": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
           "history": {
             "auth": {
               "passwordKey": null,
@@ -632,6 +825,17 @@
             "url": ""
           },
           "namespace": "",
+          "objects": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "consolePort": null,
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
           "release": "",
           "roles": {
             "enabled": null
@@ -652,7 +856,19 @@
             "enabled": null
           },
           "ties": {},
-          "tools": ""
+          "tools": "",
+          "vectors": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "grpcPort": null,
+            "grpcUrl": "",
+            "port": null,
+            "url": ""
+          }
         }
       }
     },

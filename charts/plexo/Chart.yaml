@@ -1,12 +1,12 @@
 apiVersion: v2
 name: plexo
-description: A reactive nervous system as one release. A NATS JetStream bus, a Vector carrier, VictoriaLogs, VictoriaMetrics, ClickHouse, vmalert and escuta taps, each one optional, on Kubernetes or as native processes under engenho.
+description: A reactive nervous system as one release. A NATS JetStream bus, a Vector carrier, VictoriaLogs, VictoriaMetrics, ClickHouse, vmalert, RustFS, Qdrant, an embedding server and escuta taps, each one optional, on Kubernetes or as native processes under engenho.
 type: application
-version: 0.1.0
+version: 0.2.0
 appVersion: "1.0.0"
 dependencies:
   - name: pleme-lib
-    version: ">=0.73.0"
+    version: ">=0.74.0"
     repository: "file://../pleme-lib"
   - name: pleme-nats
     alias: bus
@@ -15,37 +15,52 @@ dependencies:
     condition: global.plexo.bus.enabled
   - name: pleme-carrier
     alias: carrier
-    version: ">=0.1.0"
+    version: ">=0.1.1"
     repository: "file://../pleme-carrier"
     condition: global.plexo.carrier.enabled
   - name: pleme-victoria-logs
     alias: logs
-    version: ">=0.1.0"
+    version: ">=0.1.1"
     repository: "file://../pleme-victoria-logs"
     condition: global.plexo.logs.enabled
   - name: pleme-victoria-metrics
     alias: metrics
-    version: ">=0.1.0"
+    version: ">=0.2.0"
     repository: "file://../pleme-victoria-metrics"
     condition: global.plexo.metrics.enabled
   - name: pleme-clickhouse
     alias: history
-    version: ">=0.1.0"
+    version: ">=0.1.1"
     repository: "file://../pleme-clickhouse"
     condition: global.plexo.history.enabled
   - name: pleme-vmalert
     alias: rules
-    version: ">=0.1.0"
+    version: ">=0.1.1"
     repository: "file://../pleme-vmalert"
     condition: global.plexo.rules.enabled
+  - name: pleme-rustfs
+    alias: objectStore
+    version: ">=0.1.0"
+    repository: "file://../pleme-rustfs"
+    condition: global.plexo.objects.enabled
+  - name: pleme-qdrant
+    alias: vectors
+    version: ">=0.1.0"
+    repository: "file://../pleme-qdrant"
+    condition: global.plexo.vectors.enabled
+  - name: pleme-llama-server
+    alias: embedder
+    version: ">=0.2.0"
+    repository: "file://../pleme-llama-server"
+    condition: global.plexo.embedder.enabled
   - name: pleme-escuta-tap
     alias: taps
-    version: ">=0.1.0"
+    version: ">=0.1.1"
     repository: "file://../pleme-escuta-tap"
     condition: global.plexo.taps.enabled
   - name: pleme-roles
     alias: roles
-    version: ">=0.1.0"
+    version: ">=0.1.1"
     repository: "file://../pleme-roles"
     condition: global.plexo.roles.enabled
 keywords:
@@ -57,6 +72,9 @@ keywords:
   - victorialogs
   - clickhouse
   - vmalert
+  - rustfs
+  - qdrant
+  - embeddings
   - escuta
   - reactive
 home: https://github.com/pleme-io/helmworks

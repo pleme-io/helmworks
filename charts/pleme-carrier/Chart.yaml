@@ -2,7 +2,7 @@ apiVersion: v2
 name: pleme-carrier
 description: One Vector that carries declared bus subjects to the log store, the history store and the metric store, and counts what it carried against what the bus holds.
 type: application
-version: 0.1.0
+version: 0.1.1
 appVersion: "0.59.0"
 dependencies:
   - name: pleme-lib
