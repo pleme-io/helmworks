@@ -1,0 +1,171 @@
+suite: the API is off by default, and its rights follow the actions that are switched on
+release:
+  name: pangea-operator
+  namespace: pangea-system
+templates:
+  - templates/api.yaml
+tests:
+  - it: renders nothing by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: can only read when nobody is named
+    set:
+      api:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        tokenSecret:
+          name: api-token
+    asserts:
+      - hasDocuments:
+          count: 6
+      - isKind:
+          of: ClusterRole
+        documentIndex: 1
+      - lengthEqual:
+          path: rules
+          count: 1
+        documentIndex: 1
+      - equal:
+          path: rules[0].verbs
+          value: [get, list]
+        documentIndex: 1
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: callers
+          any: true
+        documentIndex: 3
+
+  - it: may write what is switched on, in one namespace
+    set:
+      api:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        tokenSecret:
+          name: api-token
+        callersSecret:
+          name: api-callers
+        namespace: environments
+        may:
+          approve: [agent]
+          retry: [agent, ana]
+    asserts:
+      - isKind:
+          of: Role
+        documentIndex: 1
+      - equal:
+          path: metadata.namespace
+          value: environments
+        documentIndex: 1
+      - equal:
+          path: rules[0].verbs
+          value: [get, list, patch]
+        documentIndex: 1
+      - equal:
+          path: rules[1].resources
+          value: [infrastructuretemplates/status]
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PANGEA_OPERATOR_API_MAY__RETRY
+            value: agent,ana
+        documentIndex: 3
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PANGEA_OPERATOR_API_MAY__PAUSE
+          any: true
+        documentIndex: 3
+
+  - it: an approval alone does not open the template itself
+    set:
+      api:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        tokenSecret:
+          name: api-token
+        callersSecret:
+          name: api-callers
+        may:
+          approve: [agent]
+    asserts:
+      - equal:
+          path: rules[0].verbs
+          value: [get, list]
+        documentIndex: 1
+      - equal:
+          path: rules[1].verbs
+          value: [patch]
+        documentIndex: 1
+
+  - it: lets nobody in until somebody is named
+    set:
+      api:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        tokenSecret:
+          name: api-token
+    asserts:
+      - equal:
+          path: spec.ingress
+          value: []
+        documentIndex: 5
+
+  - it: runs without rights on a read-only disk
+    set:
+      api:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        tokenSecret:
+          name: api-token
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+        documentIndex: 3
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+        documentIndex: 3
+
+  - it: refuses to start without a token
+    set:
+      api:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+    asserts:
+      - failedTemplate:
+          errorPattern: api.tokenSecret.name is required
+
+  - it: refuses an action without tokens for who may do it
+    set:
+      api:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        tokenSecret:
+          name: api-token
+        may:
+          retry: [agent]
+    asserts:
+      - failedTemplate:
+          errorPattern: api.callersSecret.name is required
+
+  - it: refuses an image that is not pinned
+    set:
+      api:
+        enabled: true
+        tokenSecret:
+          name: api-token
+    asserts:
+      - failedTemplate:
+          errorPattern: api.image.digest is required

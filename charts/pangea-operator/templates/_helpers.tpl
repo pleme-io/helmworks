@@ -69,3 +69,27 @@ app.kubernetes.io/part-of: pangea-operator
 {{- printf "http://%s.%s.svc:%d" (include "pangea-operator.goCompiler.name" .) (include "pleme-lib.namespace" .) (int $gc.port) }}
 {{- end }}
 {{- end }}
+{{- define "pangea-operator.api.name" -}}
+{{- printf "%s-api" (include "pangea-operator.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+{{- define "pangea-operator.api.selectorLabels" -}}
+app.kubernetes.io/name: pangea-operator-api
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/component: api
+{{- end }}
+{{- define "pangea-operator.api.labels" -}}
+helm.sh/chart: {{ include "pleme-lib.chart" . }}
+{{ include "pangea-operator.api.selectorLabels" . }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+app.kubernetes.io/part-of: pangea-operator
+{{- end }}
+{{- define "pangea-operator.api.image" -}}
+{{- $img := .Values.api.image }}
+{{- if hasPrefix "nix:" $img.repository }}
+{{- $img.repository }}
+{{- else if $img.digest }}
+{{- printf "%s@%s" $img.repository $img.digest }}
+{{- else }}
+{{- fail "api.image.digest is required: the API's image is pinned by digest (a nix: closure needs none)" }}
+{{- end }}
+{{- end }}

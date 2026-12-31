@@ -33,6 +33,53 @@ serviceAccount:
 
 watchNamespaces: []
 
+api:
+  enabled: false
+  replicaCount: 1
+  image:
+    repository: ghcr.io/pleme-io/pangea-operator-api
+    digest: ""
+    pullPolicy: IfNotPresent
+  port: 8480
+  namespace: ""
+  tokenSecret:
+    name: ""
+    key: token
+  callersSecret:
+    name: ""
+    key: callers.json
+  may:
+    approve: []
+    retry: []
+    pause: []
+    resume: []
+  declaredLabels: []
+  networkPolicy:
+    from: []
+    clusterPorts: [443, 6443]
+  podAnnotations: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    fsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    readOnlyRootFilesystem: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  nodeSelector: {}
+  tolerations: []
+
 goCompiler:
   enabled: false
   replicaCount: 1

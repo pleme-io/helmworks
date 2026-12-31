@@ -1,0 +1,225 @@
+{{- $api := .Values.api | default dict }}
+{{- if and .Values.controlPlane.enabled $api.enabled }}
+{{- $name := include "pangea-operator.api.name" . }}
+{{- $port := int $api.port }}
+{{- $np := $api.networkPolicy | default dict }}
+{{- $may := $api.may | default dict }}
+{{- $marks := or $may.retry $may.pause $may.resume }}
+{{- $acts := or $may.approve $marks }}
+{{- if not ($api.tokenSecret).name }}
+{{- fail "api.tokenSecret.name is required: the API answers only a caller with a token" }}
+{{- end }}
+{{- if and $acts (not ($api.callersSecret).name) }}
+{{- fail "api.callersSecret.name is required once api.may names somebody: who acts has a token of their own" }}
+{{- end }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "pleme-lib.namespace" . }}
+  labels:
+    {{- include "pangea-operator.api.labels" . | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: {{ ternary "Role" "ClusterRole" (not (empty $api.namespace)) }}
+metadata:
+  name: {{ $name }}
+  {{- with $api.namespace }}
+  namespace: {{ . }}
+  {{- end }}
+  labels:
+    {{- include "pangea-operator.api.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["pangea.pleme.io"]
+    resources: ["infrastructuretemplates"]
+    verbs: {{ ternary (list "get" "list" "patch") (list "get" "list") (not (empty $marks)) | toJson }}
+  {{- if $may.approve }}
+  - apiGroups: ["pangea.pleme.io"]
+    resources: ["infrastructuretemplates/status"]
+    verbs: ["patch"]
+  {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: {{ ternary "RoleBinding" "ClusterRoleBinding" (not (empty $api.namespace)) }}
+metadata:
+  name: {{ $name }}
+  {{- with $api.namespace }}
+  namespace: {{ . }}
+  {{- end }}
+  labels:
+    {{- include "pangea-operator.api.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: {{ ternary "Role" "ClusterRole" (not (empty $api.namespace)) }}
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ include "pleme-lib.namespace" . }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "pleme-lib.namespace" . }}
+  labels:
+    {{- include "pangea-operator.api.labels" . | nindent 4 }}
+spec:
+  replicas: {{ int $api.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "pangea-operator.api.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pangea-operator.api.selectorLabels" . | nindent 8 }}
+      {{- with $api.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: true
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml $api.podSecurityContext | nindent 8 }}
+      containers:
+        - name: api
+          image: {{ include "pangea-operator.api.image" . | quote }}
+          imagePullPolicy: {{ $api.image.pullPolicy }}
+          env:
+            - name: HOME
+              value: /tmp
+            - name: PANGEA_OPERATOR_API_LISTEN
+              value: {{ printf "0.0.0.0:%d" $port | quote }}
+            - name: PANGEA_OPERATOR_API_TOKEN_FILE
+              value: /etc/api-token/{{ $api.tokenSecret.key }}
+            {{- if $acts }}
+            - name: PANGEA_OPERATOR_API_CALLERS_FILE
+              value: /etc/api-callers/{{ $api.callersSecret.key }}
+            {{- end }}
+            {{- with $api.namespace }}
+            - name: PANGEA_OPERATOR_API_NAMESPACE
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $api.declaredLabels }}
+            - name: PANGEA_OPERATOR_API_DECLARED_LABELS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- range $action := list "approve" "retry" "pause" "resume" }}
+            {{- with get $may $action }}
+            - name: PANGEA_OPERATOR_API_MAY__{{ upper $action }}
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ $port }}
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 10
+          securityContext:
+            {{- toYaml $api.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml $api.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: token
+              mountPath: /etc/api-token
+              readOnly: true
+            {{- if $acts }}
+            - name: callers
+              mountPath: /etc/api-callers
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: token
+          secret:
+            secretName: {{ $api.tokenSecret.name }}
+        {{- if $acts }}
+        - name: callers
+          secret:
+            secretName: {{ $api.callersSecret.name }}
+        {{- end }}
+      {{- with $api.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $api.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "pleme-lib.namespace" . }}
+  labels:
+    {{- include "pangea-operator.api.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "pangea-operator.api.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $port }}
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "pleme-lib.namespace" . }}
+  labels:
+    {{- include "pangea-operator.api.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pangea-operator.api.selectorLabels" . | nindent 6 }}
+  policyTypes: ["Ingress", "Egress"]
+  {{- if $np.from }}
+  ingress:
+    - from:
+        {{- toYaml $np.from | nindent 8 }}
+      ports:
+        - port: {{ $port }}
+          protocol: TCP
+  {{- else }}
+  ingress: []
+  {{- end }}
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - ports:
+        {{- range $np.clusterPorts }}
+        - port: {{ int . }}
+          protocol: TCP
+        {{- end }}
+{{- end }}
