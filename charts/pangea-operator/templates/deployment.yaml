@@ -194,6 +194,12 @@ embedded mode and drop the compiler sidecar from the pod spec.
 {{- $_ := set $mergedValues "volumes" (append (index $mergedValues "volumes" | default (list)) $awsWi.volume) }}
 {{- $_ := set $mergedValues "volumeMounts" (append (index $mergedValues "volumeMounts" | default (list)) $awsWi.mount) }}
 {{- end }}
+{{- range $t := .Values.identityTokens }}
+{{- $volume := printf "identity-token-%s" (required "identityTokens needs a name" $t.name) }}
+{{- $token := dict "audience" (required (printf "identityTokens.%s needs an audience" $t.name) $t.audience) "expirationSeconds" (int ($t.expirationSeconds | default 3600)) "path" "token" }}
+{{- $_ := set $mergedValues "volumes" (append (index $mergedValues "volumes" | default (list)) (dict "name" $volume "projected" (dict "sources" (list (dict "serviceAccountToken" $token))))) }}
+{{- $_ := set $mergedValues "volumeMounts" (append (index $mergedValues "volumeMounts" | default (list)) (dict "name" $volume "mountPath" (printf "/var/run/secrets/identity/%s" $t.name) "readOnly" true)) }}
+{{- end }}
 
 {{/* M1 convenience surface, continued: the pg-wait initContainer
      (★★ UNREPRESENTABILITY gate — see the postgres.pgWait comment in

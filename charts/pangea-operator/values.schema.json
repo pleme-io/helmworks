@@ -56,6 +56,13 @@
         }
       ]
     },
+    "identityTokens": {
+      "description": "ServiceAccount tokens for sign-ins without a stored key, such as providerCredentials.azurerm.tokenFile or the credential_source.file of a Google external_account file. Each is at /var/run/secrets/identity/<name>/token of the operator pod.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/IdentityTokenValues"
+      }
+    },
     "lavaRuby": {
       "description": "Ruby templates compiled by the lava backend's contained interpreter (PANGEA_LAVA_RUBY). On by default; enabled: false refuses them with a typed error.",
       "default": {
@@ -576,6 +583,31 @@
           "type": "integer",
           "format": "uint64",
           "minimum": 0.0
+        }
+      },
+      "additionalProperties": false
+    },
+    "IdentityTokenValues": {
+      "type": "object",
+      "required": [
+        "audience",
+        "name"
+      ],
+      "properties": {
+        "audience": {
+          "description": "Whom the token is for: api://AzureADTokenExchange for Azure, the workload identity provider for Google.",
+          "type": "string",
+          "minLength": 1
+        },
+        "expirationSeconds": {
+          "default": 3600,
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 600.0
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,40}[a-z0-9])?$"
         }
       },
       "additionalProperties": false

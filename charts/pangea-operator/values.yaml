@@ -154,6 +154,8 @@ aws:
       expirationSeconds: 86400
       mountPath: /var/run/secrets/eks.amazonaws.com/serviceaccount
 
+identityTokens: []
+
 stateDatabase:
   enabled: false
   clusterName: ""

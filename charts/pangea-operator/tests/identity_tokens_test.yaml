@@ -1,0 +1,59 @@
+suite: identityTokens mounts tokens for sign-ins without a stored key
+templates:
+  - templates/deployment.yaml
+release:
+  name: pangea-operator
+  namespace: pangea-system
+tests:
+  - it: mounts one token for each, with its own audience
+    documentIndex: 0
+    set:
+      identityTokens:
+        - name: azure
+          audience: api://AzureADTokenExchange
+        - name: google
+          audience: //iam.googleapis.com/projects/1/locations/global/workloadIdentityPools/p/providers/c
+          expirationSeconds: 900
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: identity-token-azure
+            projected:
+              sources:
+                - serviceAccountToken:
+                    audience: api://AzureADTokenExchange
+                    expirationSeconds: 3600
+                    path: token
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: identity-token-google
+            projected:
+              sources:
+                - serviceAccountToken:
+                    audience: //iam.googleapis.com/projects/1/locations/global/workloadIdentityPools/p/providers/c
+                    expirationSeconds: 900
+                    path: token
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: identity-token-azure
+            mountPath: /var/run/secrets/identity/azure
+            readOnly: true
+
+  - it: mounts none by default
+    documentIndex: 0
+    asserts:
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: identity-token-azure
+          any: true
+
+  - it: refuses a token without an audience
+    set:
+      identityTokens:
+        - name: azure
+    asserts:
+      - failedTemplate: {}
