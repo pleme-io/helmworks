@@ -5,6 +5,7 @@ pub mod oci;
 pub mod pleme_cache;
 pub mod pleme_lib;
 pub mod pleme_nats;
+pub mod plexo;
 pub mod protocols;
 pub mod strictness;
 
@@ -28,10 +29,42 @@ ChartSchema {
     generate: pleme_cache::schema,
 },
 ChartSchema {
+    chart: "pleme-carrier",
+    generate: plexo::carrier,
+},
+ChartSchema {
+    chart: "pleme-clickhouse",
+    generate: plexo::history,
+},
+ChartSchema {
+    chart: "pleme-escuta-tap",
+    generate: plexo::taps,
+},
+ChartSchema {
     chart: "pleme-lib",
     generate: pleme_lib::schema,
 },
 ChartSchema {
     chart: "pleme-nats",
     generate: pleme_nats::schema,
+},
+ChartSchema {
+    chart: "pleme-roles",
+    generate: plexo::roles,
+},
+ChartSchema {
+    chart: "pleme-victoria-logs",
+    generate: plexo::logs,
+},
+ChartSchema {
+    chart: "pleme-victoria-metrics",
+    generate: plexo::metrics,
+},
+ChartSchema {
+    chart: "pleme-vmalert",
+    generate: plexo::rules,
+},
+ChartSchema {
+    chart: "plexo",
+    generate: plexo::umbrella,
 }];

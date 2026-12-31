@@ -1,0 +1,64 @@
+# -- Container image, read when the runtime is oci.
+image:
+  repository: victoriametrics/victoria-metrics
+  tag: "v1.158.0"
+  pullPolicy: IfNotPresent
+
+# -- Nix store path of the VictoriaMetrics closure, read when the runtime is native.
+closure: ""
+
+# -- How long a sample is kept (h, d, w or y).
+retention: 30d
+# -- A query about now answers with samples up to this much older.
+latencyOffset: 5s
+# -- Size the data should stay under. The server has no hard cap; the plexo watch rules warn near it.
+maxDisk: 10G
+# -- Free space under which the server stops taking writes.
+minFreeDisk: 1G
+# -- Memory the caches may take.
+maxMemory: 256M
+
+# -- Series ceilings. A new series past one is dropped and counted; the series already kept go on. 0 removes the ceiling.
+series:
+  hourly: 100000
+  daily: 0
+
+scrape:
+  # -- Scrape the enabled parts of the plan.
+  parts: true
+  # -- Metric names of the parts that are not kept (a whole-name regex). Empty keeps all of them.
+  drop: vector_.*_bucket|ClickHouse(ProfileEvents|DimensionalMetrics|HistogramMetrics|ErrorMetric)_.*
+  interval: 15s
+  # -- Series one target may expose. 0 removes the limit.
+  seriesLimit: 20000
+  # -- Extra scrape jobs: name: {targets: [host:port], path, interval, seriesLimit, enabled}.
+  jobs: {}
+
+# -- State volume of the oci runtime. An empty size keeps state in an emptyDir. The native runtime keeps it under global.plexo.stateRoot.
+state:
+  size: "20Gi"
+  storageClassName: ""
+  existingClaim: ""
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 256Mi
+
+# -- Extra command-line arguments.
+extraArgs: []
+# -- Extra environment: NAME: value, or NAME: {valueFrom: ...}.
+env: {}
+
+annotations: {}
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+imagePullSecrets: []
+# -- Pod security context of the oci runtime. Empty takes a non-root default.
+podSecurityContext: {}
+# -- Container security context of the oci runtime. Empty drops every capability and mounts the root read-only.
+securityContext: {}
+
+# -- Shared settings. global.plexo holds the plan: runtime, host, stateRoot, tools and each part's port.
+global: {}

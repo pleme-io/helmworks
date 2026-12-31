@@ -434,7 +434,7 @@ until nats --server "${NATS_URL}" account info >/dev/null 2>&1; do
 done
 echo "NATS reachable. Declaring streams..."
 streams=$(nats --server "${NATS_URL}" stream ls --names) || fail "could not list streams"
-for f in /configs/stream-*.json; do
+for f in {{ .configsDir | default "/configs" }}/stream-*.json; do
   [ -f "$f" ] || continue
   name=$(jq -er .name "$f") || fail "$f carries no stream name"
   if printf '%s\n' "$streams" | grep -qxF -- "$name"; then
@@ -457,11 +457,11 @@ for f in /configs/stream-*.json; do
   fi
 done
 echo "Declaring consumers..."
-for f in /configs/consumer-*.json; do
+for f in {{ .configsDir | default "/configs" }}/consumer-*.json; do
   [ -f "$f" ] || continue
   stream=$(jq -er .stream_name "$f") || fail "$f carries no stream_name"
   consumer=$(jq -er .config.durable_name "$f") || fail "$f carries no durable_name"
-  config=/tmp/consumer-config.json
+  config={{ .workDir | default "/tmp" }}/consumer-config.json
   jq -e .config "$f" > "$config" || fail "consumer $stream/$consumer: $f carries no config"
   consumers=$(nats --server "${NATS_URL}" consumer ls "$stream" --names) || fail "consumer $stream/$consumer: could not list the consumers of $stream"
   if printf '%s\n' "$consumers" | grep -qxF -- "$consumer"; then

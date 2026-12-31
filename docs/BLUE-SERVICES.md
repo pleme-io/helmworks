@@ -32,7 +32,7 @@ and every blue service gets it on its next regen.
 | cache | `charts/pleme-cache` 0.3.0 (has a schema); `ghcr.io/pleme-io/hardened-valkey:9.2.2`, cache-only, auth on, shadow memory band; `suites/valkey-compat` drives it live | reuse |
 | database | `pleme-cnpg-cluster`, `pleme-database`, `_pitr.tpl` | reuse as a subchart from blue `database` |
 | migration gate | kenshi reads `kenshi.pleme.io/service`; haibi emits no label | `pleme-lib.kenshi-labels` on every resource a blue service renders |
-| events | `pleme-lib.jetstream`, `charts/pleme-nats` | reuse from blue `events` |
+| events | `pleme-lib.jetstream`, `charts/pleme-nats`; the whole event stack is [`plexo`](PLEXO.md) | reuse from blue `events` |
 | logs, traces | `_observability_bundle.tpl` (metrics side only) | `pleme-lib.telemetry-export`: Vector sink and OTLP endpoint env from blue `observe` |
 | Flux per placement | `_flux.tpl:418,506`, `_placement.tpl`; haibi has none | `pleme-lib.placement-release` |
 

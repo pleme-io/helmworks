@@ -1,0 +1,44 @@
+suite: pleme-victoria-metrics — bounded by values
+templates: [templates/program.yaml]
+release: {name: px, namespace: nerves}
+set:
+  global.plexo: {runtime: oci}
+tests:
+  - it: "retention, memory, free disk and the series ceiling are flags"
+    set: {latencyOffset: 2s, retention: 7d, maxMemory: 128M, minFreeDisk: 2G, series: {hourly: 5000, daily: 9000}}
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].args", content: "-retentionPeriod=7d"}
+      - contains: {path: "spec.template.spec.containers[0].args", content: "-search.latencyOffset=2s"}
+      - contains: {path: "spec.template.spec.containers[0].args", content: "-memory.allowedBytes=134217728"}
+      - contains: {path: "spec.template.spec.containers[0].args", content: "-storage.minFreeDiskSpaceBytes=2147483648"}
+      - contains: {path: "spec.template.spec.containers[0].args", content: "-storage.maxHourlySeries=5000"}
+      - contains: {path: "spec.template.spec.containers[0].args", content: "-storage.maxDailySeries=9000"}
+
+  - it: "the parts of the stack are scraped, each under its own name"
+    documentSelector: {path: kind, value: ConfigMap}
+    asserts:
+      - matchRegex: {path: 'data["promscrape.yaml"]', pattern: "part: carrier"}
+      - matchRegex: {path: 'data["promscrape.yaml"]', pattern: "action: drop"}
+
+  - it: "every metric of the parts can be kept"
+    set: {scrape.drop: ""}
+    documentSelector: {path: kind, value: ConfigMap}
+    asserts:
+      - notMatchRegex: {path: 'data["promscrape.yaml"]', pattern: "action: drop"}
+
+  - it: "one target may bring a limited number of series"
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].args", content: "-promscrape.seriesLimitPerTarget=20000"}
+
+  - it: "a job of your own is added"
+    set: {scrape.jobs: {extra: {targets: ["extra.example:9100"]}}}
+    documentSelector: {path: kind, value: ConfigMap}
+    asserts:
+      - matchRegex: {path: 'data["promscrape.yaml"]', pattern: "extra.example:9100"}
+
+  - it: "a size that is not a size is refused"
+    set: {maxMemory: plenty}
+    asserts:
+      - failedTemplate: {}

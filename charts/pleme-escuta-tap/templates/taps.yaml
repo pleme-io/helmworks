@@ -1,0 +1,37 @@
+{{- $plan := include "pleme-lib.plexo.plan" . | fromJson }}
+{{- $service := ternary $plan.parts.taps.name (include "pleme-lib.fullname" .) $plan.present }}
+{{- $scrape := dict }}
+{{- $on := list }}
+{{- range $tap := .Values.items }}
+{{- if dig "enabled" true $tap }}
+{{- $on = append $on $tap }}
+{{- if $tap.metricsPort }}
+{{- $name := printf "%s-%s" $service $tap.name }}
+{{- $target := printf "%s:%d" (ternary $plan.parts.logs.dial (printf "%s.%s.svc" $name $.Release.Namespace) (eq $plan.runtime "native")) (int $tap.metricsPort) }}
+{{- $_ := set $scrape $tap.name (dict "targets" (list $target)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if $on }}
+{{- $stream := omit .Values.stream "enabled" "name" }}
+{{- $tie := dict "streams" dict "carry" dict "scrape" $scrape }}
+{{- if .Values.stream.enabled }}{{- $_ := set $tie "streams" (dict .Values.stream.name $stream) }}{{- end }}
+{{- if .Values.carry.enabled }}{{- $_ := set $tie "carry" (dict "changes" (merge (dict "stream" .Values.stream.name) .Values.carry)) }}{{- end }}
+---
+{{ include "pleme-lib.plexo.tie" (dict "context" . "service" $service "tie" $tie) }}
+{{- range $tap := $on }}
+{{- $name := printf "%s-%s" $service $tap.name }}
+{{- $paths := include "pleme-lib.plexo.paths" (dict "context" $ "name" $name) | fromJson }}
+{{- $config := deepCopy ($tap.config | default dict) }}
+{{- if not (dig "nats" "url" "" $config) }}
+{{- $_ := set $config "nats" (merge (dict "url" $plan.parts.bus.url) ($config.nats | default dict)) }}
+{{- end }}
+{{- if and $tap.metricsPort (not (dig "metrics" "listen" "" $config)) }}
+{{- $_ := set $config "metrics" (merge (dict "listen" (printf "%s:%d" $plan.host (int $tap.metricsPort))) ($config.metrics | default dict)) }}
+{{- end }}
+{{- $role := dict "command" $tap.command "args" ($tap.configArgs | default (list (printf "%s/tap.yaml" $paths.files))) }}
+{{- if $tap.metricsPort }}{{- $_ := set $role "ports" (dict "metrics" $tap.metricsPort) }}{{- end }}
+{{- $program := dict "annotations" $.Values.annotations "podAnnotations" $.Values.podAnnotations "nodeSelector" $.Values.nodeSelector "tolerations" $.Values.tolerations "imagePullSecrets" $.Values.imagePullSecrets "podSecurityContext" $.Values.podSecurityContext "securityContext" $.Values.securityContext "image" $tap.image "closure" $tap.closure "env" $tap.env "resources" $tap.resources "volumes" $tap.volumes "volumeMounts" $tap.volumeMounts "files" (dict "items" (dict "tap.yaml" (toYaml $config))) "roles" (dict $tap.name $role) }}
+{{ include "pleme-lib.plexo.program" (dict "context" $ "name" $name "part" "taps" "closureKey" (printf "taps.items[%s].closure" $tap.name) "program" $program) }}
+{{- end }}
+{{- end }}

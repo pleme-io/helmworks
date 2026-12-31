@@ -1,0 +1,26 @@
+suite: pleme-clickhouse — the long history, bounded by values
+templates: [templates/program.yaml]
+release: {name: px, namespace: nerves}
+set:
+  global.plexo: {runtime: oci, ties: {watcher: {}}}
+tests:
+  - it: "memory, marks and threads are settings"
+    set: {maxMemory: 512M, markCache: 32M, maxThreads: 2}
+    documentSelector: {path: kind, value: ConfigMap}
+    asserts:
+      - matchRegex: {path: 'data["config.yaml"]', pattern: "max_server_memory_usage: 536870912"}
+      - matchRegex: {path: 'data["config.yaml"]', pattern: "mark_cache_size: 33554432"}
+
+  - it: "the tables of a tie are loaded beside the server config"
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - matchRegex: {path: "spec.template.spec.containers[0].args[0]", pattern: "."}
+      - contains:
+          path: "spec.template.spec.volumes[?(@.name=='files')].projected.sources"
+          content: {configMap: {name: watcher-plexo, optional: true, items: [{key: tables.yaml, path: config.d/watcher.tables.yaml}]}}
+
+  - it: "a table of your own"
+    set: {tables: {notes: {columns: {at: {type: DateTime}}, orderBy: [at], timeColumn: at, ttl: 30d}}}
+    documentSelector: {path: kind, value: ConfigMap}
+    asserts:
+      - matchRegex: {path: 'data["config.yaml"]', pattern: "CREATE TABLE IF NOT EXISTS plexo.notes"}

@@ -1,0 +1,9 @@
+# The smallest tie: one stream, and every event in it reaches the logs and the history.
+# helm template hello charts/pleme-roles -n plexo -f examples/plexo-tie-smallest.yaml
+plexo:
+  service: hello
+  bus: {subjectRoot: hello}
+  streams:
+    HELLO: {}
+  carry:
+    events: {stream: HELLO}

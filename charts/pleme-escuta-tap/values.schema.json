@@ -1,0 +1,726 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "definitions": {
+    "Auth": {
+      "additionalProperties": false,
+      "properties": {
+        "passwordKey": {
+          "default": null,
+          "type": "string"
+        },
+        "secretName": {
+          "default": "",
+          "description": "Secret with the user and the password. Empty is no login.",
+          "type": "string"
+        },
+        "userKey": {
+          "default": null,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "BusPart": {
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Auth"
+            }
+          ],
+          "default": {
+            "passwordKey": null,
+            "secretName": "",
+            "userKey": null
+          }
+        },
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        },
+        "monitorPort": {
+          "default": null,
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "monitorUrl": {
+          "default": "",
+          "description": "Monitor address of a bus that runs elsewhere.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        },
+        "port": {
+          "default": null,
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "url": {
+          "default": "",
+          "description": "Address of a bus that runs elsewhere.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Global": {
+      "additionalProperties": true,
+      "properties": {
+        "plexo": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Plan"
+            }
+          ],
+          "default": {
+            "bus": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "monitorPort": null,
+              "monitorUrl": "",
+              "port": null,
+              "url": ""
+            },
+            "carrier": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
+            "history": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
+            "host": "",
+            "logs": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
+            "metrics": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
+            "namespace": "",
+            "release": "",
+            "roles": {
+              "enabled": null
+            },
+            "rules": {
+              "auth": {
+                "passwordKey": null,
+                "secretName": "",
+                "userKey": null
+              },
+              "enabled": null,
+              "port": null,
+              "url": ""
+            },
+            "runtime": "oci",
+            "stateRoot": "",
+            "taps": {
+              "enabled": null
+            },
+            "ties": {},
+            "tools": ""
+          },
+          "description": "The plan every plexo chart reads: where each part is and how it runs."
+        }
+      },
+      "type": "object"
+    },
+    "Image": {
+      "additionalProperties": false,
+      "properties": {
+        "pullPolicy": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/PullPolicy"
+            }
+          ],
+          "default": "IfNotPresent"
+        },
+        "repository": {
+          "default": "",
+          "pattern": "^$|^[a-z0-9]([a-z0-9._-]*[a-z0-9])?(:[0-9]+)?(/[a-z0-9]([a-z0-9._-]*[a-z0-9])?)*(@sha256:[a-f0-9]{64})?$|^nix:/nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+$",
+          "type": "string"
+        },
+        "tag": {
+          "default": "",
+          "pattern": "^$|^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$|^sha256:[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Part": {
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Auth"
+            }
+          ],
+          "default": {
+            "passwordKey": null,
+            "secretName": "",
+            "userKey": null
+          }
+        },
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        },
+        "port": {
+          "default": null,
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "url": {
+          "default": "",
+          "description": "Address of a part that runs elsewhere.",
+          "pattern": "^$|^[a-z]+://",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Plan": {
+      "additionalProperties": false,
+      "properties": {
+        "bus": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/BusPart"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "monitorPort": null,
+            "monitorUrl": "",
+            "port": null,
+            "url": ""
+          }
+        },
+        "carrier": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Part"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
+        "history": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Part"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
+        "host": {
+          "default": "",
+          "description": "Address the parts listen on. Empty is 127.0.0.1 in native and 0.0.0.0 in oci.",
+          "type": "string"
+        },
+        "logs": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Part"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
+        "metrics": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Part"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
+        "namespace": {
+          "default": "",
+          "description": "Namespace of the stack, for a chart that ties in from another namespace.",
+          "type": "string"
+        },
+        "release": {
+          "default": "",
+          "description": "Release name of the stack, for a chart that ties in from another release.",
+          "type": "string"
+        },
+        "roles": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Switch"
+            }
+          ],
+          "default": {
+            "enabled": null
+          }
+        },
+        "rules": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Part"
+            }
+          ],
+          "default": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          }
+        },
+        "runtime": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Runtime"
+            }
+          ],
+          "default": "oci",
+          "description": "oci runs container images. native runs nix closures as host processes on an engenho node."
+        },
+        "stateRoot": {
+          "default": "",
+          "description": "Native only: host directory that holds one directory per part.",
+          "pattern": "^$|^/",
+          "type": "string"
+        },
+        "taps": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Switch"
+            }
+          ],
+          "default": {
+            "enabled": null
+          }
+        },
+        "ties": {
+          "additionalProperties": {
+            "$ref": "#/definitions/TieEntry"
+          },
+          "default": {},
+          "description": "Services whose <service>-plexo ConfigMap the stack loads.",
+          "type": "object"
+        },
+        "tools": {
+          "default": "",
+          "description": "Native only: store path with bash, coreutils, grep, jq and nats, for the init containers.",
+          "pattern": "^$|^(nix:)?/nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "PullPolicy": {
+      "enum": [
+        "Always",
+        "IfNotPresent",
+        "Never"
+      ],
+      "type": "string"
+    },
+    "Runtime": {
+      "enum": [
+        "oci",
+        "native"
+      ],
+      "type": "string"
+    },
+    "Switch": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "Tap": {
+      "additionalProperties": false,
+      "properties": {
+        "closure": {
+          "default": "",
+          "pattern": "^$|^(nix:)?/nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+$",
+          "type": "string"
+        },
+        "command": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "config": {
+          "additionalProperties": true,
+          "default": {},
+          "description": "Config of the tap. nats.url and metrics.listen are filled in when they are not set.",
+          "type": "object"
+        },
+        "configArgs": {
+          "default": [],
+          "description": "Arguments. Empty is the path of the config file.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        },
+        "env": {
+          "additionalProperties": true,
+          "default": {},
+          "type": "object"
+        },
+        "image": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Image"
+            }
+          ],
+          "default": {
+            "pullPolicy": "IfNotPresent",
+            "repository": "",
+            "tag": ""
+          }
+        },
+        "metricsPort": {
+          "default": null,
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "name": {
+          "minLength": 1,
+          "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+          "type": "string"
+        },
+        "resources": {
+          "additionalProperties": true,
+          "default": {},
+          "type": "object"
+        },
+        "volumeMounts": {
+          "default": [],
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "volumes": {
+          "default": [],
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "command",
+        "name"
+      ],
+      "type": "object"
+    },
+    "TapCarry": {
+      "additionalProperties": true,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "TapStream": {
+      "additionalProperties": true,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "enabled",
+        "name"
+      ],
+      "type": "object"
+    },
+    "TieEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": null,
+          "type": "boolean"
+        },
+        "optional": {
+          "default": null,
+          "description": "true starts the stack when the contract does not exist yet.",
+          "type": "boolean"
+        },
+        "revision": {
+          "default": null,
+          "description": "Change it to restart the parts that read this contract.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "properties": {
+    "annotations": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "carry": {
+      "$ref": "#/definitions/TapCarry"
+    },
+    "fullnameOverride": {
+      "default": "",
+      "type": "string"
+    },
+    "global": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/Global"
+        }
+      ],
+      "default": {
+        "plexo": {
+          "bus": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "monitorPort": null,
+            "monitorUrl": "",
+            "port": null,
+            "url": ""
+          },
+          "carrier": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
+          "history": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
+          "host": "",
+          "logs": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
+          "metrics": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
+          "namespace": "",
+          "release": "",
+          "roles": {
+            "enabled": null
+          },
+          "rules": {
+            "auth": {
+              "passwordKey": null,
+              "secretName": "",
+              "userKey": null
+            },
+            "enabled": null,
+            "port": null,
+            "url": ""
+          },
+          "runtime": "oci",
+          "stateRoot": "",
+          "taps": {
+            "enabled": null
+          },
+          "ties": {},
+          "tools": ""
+        }
+      }
+    },
+    "imagePullSecrets": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/definitions/Tap"
+      },
+      "type": "array"
+    },
+    "nameOverride": {
+      "default": "",
+      "type": "string"
+    },
+    "nodeSelector": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "pleme-lib": {
+      "additionalProperties": true,
+      "default": {},
+      "type": "object"
+    },
+    "podAnnotations": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "podSecurityContext": {
+      "additionalProperties": true,
+      "type": "object"
+    },
+    "securityContext": {
+      "additionalProperties": true,
+      "type": "object"
+    },
+    "stream": {
+      "$ref": "#/definitions/TapStream"
+    },
+    "tolerations": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "annotations",
+    "carry",
+    "imagePullSecrets",
+    "items",
+    "nodeSelector",
+    "podAnnotations",
+    "podSecurityContext",
+    "securityContext",
+    "stream",
+    "tolerations"
+  ],
+  "title": "TapValues",
+  "type": "object"
+}

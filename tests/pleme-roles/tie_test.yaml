@@ -1,0 +1,160 @@
+suite: pleme-roles — a chart ties into plexo with values only
+templates: [templates/plexo.yaml]
+release:
+  name: rel
+  namespace: nerves
+tests:
+  - it: "the contract declares the stream and the durable consumer"
+    values: [../../examples/plexo-tie.yaml]
+    documentSelector: {path: metadata.name, value: watcher-plexo}
+    asserts:
+      - equal: {path: 'metadata.labels["pleme.io/plexo-tie"]', value: watcher}
+      - matchRegex: {path: 'data["bus.json"]', pattern: "stream-SHOW.json"}
+      - matchRegex: {path: 'data["bus.json"]', pattern: "consumer-SHOW-watcher-alerts.json"}
+
+  - it: "the subject root is the subject when a carry names none"
+    values: [../../examples/plexo-tie.yaml]
+    documentSelector: {path: metadata.name, value: watcher-plexo}
+    asserts:
+      - matchRegex: {path: 'data["carry.yaml"]', pattern: "subject: show\\.>"}
+
+  - it: "the login of the bus is outside its address, so any password works"
+    values: [../../examples/plexo-tie.yaml]
+    documentSelector: {path: metadata.name, value: watcher-plexo}
+    asserts:
+      - matchRegex: {path: 'data["carry.yaml"]', pattern: "password: '\\$\\{PLEXO_BUS_PASSWORD\\}'"}
+      - matchRegex: {path: 'data["carry.yaml"]', pattern: "strategy: user_password"}
+
+  - it: "fields become log streams, columns and metrics"
+    values: [../../examples/plexo-tie.yaml]
+    documentSelector: {path: metadata.name, value: watcher-plexo}
+    asserts:
+      - matchRegex: {path: 'data["logs.yaml"]', pattern: "_stream_fields=plexo.service,plexo.carry,severity"}
+      - matchRegex: {path: 'data["history.yaml"]', pattern: "table: watcher_alerts"}
+      - matchRegex: {path: 'data["carry.yaml"]', pattern: "name: show_alerts_total"}
+      - matchRegex: {path: 'data["carry.yaml"]', pattern: "type: histogram"}
+
+  - it: "the tables carry their order key and their ttl"
+    values: [../../examples/plexo-tie.yaml]
+    documentSelector: {path: metadata.name, value: watcher-plexo}
+    asserts:
+      - matchRegex: {path: 'data["tables.yaml"]', pattern: "ORDER BY \\(`severity`, `time`\\)"}
+      - matchRegex: {path: 'data["tables.yaml"]', pattern: "CREATE TABLE IF NOT EXISTS plexo.watcher_notes"}
+      - matchRegex: {path: 'data["tables.yaml"]', pattern: "INTERVAL\\s+1 YEAR"}
+
+  - it: "both conservation rules compare the stream with the rows stored"
+    values: [../../examples/plexo-tie.yaml]
+    documentSelector: {path: metadata.name, value: watcher-plexo}
+    asserts:
+      - matchRegex: {path: 'data["conserve-logs.yaml"]', pattern: 'plexo_bus_stream_last_sequence\{stream="SHOW"\}'}
+      - matchRegex: {path: 'data["conserve-logs.yaml"]', pattern: 'plexo_logs_rows\{service="watcher",carry="alerts"\}'}
+      - matchRegex: {path: 'data["conserve-history.yaml"]', pattern: 'plexo_history_rows\{table="watcher_alerts"\}'}
+
+  - it: "a carry of a part of the stream is conserved by its consumer"
+    values: [../../examples/plexo-tie.yaml]
+    set: {plexo.carry.alerts.subject: show.alerts.>}
+    documentSelector: {path: metadata.name, value: watcher-plexo}
+    asserts:
+      - matchRegex: {path: 'data["conserve-logs.yaml"]', pattern: 'plexo_bus_consumer_delivered\{stream="SHOW",consumer="watcher-alerts"\}'}
+
+  - it: "each store and the conservation can be off for one carry"
+    values: [../../examples/plexo-tie.yaml]
+    set:
+      plexo.carry.alerts.history.enabled: false
+      plexo.carry.alerts.conserve.enabled: false
+    documentSelector: {path: metadata.name, value: watcher-plexo}
+    asserts:
+      - notExists: {path: 'data["history.yaml"]'}
+      - notExists: {path: 'data["conserve-logs.yaml"]'}
+      - exists: {path: 'data["logs.yaml"]'}
+
+  - it: "rules and scrape jobs travel with the consumer"
+    values: [../../examples/plexo-tie.yaml]
+    documentSelector: {path: metadata.name, value: watcher-plexo}
+    asserts:
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: ShowAlertsArrive"}
+      - matchRegex: {path: 'data["scrape.yaml"]', pattern: "127.0.0.1:9101"}
+
+  - it: "native: each role is a container of one pod with the bus in its environment"
+    values: [../../examples/plexo-tie.yaml]
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - lengthEqual: {path: spec.template.spec.containers, count: 2}
+      - equal: {path: "spec.template.spec.containers[1].name", value: collect}
+      - equal: {path: "spec.template.spec.containers[1].command[0]", value: /nix/store/00000000000000000000000000000000-watcher-1.0.0/bin/collect}
+      - contains: {path: "spec.template.spec.containers[1].env", content: {name: NATS_URL, value: "nats://127.0.0.1:4222"}}
+      - contains: {path: "spec.template.spec.containers[1].env", content: {name: PLEXO_SUBJECT_ROOT, value: show}}
+      - contains: {path: spec.template.spec.volumes, content: {name: state, hostPath: {path: /var/lib/plexo/watcher, type: DirectoryOrCreate}}}
+
+  - it: "oci: the same roles are containers of an image, and the stack is named once"
+    values: [../../examples/plexo-tie.yaml]
+    set:
+      global.plexo: {runtime: oci, release: px}
+      plexo.program.image: {repository: ghcr.io/example/watcher, tag: "1.0.0"}
+      plexo.program.state.size: 1Gi
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - equal: {path: "spec.template.spec.containers[0].image", value: "ghcr.io/example/watcher:1.0.0"}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: NATS_URL, value: "nats://px-bus.nerves.svc:4222"}}
+      - equal: {path: "spec.volumeClaimTemplates[0].spec.resources.requests.storage", value: 1Gi}
+
+  - it: "oci: a login of the bus comes from a Secret by reference"
+    values: [../../examples/plexo-tie.yaml]
+    set:
+      global.plexo: {runtime: oci, release: px, bus: {auth: {secretName: bus-login}}}
+      plexo.program.image: {repository: ghcr.io/example/watcher, tag: "1.0.0"}
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: NATS_PASSWORD, valueFrom: {secretKeyRef: {name: bus-login, key: password}}}}
+
+  - it: "a role that is off is not rendered"
+    values: [../../examples/plexo-tie.yaml]
+    set: {plexo.roles.answer.enabled: false}
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - lengthEqual: {path: spec.template.spec.containers, count: 1}
+
+  - it: "the smallest tie is a contract and nothing else"
+    values: [../../examples/plexo-tie-smallest.yaml]
+    asserts:
+      - hasDocuments: {count: 1}
+      - matchRegex: {path: 'data["bus.json"]', pattern: 'hello'}
+      - exists: {path: 'data["logs.yaml"]'}
+      - exists: {path: 'data["history.yaml"]'}
+
+  - it: "off renders nothing"
+    values: [../../examples/plexo-tie.yaml]
+    set: {plexo.enabled: false}
+    asserts:
+      - hasDocuments: {count: 0}
+
+  - it: "an identity as a label is refused"
+    values: [../../examples/plexo-tie.yaml]
+    set: {plexo.carry.alerts.metrics.show_alerts_total.labels.event: event_id}
+    asserts:
+      - failedTemplate: {errorPattern: "an identity"}
+
+  - it: "a gauge without a field is refused"
+    values: [../../examples/plexo-tie.yaml]
+    set: {plexo.carry.alerts.metrics.show_last: {type: gauge}}
+    asserts:
+      - failedTemplate: {errorPattern: "a gauge needs field"}
+
+  - it: "an order key that is no column is refused"
+    values: [../../examples/plexo-tie.yaml]
+    set: {plexo.carry.alerts.history.orderBy: [nothing]}
+    asserts:
+      - failedTemplate: {errorPattern: "orderBy names"}
+
+  - it: "a program without an address of the bus is refused"
+    values: [../../examples/plexo-tie-smallest.yaml]
+    set:
+      plexo.program.image: {repository: ghcr.io/example/hello, tag: "1.0.0"}
+      plexo.roles.hello: {}
+    asserts:
+      - failedTemplate: {errorPattern: "the address of the bus is not known"}
+
+  - it: "a carry without a subject is refused"
+    set: {plexo.service: hello, plexo.carry.events: {stream: HELLO}}
+    asserts:
+      - failedTemplate: {errorPattern: "needs subject"}

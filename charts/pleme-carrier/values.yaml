@@ -1,0 +1,57 @@
+# -- Container image, read when the runtime is oci.
+image:
+  repository: timberio/vector
+  tag: "0.59.0-distroless-libc"
+  pullPolicy: IfNotPresent
+
+# -- Nix store path of the Vector closure, read when the runtime is native.
+closure: ""
+
+# -- The init step that declares each tied chart's streams before Vector starts (runtime oci).
+declare:
+  image:
+    repository: natsio/nats-box
+    tag: "0.14.5"
+  # -- Seconds to wait for the bus.
+  waitSeconds: 120
+
+# -- What the carrier measures to compare the bus with the stores.
+probes:
+  bus: true
+  rows: true
+  interval: 30
+
+# -- Expose Vector's own metrics.
+internalMetrics: true
+
+# -- Seconds after which a metric no event touches is forgotten.
+metricsIdle: 604800
+
+# -- State volume of the oci runtime. An empty size keeps state in an emptyDir. The native runtime keeps it under global.plexo.stateRoot.
+state:
+  size: "5Gi"
+  storageClassName: ""
+  existingClaim: ""
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+
+# -- Extra command-line arguments.
+extraArgs: []
+# -- Extra environment: NAME: value, or NAME: {valueFrom: ...}.
+env: {}
+
+annotations: {}
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+imagePullSecrets: []
+# -- Pod security context of the oci runtime. Empty takes a non-root default.
+podSecurityContext: {}
+# -- Container security context of the oci runtime. Empty drops every capability and mounts the root read-only.
+securityContext: {}
+
+# -- Shared settings. global.plexo holds the plan: runtime, host, stateRoot, tools and each part's port.
+global: {}

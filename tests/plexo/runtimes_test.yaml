@@ -1,0 +1,300 @@
+suite: plexo — one release in both runtimes, each part on or off
+release:
+  name: px
+  namespace: nerves
+tests:
+
+  - it: "oci: bus is a hardened container image behind a Service"
+    template: charts/bus/templates/statefulset.yaml
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - equal: {path: metadata.name, value: px-bus}
+
+  - it: "oci: carrier is a hardened container image behind a Service"
+    template: charts/carrier/templates/program.yaml
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - equal: {path: metadata.name, value: px-carrier}
+      - equal: {path: "spec.template.spec.containers[0].image", value: "timberio/vector:0.59.0-distroless-libc"}
+      - equal: {path: "spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem", value: true}
+      - equal: {path: "spec.template.spec.securityContext.runAsNonRoot", value: true}
+      - notExists: {path: "spec.template.spec.containers[0].command"}
+      - equal: {path: "spec.volumeClaimTemplates[0].metadata.name", value: state}
+
+  - it: "oci: logs is a hardened container image behind a Service"
+    template: charts/logs/templates/program.yaml
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - equal: {path: metadata.name, value: px-logs}
+      - equal: {path: "spec.template.spec.containers[0].image", value: "victoriametrics/victoria-logs:v1.54.0"}
+      - equal: {path: "spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem", value: true}
+      - equal: {path: "spec.template.spec.securityContext.runAsNonRoot", value: true}
+      - notExists: {path: "spec.template.spec.containers[0].command"}
+      - equal: {path: "spec.volumeClaimTemplates[0].metadata.name", value: state}
+
+  - it: "oci: metrics is a hardened container image behind a Service"
+    template: charts/metrics/templates/program.yaml
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - equal: {path: metadata.name, value: px-metrics}
+      - equal: {path: "spec.template.spec.containers[0].image", value: "victoriametrics/victoria-metrics:v1.158.0"}
+      - equal: {path: "spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem", value: true}
+      - equal: {path: "spec.template.spec.securityContext.runAsNonRoot", value: true}
+      - notExists: {path: "spec.template.spec.containers[0].command"}
+      - equal: {path: "spec.volumeClaimTemplates[0].metadata.name", value: state}
+
+  - it: "oci: history is a hardened container image behind a Service"
+    template: charts/history/templates/program.yaml
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - equal: {path: metadata.name, value: px-history}
+      - equal: {path: "spec.template.spec.containers[0].image", value: "ghcr.io/pleme-io/hardened-clickhouse:1.0.53"}
+      - equal: {path: "spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem", value: true}
+      - equal: {path: "spec.template.spec.securityContext.runAsNonRoot", value: true}
+      - equal: {path: "spec.template.spec.containers[0].command[0]", value: clickhouse}
+      - equal: {path: "spec.volumeClaimTemplates[0].metadata.name", value: state}
+
+  - it: "oci: rules is a hardened container image behind a Service"
+    template: charts/rules/templates/program.yaml
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - equal: {path: metadata.name, value: px-rules}
+      - equal: {path: "spec.template.spec.containers[0].image", value: "victoriametrics/vmalert:v1.158.0"}
+      - notExists: {path: spec.volumeClaimTemplates}
+
+  - it: "native: bus runs its closure as a host process on loopback"
+    values: [../../examples/plexo.yaml]
+    template: charts/bus/templates/statefulset.yaml
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - matchRegex: {path: "spec.template.spec.containers[0].image", pattern: "^nix:/nix/store/0{32}-nats-server-2.14.4"}
+      - equal: {path: "spec.template.spec.containers[0].command[0]", value: "/nix/store/00000000000000000000000000000000-nats-server-2.14.4/bin/nats-server"}
+      - equal: {path: "spec.template.spec.automountServiceAccountToken", value: false}
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: state
+            hostPath: {path: /var/lib/plexo/px-bus, type: DirectoryOrCreate}
+      - notExists: {path: spec.volumeClaimTemplates}
+      - notMatchRegex: {path: "spec.template.spec.containers[0].image", pattern: "latest"}
+
+  - it: "native: carrier runs its closure as a host process on loopback"
+    values: [../../examples/plexo.yaml]
+    template: charts/carrier/templates/program.yaml
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - equal: {path: "spec.template.spec.containers[0].image", value: "nix:/nix/store/00000000000000000000000000000000-vector-0.59.0"}
+      - equal: {path: "spec.template.spec.containers[0].command[0]", value: "/nix/store/00000000000000000000000000000000-vector-0.59.0/bin/vector"}
+      - equal: {path: "spec.template.spec.automountServiceAccountToken", value: false}
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: state
+            hostPath: {path: /var/lib/plexo/px-carrier, type: DirectoryOrCreate}
+      - notExists: {path: spec.volumeClaimTemplates}
+      - notMatchRegex: {path: "spec.template.spec.containers[0].image", pattern: "latest"}
+      - equal: {path: "spec.template.spec.containers[0].ports[0].containerPort", value: 9598}
+      - equal: {path: "spec.template.spec.containers[0].readinessProbe.httpGet.host", value: 127.0.0.1}
+
+  - it: "native: logs runs its closure as a host process on loopback"
+    values: [../../examples/plexo.yaml]
+    template: charts/logs/templates/program.yaml
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - equal: {path: "spec.template.spec.containers[0].image", value: "nix:/nix/store/00000000000000000000000000000000-VictoriaLogs-1.54.0"}
+      - equal: {path: "spec.template.spec.containers[0].command[0]", value: "/nix/store/00000000000000000000000000000000-VictoriaLogs-1.54.0/bin/victoria-logs"}
+      - equal: {path: "spec.template.spec.automountServiceAccountToken", value: false}
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: state
+            hostPath: {path: /var/lib/plexo/px-logs, type: DirectoryOrCreate}
+      - notExists: {path: spec.volumeClaimTemplates}
+      - notMatchRegex: {path: "spec.template.spec.containers[0].image", pattern: "latest"}
+      - equal: {path: "spec.template.spec.containers[0].ports[0].containerPort", value: 9428}
+      - equal: {path: "spec.template.spec.containers[0].readinessProbe.httpGet.host", value: 127.0.0.1}
+
+  - it: "native: metrics runs its closure as a host process on loopback"
+    values: [../../examples/plexo.yaml]
+    template: charts/metrics/templates/program.yaml
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - equal: {path: "spec.template.spec.containers[0].image", value: "nix:/nix/store/00000000000000000000000000000000-VictoriaMetrics-1.158.0"}
+      - equal: {path: "spec.template.spec.containers[0].command[0]", value: "/nix/store/00000000000000000000000000000000-VictoriaMetrics-1.158.0/bin/victoria-metrics"}
+      - equal: {path: "spec.template.spec.automountServiceAccountToken", value: false}
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: state
+            hostPath: {path: /var/lib/plexo/px-metrics, type: DirectoryOrCreate}
+      - notExists: {path: spec.volumeClaimTemplates}
+      - notMatchRegex: {path: "spec.template.spec.containers[0].image", pattern: "latest"}
+      - equal: {path: "spec.template.spec.containers[0].ports[0].containerPort", value: 8428}
+      - equal: {path: "spec.template.spec.containers[0].readinessProbe.httpGet.host", value: 127.0.0.1}
+
+  - it: "native: history runs its closure as a host process on loopback"
+    values: [../../examples/plexo.yaml]
+    template: charts/history/templates/program.yaml
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - equal: {path: "spec.template.spec.containers[0].image", value: "nix:/nix/store/00000000000000000000000000000000-clickhouse-25.10.3.100-stable"}
+      - equal: {path: "spec.template.spec.containers[0].command[0]", value: "/nix/store/00000000000000000000000000000000-clickhouse-25.10.3.100-stable/bin/clickhouse"}
+      - equal: {path: "spec.template.spec.automountServiceAccountToken", value: false}
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: state
+            hostPath: {path: /var/lib/plexo/px-history, type: DirectoryOrCreate}
+      - notExists: {path: spec.volumeClaimTemplates}
+      - notMatchRegex: {path: "spec.template.spec.containers[0].image", pattern: "latest"}
+      - equal: {path: "spec.template.spec.containers[0].ports[0].containerPort", value: 8123}
+      - equal: {path: "spec.template.spec.containers[0].readinessProbe.httpGet.host", value: 127.0.0.1}
+
+  - it: "native: rules runs its closure as a host process on loopback"
+    values: [../../examples/plexo.yaml]
+    template: charts/rules/templates/program.yaml
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - equal: {path: "spec.template.spec.containers[0].image", value: "nix:/nix/store/00000000000000000000000000000000-VictoriaMetrics-1.158.0"}
+      - equal: {path: "spec.template.spec.containers[0].command[0]", value: "/nix/store/00000000000000000000000000000000-VictoriaMetrics-1.158.0/bin/vmalert"}
+      - equal: {path: "spec.template.spec.automountServiceAccountToken", value: false}
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: state
+            hostPath: {path: /var/lib/plexo/px-rules, type: DirectoryOrCreate}
+      - notExists: {path: spec.volumeClaimTemplates}
+      - notMatchRegex: {path: "spec.template.spec.containers[0].image", pattern: "latest"}
+      - equal: {path: "spec.template.spec.containers[0].ports[0].containerPort", value: 8880}
+      - equal: {path: "spec.template.spec.containers[0].readinessProbe.httpGet.host", value: 127.0.0.1}
+
+  - it: "bus off: nothing of it is rendered in either runtime"
+    set: {global.plexo.bus.enabled: false}
+    asserts:
+      - containsDocument: {kind: StatefulSet, apiVersion: apps/v1, name: px-bus, any: true}
+        not: true
+      - containsDocument: {kind: Service, apiVersion: v1, name: px-bus, any: true}
+        not: true
+
+  - it: "carrier off: nothing of it is rendered in either runtime"
+    set: {global.plexo.carrier.enabled: false}
+    asserts:
+      - containsDocument: {kind: StatefulSet, apiVersion: apps/v1, name: px-carrier, any: true}
+        not: true
+      - containsDocument: {kind: Service, apiVersion: v1, name: px-carrier, any: true}
+        not: true
+
+  - it: "logs off: nothing of it is rendered in either runtime"
+    set: {global.plexo.logs.enabled: false}
+    asserts:
+      - containsDocument: {kind: StatefulSet, apiVersion: apps/v1, name: px-logs, any: true}
+        not: true
+      - containsDocument: {kind: Service, apiVersion: v1, name: px-logs, any: true}
+        not: true
+
+  - it: "metrics off: nothing of it is rendered in either runtime"
+    set: {global.plexo.metrics.enabled: false}
+    asserts:
+      - containsDocument: {kind: StatefulSet, apiVersion: apps/v1, name: px-metrics, any: true}
+        not: true
+      - containsDocument: {kind: Service, apiVersion: v1, name: px-metrics, any: true}
+        not: true
+
+  - it: "history off: nothing of it is rendered in either runtime"
+    set: {global.plexo.history.enabled: false}
+    asserts:
+      - containsDocument: {kind: StatefulSet, apiVersion: apps/v1, name: px-history, any: true}
+        not: true
+      - containsDocument: {kind: Service, apiVersion: v1, name: px-history, any: true}
+        not: true
+
+  - it: "rules off: nothing of it is rendered in either runtime"
+    set: {global.plexo.rules.enabled: false}
+    asserts:
+      - containsDocument: {kind: StatefulSet, apiVersion: apps/v1, name: px-rules, any: true}
+        not: true
+      - containsDocument: {kind: Service, apiVersion: v1, name: px-rules, any: true}
+        not: true
+
+  - it: "native: no Service is rendered, the ports are host ports"
+    values: [../../examples/plexo.yaml]
+    template: charts/logs/templates/program.yaml
+    asserts:
+      - hasDocuments: {count: 1}
+      - contains: {path: "spec.template.spec.containers[0].args", content: "-httpListenAddr=127.0.0.1:9428"}
+
+  - it: "native without a closure is refused by name"
+    values: [../../examples/plexo.yaml]
+    set: {logs.closure: ""}
+    template: charts/logs/templates/program.yaml
+    asserts:
+      - failedTemplate: {errorPattern: "px-logs runs native, so it needs closure"}
+
+  - it: "native without a state root is refused by name"
+    values: [../../examples/plexo.yaml]
+    set: {global.plexo.stateRoot: ""}
+    asserts:
+      - failedTemplate: {errorPattern: "it needs stateRoot"}
+
+  - it: "a port moves the part and everyone who dials it"
+    values: [../../examples/plexo.yaml]
+    set: {global.plexo.logs.port: 14403}
+    template: charts/carrier/templates/program.yaml
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains:
+          path: "spec.template.spec.containers[0].env"
+          content: {name: PLEXO_LOGS_URL, value: "http://127.0.0.1:14403"}
+
+  - it: "a part that runs elsewhere is dialled at its url"
+    set:
+      global.plexo.bus: {enabled: false, url: "nats://bus.example:4222", monitorUrl: "http://bus.example:8222"}
+    template: charts/carrier/templates/program.yaml
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains:
+          path: "spec.template.spec.containers[0].env"
+          content: {name: PLEXO_BUS_URL, value: "nats://bus.example:4222"}
+
+  - it: "the logs off: the carrier does not load the log sinks of a tie"
+    set: {global.plexo.logs.enabled: false, global.plexo.ties: {watcher: {}}}
+    template: charts/carrier/templates/program.yaml
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - notContains:
+          path: "spec.template.spec.volumes[1].projected.sources"
+          content: {configMap: {name: watcher-plexo, optional: true, items: [{key: logs.yaml, path: watcher.logs.yaml}]}}
+      - contains:
+          path: "spec.template.spec.volumes[1].projected.sources"
+          content: {configMap: {name: watcher-plexo, optional: true, items: [{key: history.yaml, path: watcher.history.yaml}]}}
+
+  - it: "a tie that is off is not loaded"
+    set: {global.plexo.ties: {watcher: {enabled: false}}}
+    template: charts/carrier/templates/program.yaml
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - notContains:
+          path: "spec.template.spec.volumes[1].projected.sources"
+          content: {configMap: {name: watcher-plexo, optional: true, items: [{key: carry.yaml, path: watcher.carry.yaml}]}}
+
+  - it: "own objects are rendered as they are written"
+    set:
+      objects: {note: {apiVersion: v1, kind: ConfigMap, metadata: {name: note}, data: {a: b}}}
+    template: templates/plexo.yaml
+    documentSelector: {path: metadata.name, value: note}
+    asserts:
+      - equal: {path: data.a, value: b}
+
+  - it: "a program of your own runs in the same release"
+    values: [../../examples/plexo.yaml]
+    set:
+      global.plexo.roles.enabled: true
+      roles.plexo.program.closure: /nix/store/00000000000000000000000000000000-watcher-1.0.0
+      roles.plexo.roles: {collect: {args: [collect]}, answer: {args: [answer]}}
+    template: charts/roles/templates/plexo.yaml
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - lengthEqual: {path: spec.template.spec.containers, count: 2}
+      - contains:
+          path: "spec.template.spec.containers[0].env"
+          content: {name: NATS_URL, value: "nats://127.0.0.1:4222"}

@@ -1,0 +1,34 @@
+{{- $plan := include "pleme-lib.plexo.plan" . | fromJson }}
+{{- $parts := $plan.parts }}
+{{- $part := $parts.carrier }}
+{{- $native := eq $plan.runtime "native" }}
+{{- $paths := include "pleme-lib.plexo.paths" (dict "context" . "name" $part.name) | fromJson }}
+{{- $keys := list "bus.json" "carry.yaml" }}
+{{- if $parts.logs.enabled }}{{- $keys = append $keys "logs.yaml" }}{{- end }}
+{{- if $parts.history.enabled }}{{- $keys = append $keys "history.yaml" }}{{- end }}
+{{- $env := deepCopy .Values.env }}
+{{- $prepareEnv := list }}
+{{- if $parts.bus.auth.secretName }}
+{{- $prepareEnv = include "pleme-lib.plexo.auth.env" (dict "auth" $parts.bus.auth "user" "NATS_USER" "password" "NATS_PASSWORD") | fromJsonArray }}
+{{- $_ := set $env "PLEXO_BUS_USER" (dict "valueFrom" (dict "secretKeyRef" (dict "name" $parts.bus.auth.secretName "key" ($parts.bus.auth.userKey | default "user")))) }}
+{{- $_ := set $env "PLEXO_BUS_PASSWORD" (dict "valueFrom" (dict "secretKeyRef" (dict "name" $parts.bus.auth.secretName "key" ($parts.bus.auth.passwordKey | default "password")))) }}
+{{- else }}
+{{- $_ := set $env "PLEXO_BUS_USER" "" }}
+{{- $_ := set $env "PLEXO_BUS_PASSWORD" "" }}
+{{- end }}
+{{- $_ := set $env "PLEXO_BUS_URL" $parts.bus.url }}
+{{- $prepareEnv = concat $prepareEnv (list (dict "name" "NATS_URL" "value" $parts.bus.url) (dict "name" "SERVER_WAIT_SECONDS" "value" (toString .Values.declare.waitSeconds))) }}
+{{- $_ := set $env "PLEXO_LOGS_URL" $parts.logs.url }}
+{{- $_ := set $env "PLEXO_HISTORY_URL" $parts.history.url }}
+{{- $_ := set $env "PLEXO_HISTORY_USER" "default" }}
+{{- if $parts.history.auth.secretName }}
+{{- $_ := set $env "PLEXO_HISTORY_PASSWORD" (dict "valueFrom" (dict "secretKeyRef" (dict "name" $parts.history.auth.secretName "key" ($parts.history.auth.passwordKey | default "password")))) }}
+{{- else }}
+{{- $_ := set $env "PLEXO_HISTORY_PASSWORD" "" }}
+{{- end }}
+{{- $_ := set $env "VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION" "true" }}
+{{- $role := dict "program" "vector" "args" (concat (list "--config" (printf "%s/*.yaml" $paths.files)) .Values.extraArgs) "ports" (dict "metrics" $part.port) "probes" (include "pleme-lib.plexo.probe" (dict "context" . "path" "/metrics" "port" (int $part.port)) | fromJson) }}
+{{- $files := dict "items" (dict "carrier.yaml" (include "pleme-carrier.config" (dict "context" . "plan" $plan "state" $paths.state))) "ties" (include "pleme-lib.plexo.tieFiles" (dict "context" . "keys" $keys) | fromJsonArray) "prepare" (include "pleme-lib.plexo.declare.script" (dict "native" $native)) "prepareImage" (printf "%s:%s" .Values.declare.image.repository .Values.declare.image.tag) "prepareEnv" $prepareEnv }}
+{{- $program := dict "annotations" .Values.annotations "podAnnotations" .Values.podAnnotations "nodeSelector" .Values.nodeSelector "tolerations" .Values.tolerations "imagePullSecrets" .Values.imagePullSecrets "podSecurityContext" .Values.podSecurityContext "securityContext" .Values.securityContext "image" .Values.image "closure" .Values.closure "state" .Values.state "resources" .Values.resources "env" .Values.env "files" $files "roles" (dict "carrier" $role) }}
+{{- $_ := set $program "env" $env }}
+{{ include "pleme-lib.plexo.program" (dict "context" . "name" $part.name "part" "carrier" "program" $program) }}

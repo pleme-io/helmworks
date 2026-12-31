@@ -1,0 +1,24 @@
+apiVersion: v2
+name: pleme-escuta-tap
+description: Escuta taps that turn database changes into bus events under escuta.>, for the oci and engenho-native runtimes, with the stream they publish to and what is carried to the stores.
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+dependencies:
+  - name: pleme-lib
+    version: ">=0.73.0"
+    repository: "file://../pleme-lib"
+keywords:
+  - escuta
+  - cdc
+  - tap
+  - nats
+  - plexo
+home: https://github.com/pleme-io/helmworks
+sources:
+  - https://github.com/pleme-io/helmworks
+maintainers:
+  - name: pleme-io
+    email: team@pleme.io
+annotations:
+  org.opencontainers.image.source: https://github.com/pleme-io/helmworks

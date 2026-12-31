@@ -1,0 +1,55 @@
+suite: pleme-carrier — Vector takes the declared subjects to the stores
+templates: [templates/program.yaml]
+release: {name: px, namespace: nerves}
+set:
+  global.plexo: {runtime: oci, ties: {watcher: {}}}
+tests:
+  - it: "the streams are declared before Vector starts"
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - equal: {path: "spec.template.spec.initContainers[0].image", value: "natsio/nats-box:0.14.5"}
+      - matchRegex: {path: "spec.template.spec.initContainers[0].args[0]", pattern: "could not be declared, so its events are not carried"}
+      - contains: {path: "spec.template.spec.initContainers[0].env", content: {name: NATS_URL, value: "nats://px-bus.nerves.svc:4222"}}
+
+  - it: "the probes read the bus and count the rows"
+    documentSelector: {path: metadata.name, value: px-carrier-files}
+    asserts:
+      - matchRegex: {path: 'data["carrier.yaml"]', pattern: "px-bus.nerves.svc:8222/jsz"}
+      - matchRegex: {path: 'data["carrier.yaml"]', pattern: "stats_query"}
+      - matchRegex: {path: 'data["carrier.yaml"]', pattern: "prometheus_exporter"}
+
+  - it: "the row counts can be off"
+    set: {probes.rows: false}
+    documentSelector: {path: metadata.name, value: px-carrier-files}
+    asserts:
+      - notMatchRegex: {path: 'data["carrier.yaml"]', pattern: "stats_query"}
+      - matchRegex: {path: 'data["carrier.yaml"]', pattern: "/jsz"}
+
+  - it: "the bus readings can be off"
+    set: {probes.bus: false}
+    documentSelector: {path: metadata.name, value: px-carrier-files}
+    asserts:
+      - notMatchRegex: {path: 'data["carrier.yaml"]', pattern: "/jsz"}
+
+  - it: "native: tools are called by their store path, never through PATH"
+    set:
+      global.plexo: {runtime: native, stateRoot: /var/lib/plexo, tools: /nix/store/00000000000000000000000000000000-plexo-tools}
+      closure: /nix/store/00000000000000000000000000000000-vector-0.59.0
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - equal: {path: "spec.template.spec.initContainers[0].command[0]", value: /nix/store/00000000000000000000000000000000-plexo-tools/bin/bash}
+      - matchRegex: {path: "spec.template.spec.initContainers[0].args[0]", pattern: 'nats\(\) \{ "\$PLEXO_TOOLS/bin/nats"'}
+      - contains:
+          path: "spec.template.spec.initContainers[0].env"
+          content: {name: PLEXO_PATH_1, value: px-self.bus.json}
+
+  - it: "a login of the bus is a reference to a Secret"
+    set: {global.plexo.bus: {auth: {secretName: bus-login}}}
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains:
+          path: "spec.template.spec.containers[0].env"
+          content: {name: PLEXO_BUS_PASSWORD, valueFrom: {secretKeyRef: {name: bus-login, key: password}}}
+      - contains:
+          path: "spec.template.spec.containers[0].env"
+          content: {name: PLEXO_BUS_URL, value: "nats://px-bus.nerves.svc:4222"}

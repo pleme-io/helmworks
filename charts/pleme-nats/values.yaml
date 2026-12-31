@@ -30,9 +30,17 @@ enabled: true
 
 runtime: oci
 
+# -- Nix store path of the nats-server closure, read when the runtime is native.
+closure: ""
+
 native:
+  # -- file | flags | written. written: an init container writes nats.conf under stateDir.
   config: file
   volumeRoot: ""
+  # -- Host directory of the written mode: files/ holds nats.conf.
+  stateDir: ""
+  # -- Nix store path with bash and coreutils, for the init container of the written mode.
+  tools: ""
 
 # ─── Image ──────────────────────────────────────────────────────────
 image:

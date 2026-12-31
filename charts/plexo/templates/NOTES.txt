@@ -1,0 +1,10 @@
+{{- $plan := include "pleme-lib.plexo.plan" . | fromJson }}
+{{ .Release.Name }} is a plexo ({{ $plan.runtime }}).
+{{ range $part := list "bus" "logs" "metrics" "history" "rules" "carrier" }}
+{{- $p := index $plan.parts $part }}
+{{- if $p.enabled }}
+  {{ printf "%-8s" $part }} {{ $p.url }}
+{{- end }}
+{{- end }}
+
+Tie a chart in: give it a plexo: key, then list its service under global.plexo.ties.

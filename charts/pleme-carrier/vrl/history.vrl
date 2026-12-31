@@ -1,0 +1,11 @@
+rows = array(.none) ?? []
+rows = push(rows, {"name": "plexo_probe_timestamp", "value": to_unix_timestamp(now()), "tags": {"probe": "history"}})
+found = array(.data) ?? []
+for_each(found) -> |_i, row| {
+  table = to_string(row.table) ?? ""
+  rows = push(rows, {"name": "plexo_history_rows", "value": row.rows, "tags": {"table": table}})
+  rows = push(rows, {"name": "plexo_history_bytes", "value": row.bytes, "tags": {"table": table}})
+}
+. = map_values(rows) -> |row| {
+  {"name": row.name, "kind": "absolute", "gauge": {"value": to_float(row.value) ?? 0.0}, "tags": row.tags}
+}

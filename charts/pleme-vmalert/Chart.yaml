@@ -1,0 +1,23 @@
+apiVersion: v2
+name: pleme-vmalert
+description: One vmalert for the oci and engenho-native runtimes. It reads rule groups from values and from every tied chart, and leaves out a file it cannot read.
+type: application
+version: 0.1.0
+appVersion: "1.158.0"
+dependencies:
+  - name: pleme-lib
+    version: ">=0.73.0"
+    repository: "file://../pleme-lib"
+keywords:
+  - vmalert
+  - alerts
+  - rules
+  - plexo
+home: https://github.com/pleme-io/helmworks
+sources:
+  - https://github.com/pleme-io/helmworks
+maintainers:
+  - name: pleme-io
+    email: team@pleme.io
+annotations:
+  org.opencontainers.image.source: https://github.com/pleme-io/helmworks

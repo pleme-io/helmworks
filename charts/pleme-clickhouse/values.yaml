@@ -1,0 +1,55 @@
+# -- Container image, read when the runtime is oci.
+image:
+  repository: ghcr.io/pleme-io/hardened-clickhouse
+  tag: "1.0.53"
+  pullPolicy: IfNotPresent
+
+# -- Nix store path of the ClickHouse closure, read when the runtime is native.
+closure: ""
+
+# -- Size the data should stay under. The server has no hard cap; age is bounded by each table's ttl, and the plexo watch rules warn near this size.
+maxDisk: 50G
+# -- Free space the default disk keeps.
+minFreeDisk: 1G
+# -- Memory the server may take.
+maxMemory: 1G
+# -- Memory of the mark cache.
+markCache: 64M
+# -- Threads one query may take.
+maxThreads: 4
+# -- Networks the default user is reached from. Empty means loopback when native, every address when oci.
+networks: []
+
+# -- Extra tables: name: {columns: {name: {type}}, orderBy, timeColumn, ttl, enabled}.
+tables: {}
+# -- Extra server settings, merged over the generated ones.
+settings: {}
+
+# -- State volume of the oci runtime. An empty size keeps state in an emptyDir. The native runtime keeps it under global.plexo.stateRoot.
+state:
+  size: "50Gi"
+  storageClassName: ""
+  existingClaim: ""
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+
+# -- Extra command-line arguments.
+extraArgs: []
+# -- Extra environment: NAME: value, or NAME: {valueFrom: ...}.
+env: {}
+
+annotations: {}
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+imagePullSecrets: []
+# -- Pod security context of the oci runtime. Empty takes a non-root default.
+podSecurityContext: {}
+# -- Container security context of the oci runtime. Empty drops every capability and mounts the root read-only.
+securityContext: {}
+
+# -- Shared settings. global.plexo holds the plan: runtime, host, stateRoot, tools and each part's port.
+global: {}

@@ -657,7 +657,17 @@
               "$ref": "#/definitions/NativeConfig"
             }
           ],
-          "description": "file: nats-server -c reads the chart's nats.conf from the ConfigMap where engenho materializes it (every server value applies). flags: the server runs on flags alone and the file store, memory store, payload, pending and connection limits are not applied."
+          "description": "file: nats-server -c reads the chart's nats.conf from the ConfigMap where engenho materializes it (every server value applies). written: an init container writes nats.conf under stateDir, so every server value applies on a node whose ConfigMap path is not known at render time. flags: the server runs on flags alone and the file store, memory store, payload, pending and connection limits are not applied."
+        },
+        "stateDir": {
+          "default": "",
+          "description": "Host directory of the written mode: nats.conf is written to <stateDir>/files.",
+          "type": "string"
+        },
+        "tools": {
+          "default": "",
+          "description": "Nix store path with bash and coreutils, for the init container of the written mode.",
+          "type": "string"
         },
         "volumeRoot": {
           "description": "The node's engenho volume area, <engenho dataDir>/volumes. engenho writes a ConfigMap volume to <volumeRoot>/<namespace>_<pod>/<volume>, and a native process reads it at that path.",
@@ -673,7 +683,8 @@
     "NativeConfig": {
       "enum": [
         "file",
-        "flags"
+        "flags",
+        "written"
       ],
       "type": "string"
     },
@@ -1258,6 +1269,12 @@
       "additionalProperties": true,
       "default": {},
       "type": "object"
+    },
+    "closure": {
+      "default": "",
+      "description": "Nix store path of the nats-server closure, read when the runtime is native.",
+      "pattern": "^$|^(nix:)?/nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+$",
+      "type": "string"
     },
     "cluster": {
       "$ref": "#/definitions/Cluster"

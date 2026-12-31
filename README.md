@@ -49,6 +49,9 @@ admission. Drift is structurally impossible.
 | `pleme-migration` | Shinka DatabaseMigration CRD |
 | `pleme-operator` / `pleme-bootstrap` / `pleme-namespace` | K8s operators / cluster bootstrap / namespace provisioning |
 | `pleme-gpu-workload` / `pleme-wasm` | Specialized runtimes |
+| `plexo` | Reactive event stack in one release: NATS JetStream, Vector, VictoriaLogs, VictoriaMetrics, ClickHouse, vmalert, escuta taps ([doc](docs/PLEXO.md)) |
+| `pleme-carrier` / `pleme-victoria-logs` / `pleme-victoria-metrics` / `pleme-clickhouse` / `pleme-vmalert` / `pleme-escuta-tap` | The parts of `plexo`, each usable alone, each as an image or a nix closure |
+| `pleme-roles` | A reactive program from values: one pod, N roles, tied into `plexo` |
 | `pleme-arc-controller` | GitHub Actions Runner Controller — cluster install + GitHub App ExternalSecret |
 | `pleme-arc-runner-pool` | GitHub Actions runner pool — IRSA SA + namespace RBAC + dedicated Karpenter NodePool + AutoscalingRunnerSet |
 
@@ -139,6 +142,7 @@ helm unittest tests/_fixtures/pleme-lib-bare -f 'compliance_lib_validators_test.
 | [`docs/AIRGAP-RESEARCH.md`](docs/AIRGAP-RESEARCH.md) | Research brief: NSA Hardening / DISA STIG / DoD IL / IronBank / Sigstore / SLSA / FIPS / OPA-Kyverno / Falco |
 | [`docs/USECASES-PRIMITIVES.md`](docs/USECASES-PRIMITIVES.md) | Pattern doc for the `usecases/` library |
 | [`docs/ADMISSION-POLICIES.md`](docs/ADMISSION-POLICIES.md) | Pattern doc for cluster-side admission emission |
+| [`docs/PLEXO.md`](docs/PLEXO.md) | The reactive event stack and how a chart ties in with values |
 | [`docs/OVERLAY-AUTHORING.md`](docs/OVERLAY-AUTHORING.md) | How to add a new compliance regime (recipe) |
 | [`usecases/README.md`](usecases/README.md) | Use-case primitive library index + extension recipe |
 | [`CLAUDE.md`](CLAUDE.md) | Canonical agent-facing context for working in this repo |

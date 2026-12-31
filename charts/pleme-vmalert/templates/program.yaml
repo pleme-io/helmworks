@@ -1,0 +1,36 @@
+{{- $plan := include "pleme-lib.plexo.plan" . | fromJson }}
+{{- $part := $plan.parts.rules }}
+{{- $metrics := $plan.parts.metrics.url }}
+{{- $paths := include "pleme-lib.plexo.paths" (dict "context" . "name" $part.name) | fromJson }}
+{{- $groups := list }}
+{{- range $group, $spec := .Values.groups }}
+{{- $groups = concat $groups (include "pleme-lib.plexo.ruleGroup" (dict "group" $group "spec" $spec) | fromJsonArray) }}
+{{- end }}
+{{- $keys := list "rules.yaml" }}
+{{- if .Values.conservation }}
+{{- if $plan.parts.logs.enabled }}{{- $keys = append $keys "conserve-logs.yaml" }}{{- end }}
+{{- if $plan.parts.history.enabled }}{{- $keys = append $keys "conserve-history.yaml" }}{{- end }}
+{{- end }}
+{{- $args := list
+  (printf "-datasource.url=%s" $metrics)
+  (printf "-remoteWrite.url=%s" $metrics)
+  (printf "-remoteRead.url=%s" $metrics)
+  (printf "-rule=%s/*.yaml" $paths.files)
+  (printf "-evaluationInterval=%s" .Values.interval)
+  (printf "-rule.evalDelay=%s" .Values.evalDelay)
+  (printf "-httpListenAddr=%s:%d" $plan.host (int $part.port))
+  (printf "-memory.allowedBytes=%s" (include "pleme-lib.plexo.quantity" .Values.maxMemory))
+}}
+{{- if .Values.notifier.urls }}
+{{- range $url := .Values.notifier.urls }}{{- $args = append $args (printf "-notifier.url=%s" $url) }}{{- end }}
+{{- else }}
+{{- $args = append $args "-notifier.blackhole" }}
+{{- end }}
+{{- $role := dict "program" "vmalert" "args" (concat $args .Values.extraArgs) "ports" (dict "http" $part.port) "probes" (include "pleme-lib.plexo.probe" (dict "context" . "path" "/health" "port" (int $part.port)) | fromJson) }}
+{{- $files := dict "items" (dict "own.rules.yaml" (ternary (toYaml (dict "groups" $groups)) "" (not (empty $groups)))) "ties" (include "pleme-lib.plexo.tieFiles" (dict "context" . "keys" $keys) | fromJsonArray) }}
+{{- if .Values.guard }}
+{{- $vmalert := ternary (printf "%s/bin/vmalert" (trimPrefix "nix:" (toString .Values.closure))) "/vmalert-prod" (eq $plan.runtime "native") }}
+{{- $_ := set $files "prepare" (include "pleme-lib.plexo.check.script" (dict "ready" (printf "%s -version" $vmalert) "glob" "\"$PLEXO_FILES\"/*.yaml" "command" (printf "%s -dryRun -rule=" $vmalert))) }}
+{{- end }}
+{{- $program := dict "annotations" .Values.annotations "podAnnotations" .Values.podAnnotations "nodeSelector" .Values.nodeSelector "tolerations" .Values.tolerations "imagePullSecrets" .Values.imagePullSecrets "podSecurityContext" .Values.podSecurityContext "securityContext" .Values.securityContext "image" .Values.image "closure" .Values.closure "state" .Values.state "resources" .Values.resources "env" .Values.env "files" $files "roles" (dict "rules" $role) }}
+{{ include "pleme-lib.plexo.program" (dict "context" . "name" $part.name "part" "rules" "program" $program) }}

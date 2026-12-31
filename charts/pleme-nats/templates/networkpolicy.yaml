@@ -1,4 +1,5 @@
 {{- if .Values.enabled }}
+{{- include "pleme-nats.plan" . }}
 {{- if .Values.networkPolicy.enabled }}
 {{/*
 Three NetworkPolicies for pleme-nats:

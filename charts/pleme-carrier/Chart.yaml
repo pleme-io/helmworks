@@ -1,0 +1,24 @@
+apiVersion: v2
+name: pleme-carrier
+description: One Vector that carries declared bus subjects to the log store, the history store and the metric store, and counts what it carried against what the bus holds.
+type: application
+version: 0.1.0
+appVersion: "0.59.0"
+dependencies:
+  - name: pleme-lib
+    version: ">=0.73.0"
+    repository: "file://../pleme-lib"
+keywords:
+  - vector
+  - nats
+  - jetstream
+  - carrier
+  - plexo
+home: https://github.com/pleme-io/helmworks
+sources:
+  - https://github.com/pleme-io/helmworks
+maintainers:
+  - name: pleme-io
+    email: team@pleme.io
+annotations:
+  org.opencontainers.image.source: https://github.com/pleme-io/helmworks

@@ -1,0 +1,65 @@
+suite: the bus as a part of plexo, and the written config
+release:
+  name: px
+  namespace: nerves
+templates:
+  - templates/statefulset.yaml
+  - templates/configmap.yaml
+  - templates/service.yaml
+tests:
+  - it: "written: an init container writes nats.conf under the state directory"
+    template: templates/statefulset.yaml
+    set:
+      runtime: native
+      closure: /nix/store/00000000000000000000000000000000-nats-server-2.14.4
+      exporter.enabled: false
+      native: {config: written, stateDir: /var/lib/bus, tools: /nix/store/00000000000000000000000000000000-plexo-tools}
+      server.jetstream.storeDir: /var/lib/bus/data
+    asserts:
+      - equal: {path: "spec.template.spec.initContainers[0].command[0]", value: /nix/store/00000000000000000000000000000000-plexo-tools/bin/bash}
+      - equal: {path: "spec.template.spec.containers[0].command[0]", value: /nix/store/00000000000000000000000000000000-nats-server-2.14.4/bin/nats-server}
+      - contains: {path: "spec.template.spec.containers[0].args", content: /var/lib/bus/files/nats.conf}
+      - contains: {path: spec.template.spec.volumes, content: {name: state, hostPath: {path: /var/lib/bus, type: DirectoryOrCreate}}}
+      - lengthEqual: {path: spec.template.spec.volumes, count: 1}
+
+  - it: "written without a state directory is refused"
+    template: templates/statefulset.yaml
+    set:
+      runtime: native
+      closure: /nix/store/00000000000000000000000000000000-nats-server-2.14.4
+      exporter.enabled: false
+      native: {config: written}
+    asserts:
+      - failedTemplate: {errorPattern: "needs native.stateDir"}
+
+  - it: "global.plexo sets the runtime, the ports and the state of the bus"
+    template: templates/statefulset.yaml
+    set:
+      global.plexo: {runtime: native, stateRoot: /var/lib/plexo, tools: /nix/store/00000000000000000000000000000000-plexo-tools, bus: {port: 14400, monitorPort: 14401}}
+      closure: /nix/store/00000000000000000000000000000000-nats-server-2.14.4
+      exporter.enabled: false
+    asserts:
+      - contains: {path: spec.template.spec.volumes, content: {name: state, hostPath: {path: /var/lib/plexo/px-pleme-nats, type: DirectoryOrCreate}}}
+      - equal: {path: "spec.template.spec.containers[0].ports[0].containerPort", value: 14400}
+
+  - it: "global.plexo sets the listen address and the ports in nats.conf"
+    template: templates/configmap.yaml
+    set:
+      global.plexo: {runtime: native, stateRoot: /var/lib/plexo, tools: /nix/store/00000000000000000000000000000000-plexo-tools, bus: {port: 14400, monitorPort: 14401}}
+      closure: /nix/store/00000000000000000000000000000000-nats-server-2.14.4
+      exporter.enabled: false
+    asserts:
+      - matchRegex: {path: 'data["nats.conf"]', pattern: "127.0.0.1"}
+      - matchRegex: {path: 'data["nats.conf"]', pattern: "14401"}
+
+  - it: "global.plexo moves the Service port in oci"
+    template: templates/service.yaml
+    set:
+      global.plexo: {runtime: oci, bus: {port: 14400, monitorPort: 14401}}
+    asserts:
+      - contains: {path: spec.ports, content: {name: client, port: 14400, targetPort: client, protocol: TCP}, any: true}
+
+  - it: "without global.plexo nothing changes"
+    template: templates/service.yaml
+    asserts:
+      - contains: {path: spec.ports, content: {name: client, port: 4222}, any: true}

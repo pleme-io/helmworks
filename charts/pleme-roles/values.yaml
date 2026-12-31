@@ -1,0 +1,35 @@
+plexo:
+  # -- Tie this release to a plexo, and run its roles.
+  enabled: true
+  # -- Name of this program on the bus and in the stores. Empty takes the release name.
+  service: ""
+  # -- Where the bus is. Empty takes the plan (global.plexo).
+  bus:
+    url: ""
+    subjectRoot: ""
+    auth: {}
+  # -- Streams this program owns: NAME: {subjects, retention, storage, maxAge, maxBytes, ...} (pleme-lib.jetstream).
+  streams: {}
+  # -- Durable consumers this program reads: STREAM: {name: {filterSubject, ackWait, ...}}.
+  consumers: {}
+  # -- Subjects to carry to the stores: name: {stream, subject, timeField, messageField, logs, history, metrics, conserve, buffer}.
+  carry: {}
+  # -- Tables of its own in the history store: name: {columns, orderBy, timeColumn, ttl}.
+  tables: {}
+  # -- Rule groups: name: {interval, rules: {Name: {expr, for, severity, summary}}}.
+  rules: {}
+  # -- Scrape jobs: name: {port, targets, path, interval, seriesLimit}.
+  scrape: {}
+  # -- What every role shares: image or closure, command, env, resources, volumes, kind.
+  program: {}
+  # -- Roles of the program: name: {enabled, command, args, env, ports, resources, probes}.
+  roles: {}
+
+# -- Extra Kubernetes objects, by name.
+objects: {}
+
+nameOverride: ""
+fullnameOverride: ""
+
+# -- Shared settings. global.plexo holds the plan: runtime, host, stateRoot, tools and each part's port.
+global: {}

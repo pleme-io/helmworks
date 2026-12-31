@@ -1,0 +1,27 @@
+rows = array(.none) ?? []
+rows = append(rows, [
+  {"name": "plexo_probe_timestamp", "value": to_unix_timestamp(now()), "tags": {"probe": "bus"}},
+  {"name": "plexo_bus_store_bytes", "value": .storage, "tags": {}},
+  {"name": "plexo_bus_store_limit_bytes", "value": .config.max_storage, "tags": {}}
+])
+accounts = array(.account_details) ?? []
+for_each(accounts) -> |_i, account| {
+  streams = array(account.stream_detail) ?? []
+  for_each(streams) -> |_j, stream| {
+    name = to_string(stream.name) ?? ""
+    rows = push(rows, {"name": "plexo_bus_stream_last_sequence", "value": stream.state.last_seq, "tags": {"stream": name}})
+    rows = push(rows, {"name": "plexo_bus_stream_messages", "value": stream.state.messages, "tags": {"stream": name}})
+    rows = push(rows, {"name": "plexo_bus_stream_bytes", "value": stream.state.bytes, "tags": {"stream": name}})
+    rows = push(rows, {"name": "plexo_bus_stream_limit_bytes", "value": stream.config.max_bytes, "tags": {"stream": name}})
+    consumers = array(stream.consumer_detail) ?? []
+    for_each(consumers) -> |_k, consumer| {
+      tags = {"stream": name, "consumer": to_string(consumer.name) ?? ""}
+      rows = push(rows, {"name": "plexo_bus_consumer_delivered", "value": consumer.delivered.consumer_seq, "tags": tags})
+      rows = push(rows, {"name": "plexo_bus_consumer_pending", "value": consumer.num_pending, "tags": tags})
+      rows = push(rows, {"name": "plexo_bus_consumer_unacknowledged", "value": consumer.num_ack_pending, "tags": tags})
+    }
+  }
+}
+. = map_values(rows) -> |row| {
+  {"name": row.name, "kind": "absolute", "gauge": {"value": to_float(row.value) ?? 0.0}, "tags": row.tags}
+}

@@ -1,0 +1,62 @@
+suite: pleme-vmalert — declared rules against the metric store
+templates: [templates/program.yaml]
+release: {name: px, namespace: nerves}
+set:
+  global.plexo: {runtime: oci, ties: {watcher: {}}}
+tests:
+  - it: "no notifier evaluates the rules and sends nothing"
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].args", content: "-notifier.blackhole"}
+      - contains: {path: "spec.template.spec.containers[0].args", content: "-datasource.url=http://px-metrics.nerves.svc:8428"}
+
+  - it: "the interval and the delay of the rules are values"
+    set: {interval: 10s, evalDelay: 1s}
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].args", content: "-evaluationInterval=10s"}
+      - contains: {path: "spec.template.spec.containers[0].args", content: "-rule.evalDelay=1s"}
+
+  - it: "a notifier is dialled"
+    set: {notifier.urls: ["http://alertmanager.example:9093"]}
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].args", content: "-notifier.url=http://alertmanager.example:9093"}
+      - notContains: {path: "spec.template.spec.containers[0].args", content: "-notifier.blackhole"}
+
+  - it: "a declared group is a rule file, and a rule can be off"
+    set:
+      groups.own.rules:
+        Busy: {expr: "up > 1", for: 1m, severity: info}
+        Quiet: {enabled: false, expr: "up < 1"}
+        load:sum: {record: true, expr: "sum(up)"}
+    documentSelector: {path: kind, value: ConfigMap}
+    asserts:
+      - matchRegex: {path: 'data["own.rules.yaml"]', pattern: "alert: Busy"}
+      - matchRegex: {path: 'data["own.rules.yaml"]', pattern: "record: load:sum"}
+      - notMatchRegex: {path: 'data["own.rules.yaml"]', pattern: "Quiet"}
+
+  - it: "the conservation rules of the ties are loaded"
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains:
+          path: "spec.template.spec.volumes[?(@.name=='source')].projected.sources"
+          content: {configMap: {name: watcher-plexo, optional: true, items: [{key: conserve-logs.yaml, path: watcher.conserve-logs.yaml}]}}
+
+  - it: "the conservation rules can be off"
+    set: {conservation: false}
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - notContains:
+          path: "spec.template.spec.volumes[?(@.name=='source')].projected.sources"
+          content: {configMap: {name: watcher-plexo, optional: true, items: [{key: conserve-logs.yaml, path: watcher.conserve-logs.yaml}]}}
+
+  - it: "a refused rule file is left out at start, and the check can be off"
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - matchRegex: {path: "spec.template.spec.initContainers[0].args[0]", pattern: "was refused and left out"}
+
+  - it: "a rule without an expression is refused"
+    set: {groups.own.rules.Empty: {expr: ""}}
+    asserts:
+      - failedTemplate: {}

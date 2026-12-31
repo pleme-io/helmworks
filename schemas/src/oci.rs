@@ -5,7 +5,9 @@ pub const REPOSITORY: &str = "^$|^[a-z0-9]([a-z0-9._-]*[a-z0-9])?(:[0-9]+)?(/[a-
 
 pub const TAG: &str = "^$|^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$|^sha256:[a-f0-9]{64}$";
 
-fn patterned(pattern: &str) -> Schema {
+pub const CLOSURE: &str = "^$|^(nix:)?/nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+$";
+
+pub fn patterned(pattern: &str) -> Schema {
     SchemaObject {
         instance_type: Some(InstanceType::String.into()),
         string: Some(Box::new(StringValidation {
@@ -23,6 +25,10 @@ pub fn repository(_: &mut SchemaGenerator) -> Schema {
 
 pub fn tag(_: &mut SchemaGenerator) -> Schema {
     patterned(TAG)
+}
+
+pub fn closure(_: &mut SchemaGenerator) -> Schema {
+    patterned(CLOSURE)
 }
 
 #[cfg(test)]

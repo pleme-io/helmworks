@@ -1,0 +1,21 @@
+suite: pleme-victoria-logs — bounded by values
+templates: [templates/program.yaml]
+release: {name: px, namespace: nerves}
+set:
+  global.plexo: {runtime: oci}
+tests:
+  - it: "retention, disk, free disk and memory are flags"
+    set: {retention: 3d, maxDisk: 2G, minFreeDisk: 1G, maxMemory: 64M}
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].args", content: "-retentionPeriod=3d"}
+      - contains: {path: "spec.template.spec.containers[0].args", content: "-retention.maxDiskSpaceUsageBytes=2147483648"}
+      - contains: {path: "spec.template.spec.containers[0].args", content: "-storage.minFreeDiskSpaceBytes=1073741824"}
+      - contains: {path: "spec.template.spec.containers[0].args", content: "-memory.allowedBytes=67108864"}
+
+  - it: "the state goes to the claim you name"
+    set: {state.existingClaim: kept}
+    documentSelector: {path: kind, value: StatefulSet}
+    asserts:
+      - contains: {path: spec.template.spec.volumes, content: {name: state, persistentVolumeClaim: {claimName: kept}}}
+      - notExists: {path: spec.volumeClaimTemplates}

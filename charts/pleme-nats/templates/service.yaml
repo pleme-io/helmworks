@@ -1,4 +1,5 @@
 {{- if .Values.enabled }}
+{{- include "pleme-nats.plan" . }}
 {{/*
 Headless Service required for StatefulSet stable identity. Gives each
 pod a DNS name like {fullname}-0.{fullname}.{namespace}.svc, plus the

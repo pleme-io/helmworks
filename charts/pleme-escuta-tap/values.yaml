@@ -1,0 +1,33 @@
+# -- Taps, each one program: {name, enabled, image, closure, command, config, configArgs, metricsPort, env, resources, volumes, volumeMounts}.
+items: []
+
+# -- The stream the taps publish to.
+stream:
+  enabled: true
+  name: ESCUTA
+  subjects:
+    - escuta.>
+  retention: limits
+  storage: file
+  maxAge: 72h
+  maxBytes: 1GB
+  duplicateWindow: 10m
+
+# -- What is carried from that stream to the stores. The same shape as plexo.carry.<name>.
+carry:
+  enabled: true
+  subject: escuta.>
+
+annotations: {}
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+imagePullSecrets: []
+podSecurityContext: {}
+securityContext: {}
+
+nameOverride: ""
+fullnameOverride: ""
+
+# -- Shared settings. global.plexo holds the plan: runtime, host, stateRoot, tools and each part's port.
+global: {}

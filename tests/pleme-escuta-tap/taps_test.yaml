@@ -1,0 +1,40 @@
+suite: pleme-escuta-tap — change taps that publish on escuta.>
+templates: [templates/taps.yaml]
+release: {name: px, namespace: nerves}
+set:
+  global.plexo: {runtime: oci, taps: {enabled: true}}
+  items:
+    - name: orders
+      image: {repository: ghcr.io/example/escuta, tag: "1.0.0"}
+      command: [escuta]
+      config: {source: {kind: postgres}}
+      metricsPort: 9102
+    - name: parked
+      enabled: false
+      image: {repository: ghcr.io/example/escuta, tag: "1.0.0"}
+      command: [escuta]
+tests:
+  - it: "one pod per tap that is on, and one contract"
+    asserts:
+      - containsDocument: {kind: ConfigMap, apiVersion: v1, name: px-taps-plexo, any: true}
+      - containsDocument: {kind: StatefulSet, apiVersion: apps/v1, name: px-taps-orders, any: true}
+      - containsDocument: {kind: StatefulSet, apiVersion: apps/v1, name: px-taps-parked, any: true}
+        not: true
+
+  - it: "the contract holds the stream of escuta.> and carries it"
+    documentSelector: {path: metadata.name, value: px-taps-plexo}
+    asserts:
+      - matchRegex: {path: 'data["bus.json"]', pattern: "stream-ESCUTA.json"}
+      - matchRegex: {path: 'data["carry.yaml"]', pattern: "subject: escuta\\.>"}
+      - matchRegex: {path: 'data["scrape.yaml"]', pattern: "px-taps-orders.nerves.svc:9102"}
+
+  - it: "the config of a tap gets the address of the bus"
+    documentSelector: {path: metadata.name, value: px-taps-orders-files}
+    asserts:
+      - matchRegex: {path: 'data["tap.yaml"]', pattern: "url: nats://px-bus.nerves.svc:4222"}
+      - matchRegex: {path: 'data["tap.yaml"]', pattern: "kind: postgres"}
+
+  - it: "no tap renders nothing"
+    set: {items: []}
+    asserts:
+      - hasDocuments: {count: 0}

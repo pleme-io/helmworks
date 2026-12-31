@@ -1,0 +1,22 @@
+apiVersion: v2
+name: pleme-victoria-logs
+description: One VictoriaLogs server for the oci and engenho-native runtimes. It keeps events as logs, bounded by age and by disk.
+type: application
+version: 0.1.0
+appVersion: "1.54.0"
+dependencies:
+  - name: pleme-lib
+    version: ">=0.73.0"
+    repository: "file://../pleme-lib"
+keywords:
+  - victorialogs
+  - logs
+  - plexo
+home: https://github.com/pleme-io/helmworks
+sources:
+  - https://github.com/pleme-io/helmworks
+maintainers:
+  - name: pleme-io
+    email: team@pleme.io
+annotations:
+  org.opencontainers.image.source: https://github.com/pleme-io/helmworks

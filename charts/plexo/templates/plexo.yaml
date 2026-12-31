@@ -1,0 +1,7 @@
+{{- if .Values.plexo.enabled }}
+{{- $plan := include "pleme-lib.plexo.plan" . | fromJson }}
+{{- $tie := deepCopy .Values.plexo }}
+{{- $_ := set $tie "rules" (merge (deepCopy (.Values.plexo.rules | default dict)) (include "plexo.watch" . | fromJson)) }}
+{{ include "pleme-lib.plexo.tie" (dict "context" . "service" (printf "%s-self" $plan.release) "tie" $tie) }}
+{{- end }}
+{{ include "pleme-lib.plexo.objects" . }}

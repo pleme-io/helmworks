@@ -1,0 +1,45 @@
+{{- $plan := include "pleme-lib.plexo.plan" . | fromJson }}
+{{- $part := $plan.parts.metrics }}
+{{- $paths := include "pleme-lib.plexo.paths" (dict "context" . "name" $part.name) | fromJson }}
+{{- $static := list }}
+{{- if and .Values.scrape.parts $plan.present }}
+{{- range $name := list "carrier" "logs" "metrics" "history" "rules" }}
+{{- $p := index $plan.parts $name }}
+{{- if $p.enabled }}
+{{- $static = append $static (dict "targets" (list (printf "%s:%d" $p.dial (int $p.port))) "labels" (dict "part" $name)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $jobs := list }}
+{{- if $static }}
+{{- $own := dict "job_name" "plexo" "static_configs" $static }}
+{{- with .Values.scrape.drop }}
+{{- $_ := set $own "metric_relabel_configs" (list (dict "action" "drop" "source_labels" (list "__name__") "regex" .)) }}
+{{- end }}
+{{- $jobs = append $jobs $own }}
+{{- end }}
+{{- range $name, $job := .Values.scrape.jobs }}
+{{- if dig "enabled" true $job }}
+{{- $entry := dict "job_name" $name "metrics_path" ($job.path | default "/metrics") "static_configs" (list (dict "targets" $job.targets)) }}
+{{- with $job.interval }}{{- $_ := set $entry "scrape_interval" . }}{{- end }}
+{{- with $job.seriesLimit }}{{- $_ := set $entry "series_limit" (int .) }}{{- end }}
+{{- $jobs = append $jobs $entry }}
+{{- end }}
+{{- end }}
+{{- $scrape := dict "global" (dict "scrape_interval" .Values.scrape.interval) "scrape_configs" $jobs "scrape_config_files" (list (printf "%s/*.scrape.yaml" $paths.files)) }}
+{{- $args := list
+  (printf "-storageDataPath=%s/data" $paths.state)
+  (printf "-httpListenAddr=%s:%d" $plan.host (int $part.port))
+  (printf "-retentionPeriod=%s" .Values.retention)
+  (printf "-search.latencyOffset=%s" .Values.latencyOffset)
+  (printf "-storage.minFreeDiskSpaceBytes=%s" (include "pleme-lib.plexo.quantity" .Values.minFreeDisk))
+  (printf "-memory.allowedBytes=%s" (include "pleme-lib.plexo.quantity" .Values.maxMemory))
+  (printf "-promscrape.config=%s/promscrape.yaml" $paths.files)
+  (printf "-promscrape.seriesLimitPerTarget=%d" (int .Values.scrape.seriesLimit))
+}}
+{{- if gt (int .Values.series.hourly) 0 }}{{- $args = append $args (printf "-storage.maxHourlySeries=%d" (int .Values.series.hourly)) }}{{- end }}
+{{- if gt (int .Values.series.daily) 0 }}{{- $args = append $args (printf "-storage.maxDailySeries=%d" (int .Values.series.daily)) }}{{- end }}
+{{- $role := dict "program" "victoria-metrics" "args" (concat $args .Values.extraArgs) "ports" (dict "http" $part.port) "probes" (include "pleme-lib.plexo.probe" (dict "context" . "path" "/health" "port" (int $part.port)) | fromJson) }}
+{{- $files := dict "items" (dict "promscrape.yaml" (toYaml $scrape)) "ties" (include "pleme-lib.plexo.tieFiles" (dict "context" . "keys" (list "scrape.yaml")) | fromJsonArray) }}
+{{- $program := dict "annotations" .Values.annotations "podAnnotations" .Values.podAnnotations "nodeSelector" .Values.nodeSelector "tolerations" .Values.tolerations "imagePullSecrets" .Values.imagePullSecrets "podSecurityContext" .Values.podSecurityContext "securityContext" .Values.securityContext "image" .Values.image "closure" .Values.closure "state" .Values.state "resources" .Values.resources "env" .Values.env "files" $files "roles" (dict "metrics" $role) }}
+{{ include "pleme-lib.plexo.program" (dict "context" . "name" $part.name "part" "metrics" "program" $program) }}

@@ -47,7 +47,32 @@ nats-jetstream trigger expects this exact shape.
 {{- if not (hasPrefix "nix:/nix/store/" $ref) -}}{{- "" -}}{{- else -}}{{- trimPrefix "nix:" $ref | splitList ":" | first -}}{{- end -}}
 {{- end }}
 
+{{- define "pleme-nats.plan" -}}
+{{- $plan := include "pleme-lib.plexo.plan" . | fromJson -}}
+{{- if and .Values.closure (not (hasPrefix "nix:" (toString .Values.image.repository))) (or (eq $plan.runtime "native") (eq (toString .Values.runtime) "native")) -}}
+{{- $_ := set .Values.image "repository" (printf "nix:%s" (trimPrefix "nix:" (toString .Values.closure))) -}}
+{{- end -}}
+{{- if $plan.present -}}
+{{- $bus := $plan.parts.bus -}}
+{{- $_ := set .Values "runtime" $plan.runtime -}}
+{{- $_ := set .Values.server "host" $plan.host -}}
+{{- $_ := set .Values.server "port" (int $bus.port) -}}
+{{- $_ := set .Values.server "monitoringPort" (int $bus.monitorPort) -}}
+{{- $_ := set .Values.service.ports "client" (int $bus.port) -}}
+{{- $_ := set .Values.service.ports "monitoring" (int $bus.monitorPort) -}}
+{{- if $bus.auth.secretName -}}
+{{- $_ := set .Values.server "auth" (mergeOverwrite (deepCopy .Values.server.auth) (dict "enabled" true "source" "secret" "secretName" $bus.auth.secretName "userKey" ($bus.auth.userKey | default "user") "passwordKey" ($bus.auth.passwordKey | default "password"))) -}}
+{{- end -}}
+{{- if eq $plan.runtime "native" -}}
+{{- $paths := include "pleme-lib.plexo.paths" (dict "context" . "name" (include "pleme-nats.fullname" .)) | fromJson -}}
+{{- $_ := set .Values "native" (dict "config" "written" "volumeRoot" "" "stateDir" $paths.state "tools" $plan.tools) -}}
+{{- $_ := set .Values.server.jetstream "storeDir" (printf "%s/data" $paths.state) -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
 {{- define "pleme-nats.validate" -}}
+{{- include "pleme-nats.plan" . -}}
 {{- if not (has .Values.runtime (list "oci" "native")) }}
 {{- fail (printf "pleme-nats: runtime=%q is not one of oci|native" (toString .Values.runtime)) }}
 {{- end }}
@@ -70,7 +95,7 @@ nats-jetstream trigger expects this exact shape.
 {{- include "pleme-nats.validateAccounts" . }}
 {{- include "pleme-nats.validateCluster" . }}
 {{- if and $auth.enabled (eq $source "file") }}
-{{- if ne (include "pleme-nats.nativeConfigMode" .) "file" }}
+{{- if not (has (include "pleme-nats.nativeConfigMode" .) (list "file" "written")) }}
 {{- fail "pleme-nats: server.auth.source file needs runtime native with native.config file: the include is resolved from the materialized config directory" }}
 {{- end }}
 {{- if not (hasPrefix "/" (toString $auth.file)) }}
@@ -79,8 +104,14 @@ nats-jetstream trigger expects this exact shape.
 {{- end }}
 {{- if eq .Values.runtime "native" }}
 {{- $mode := toString ((.Values.native | default dict).config | default "file") }}
-{{- if not (has $mode (list "file" "flags")) }}
-{{- fail (printf "pleme-nats: native.config=%q is not one of file|flags" $mode) }}
+{{- if not (has $mode (list "file" "flags" "written")) }}
+{{- fail (printf "pleme-nats: native.config=%q is not one of file|flags|written" $mode) }}
+{{- end }}
+{{- if eq $mode "written" }}
+{{- if not (hasPrefix "/" (toString (.Values.native | default dict).stateDir)) }}
+{{- fail "pleme-nats: native.config written needs native.stateDir, an absolute host directory: an init container writes nats.conf to <stateDir>/files, so no ConfigMap volume is needed" }}
+{{- end }}
+{{- $_ := include "pleme-lib.plexo.closure" (dict "who" "pleme-nats" "key" "native.tools" "closure" ((.Values.native | default dict).tools | default "")) }}
 {{- end }}
 {{- if and (eq $mode "file") (not (hasPrefix "/" (toString (.Values.native | default dict).volumeRoot))) }}
 {{- fail "pleme-nats: native.config file needs native.volumeRoot, the node's engenho volume area (<engenho dataDir>/volumes) as an absolute path: a native process has no mount namespace, so the ConfigMap is read where engenho writes it" }}
@@ -134,6 +165,8 @@ oci
 {{- define "pleme-nats.configDir" -}}
 {{- if eq (include "pleme-nats.nativeConfigMode" .) "file" -}}
 {{- printf "%s/%s_%s-0/config" (trimSuffix "/" (toString .Values.native.volumeRoot)) .Release.Namespace (include "pleme-nats.fullname" .) -}}
+{{- else if eq (include "pleme-nats.nativeConfigMode" .) "written" -}}
+{{- printf "%s/files" (trimSuffix "/" (toString .Values.native.stateDir)) -}}
 {{- else -}}
 /etc/nats
 {{- end -}}

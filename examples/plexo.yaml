@@ -1,0 +1,34 @@
+# plexo on one machine, native runtime: every part is a host process on loopback.
+# helm template plexo charts/plexo -n plexo -f examples/plexo.yaml
+global:
+  plexo:
+    runtime: native
+    stateRoot: /var/lib/plexo
+    tools: /nix/store/00000000000000000000000000000000-plexo-tools
+    bus: {port: 4222, monitorPort: 8222}
+    logs: {port: 9428}
+    metrics: {port: 8428}
+    history: {port: 8123}
+    rules: {port: 8880}
+    carrier: {port: 9598}
+    ties:
+      watcher: {}
+
+bus:
+  closure: /nix/store/00000000000000000000000000000000-nats-server-2.14.4
+carrier:
+  closure: /nix/store/00000000000000000000000000000000-vector-0.59.0
+logs:
+  closure: /nix/store/00000000000000000000000000000000-VictoriaLogs-1.54.0
+  retention: 14d
+  maxDisk: 5G
+metrics:
+  closure: /nix/store/00000000000000000000000000000000-VictoriaMetrics-1.158.0
+  retention: 30d
+  maxDisk: 5G
+  series: {hourly: 50000, daily: 0}
+history:
+  closure: /nix/store/00000000000000000000000000000000-clickhouse-25.10.3.100-stable
+  maxDisk: 20G
+rules:
+  closure: /nix/store/00000000000000000000000000000000-VictoriaMetrics-1.158.0

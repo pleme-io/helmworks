@@ -123,6 +123,14 @@
             { name = "pleme-tend-operator"; chartDir = ./charts/pleme-tend-operator; }
             { name = "pleme-tend-throttle"; chartDir = ./charts/pleme-tend-throttle; }
             { name = "pleme-nats"; chartDir = ./charts/pleme-nats; }
+            { name = "pleme-carrier"; chartDir = ./charts/pleme-carrier; }
+            { name = "pleme-victoria-logs"; chartDir = ./charts/pleme-victoria-logs; }
+            { name = "pleme-victoria-metrics"; chartDir = ./charts/pleme-victoria-metrics; }
+            { name = "pleme-clickhouse"; chartDir = ./charts/pleme-clickhouse; }
+            { name = "pleme-vmalert"; chartDir = ./charts/pleme-vmalert; }
+            { name = "pleme-escuta-tap"; chartDir = ./charts/pleme-escuta-tap; }
+            { name = "pleme-roles"; chartDir = ./charts/pleme-roles; }
+            { name = "plexo"; chartDir = ./charts/plexo; }
             { name = "pleme-nix-builder"; chartDir = ./charts/pleme-nix-builder; }
             { name = "pleme-sui"; chartDir = ./charts/pleme-sui; }
             { name = "convergence-controller"; chartDir = ./charts/convergence-controller; }
@@ -163,7 +171,20 @@
             version = "0.1.0";
             src = pkgs.lib.fileset.toSource {
               root = ./.;
-              fileset = pkgs.lib.fileset.unions [ ./schemas ./charts/pleme-lib/values.yaml ];
+              fileset = pkgs.lib.fileset.unions (
+                [ ./schemas ]
+                ++ map (chart: ./charts + "/${chart}/values.yaml") [
+                  "pleme-carrier"
+                  "pleme-clickhouse"
+                  "pleme-escuta-tap"
+                  "pleme-lib"
+                  "pleme-roles"
+                  "pleme-victoria-logs"
+                  "pleme-victoria-metrics"
+                  "pleme-vmalert"
+                  "plexo"
+                ]
+              );
             };
             cargoRoot = "schemas";
             buildAndTestSubdir = "schemas";

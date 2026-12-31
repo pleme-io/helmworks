@@ -1,0 +1,14 @@
+rows = array(.none) ?? []
+rows = push(rows, {"name": "plexo_probe_timestamp", "value": to_unix_timestamp(now()), "tags": {"probe": "logs"}})
+found = array(.data.result) ?? []
+for_each(found) -> |_i, row| {
+  metric = object(row.metric) ?? {}
+  service = to_string(get(metric, ["plexo.service"]) ?? null) ?? ""
+  carry = to_string(get(metric, ["plexo.carry"]) ?? null) ?? ""
+  if service != "" {
+    rows = push(rows, {"name": "plexo_logs_rows", "value": row.value[1], "tags": {"service": service, "carry": carry}})
+  }
+}
+. = map_values(rows) -> |row| {
+  {"name": row.name, "kind": "absolute", "gauge": {"value": to_float(row.value) ?? 0.0}, "tags": row.tags}
+}

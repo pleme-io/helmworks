@@ -1,0 +1,48 @@
+{{- $plan := include "pleme-lib.plexo.plan" . | fromJson }}
+{{- $part := $plan.parts.history }}
+{{- $native := eq $plan.runtime "native" }}
+{{- $paths := include "pleme-lib.plexo.paths" (dict "context" . "name" $part.name) | fromJson }}
+{{- $data := printf "%s/data" $paths.state }}
+{{- $networks := .Values.networks | default (ternary (list "127.0.0.1" "::1") (list "::/0") $native) }}
+{{- $scripts := list (dict "@table" "own_plexo" "query" "CREATE DATABASE IF NOT EXISTS plexo") }}
+{{- range $table, $spec := .Values.tables }}
+{{- if dig "enabled" true $spec }}
+{{- range $i, $query := include "pleme-lib.plexo.table" (dict "where" (printf "tables.%s" $table) "event" false "name" $table "columns" $spec.columns "orderBy" $spec.orderBy "timeColumn" $spec.timeColumn "ttl" $spec.ttl) | fromJsonArray }}
+{{- $scripts = append $scripts (dict "@table" (printf "own_%s_%d" $table $i) "query" $query) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $config := dict
+  "logger" (dict "level" "warning" "console" 1)
+  "listen_host" $plan.host
+  "http_port" (int $part.port)
+  "path" (printf "%s/" $data)
+  "tmp_path" (printf "%s/tmp/" $data)
+  "user_files_path" (printf "%s/user_files/" $data)
+  "format_schema_path" (printf "%s/format_schemas/" $data)
+  "max_server_memory_usage" (include "pleme-lib.plexo.quantity" .Values.maxMemory | int64)
+  "mark_cache_size" (include "pleme-lib.plexo.quantity" .Values.markCache | int64)
+  "uncompressed_cache_size" 0
+  "default_profile" "default"
+  "default_database" "default"
+  "storage_configuration" (dict "disks" (dict "default" (dict "keep_free_space_bytes" (include "pleme-lib.plexo.quantity" .Values.minFreeDisk | int64))))
+  "user_directories" (dict "users_xml" (dict "path" (printf "%s/users.yaml" $paths.files)))
+  "prometheus" (dict "endpoint" "/metrics" "metrics" true "asynchronous_metrics" true "events" true)
+  "http_handlers" (dict "rule" (list (dict "url" "/metrics" "methods" "GET" "handler" (dict "type" "prometheus" "expose_metrics" true "expose_asynchronous_metrics" true "expose_events" true))) "defaults" "")
+  "startup_scripts" (dict "scripts" $scripts)
+}}
+{{- $config = mergeOverwrite $config (deepCopy .Values.settings) }}
+{{- $user := dict "networks" (dict "ip" $networks) "profile" "default" "quota" "default" "access_management" 0 }}
+{{- $env := deepCopy .Values.env }}
+{{- if $part.auth.secretName }}
+{{- $_ := set $user "password" (dict "@from_env" "PLEXO_HISTORY_PASSWORD") }}
+{{- $_ := set $env "PLEXO_HISTORY_PASSWORD" (dict "valueFrom" (dict "secretKeyRef" (dict "name" $part.auth.secretName "key" ($part.auth.passwordKey | default "password")))) }}
+{{- else }}
+{{- $_ := set $user "password" "" }}
+{{- end }}
+{{- $users := dict "profiles" (dict "default" (dict "max_threads" (int .Values.maxThreads))) "users" (dict "default" $user) "quotas" (dict "default" dict) }}
+{{- $role := dict "program" "clickhouse" "command" (list "clickhouse" "server") "args" (concat (list (printf "--config-file=%s/config.yaml" $paths.files)) .Values.extraArgs) "ports" (dict "http" $part.port) "probes" (include "pleme-lib.plexo.probe" (dict "context" . "path" "/ping" "port" (int $part.port)) | fromJson) }}
+{{- $files := dict "items" (dict "config.yaml" (toYaml $config) "users.yaml" (toYaml $users)) "ties" (include "pleme-lib.plexo.tieFiles" (dict "context" . "prefix" "config.d/" "keys" (list "tables.yaml")) | fromJsonArray) }}
+{{- $program := dict "annotations" .Values.annotations "podAnnotations" .Values.podAnnotations "nodeSelector" .Values.nodeSelector "tolerations" .Values.tolerations "imagePullSecrets" .Values.imagePullSecrets "podSecurityContext" .Values.podSecurityContext "securityContext" .Values.securityContext "image" .Values.image "closure" .Values.closure "state" .Values.state "resources" .Values.resources "env" .Values.env "files" $files "roles" (dict "history" $role) }}
+{{- $_ := set $program "env" $env }}
+{{ include "pleme-lib.plexo.program" (dict "context" . "name" $part.name "part" "history" "program" $program) }}

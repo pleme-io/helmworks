@@ -1,0 +1,57 @@
+# -- Container image, read when the runtime is oci.
+image:
+  repository: victoriametrics/vmalert
+  tag: "v1.158.0"
+  pullPolicy: IfNotPresent
+
+# -- Nix store path of the VictoriaMetrics (it holds vmalert) closure, read when the runtime is native.
+closure: ""
+
+# -- How often a rule is evaluated.
+interval: 30s
+# -- How far behind now a rule is evaluated. It is the time a sample may take to arrive.
+evalDelay: 5s
+# -- Memory the caches may take.
+maxMemory: 64M
+
+# -- Rule groups: name: {enabled, interval, rules: {Name: {enabled, expr, for, severity, summary, labels, annotations}}}.
+groups: {}
+
+# -- Load the conservation rules that tied charts derive for each stored stream.
+conservation: true
+
+# -- Where firing alerts go. With no url they are evaluated, kept as metrics, and sent nowhere.
+notifier:
+  urls: []
+
+# -- Refuse a rule file that does not parse, and evaluate the others.
+guard: true
+
+# -- State volume of the oci runtime. An empty size keeps state in an emptyDir. The native runtime keeps it under global.plexo.stateRoot.
+state:
+  size: ""
+  storageClassName: ""
+  existingClaim: ""
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+
+# -- Extra command-line arguments.
+extraArgs: []
+# -- Extra environment: NAME: value, or NAME: {valueFrom: ...}.
+env: {}
+
+annotations: {}
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+imagePullSecrets: []
+# -- Pod security context of the oci runtime. Empty takes a non-root default.
+podSecurityContext: {}
+# -- Container security context of the oci runtime. Empty drops every capability and mounts the root read-only.
+securityContext: {}
+
+# -- Shared settings. global.plexo holds the plan: runtime, host, stateRoot, tools and each part's port.
+global: {}

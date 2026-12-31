@@ -1,0 +1,102 @@
+suite: plexo — the self-watch rules, each with its own switch
+templates: [templates/plexo.yaml]
+release:
+  name: px
+  namespace: nerves
+set:
+  global.plexo.ties: {watcher: {}}
+tests:
+  - it: "every watch is on, and the heartbeat is off"
+    documentSelector: {path: metadata.name, value: px-self-plexo}
+    asserts:
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoPartDown\n"}
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoBusDown\n"}
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoTieMissing-watcher\n"}
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoCarrierBehind\n"}
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoCarrierErrors\n"}
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoBusDiskNearLimit\n"}
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoStreamNearLimit\n"}
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoLogsDiskNearLimit\n"}
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoMetricsDiskNearLimit\n"}
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoFreeSpaceLow\n"}
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoHistoryDiskNearLimit\n"}
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoSeriesNearCeiling\n"}
+      - notMatchRegex: {path: 'data["rules.yaml"]', pattern: "PlexoHeartbeat"}
+
+  - it: "componentDown off removes its rules and no other"
+    set: {watch.componentDown.enabled: false}
+    documentSelector: {path: metadata.name, value: px-self-plexo}
+    asserts:
+      - notMatchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoPartDown\n"}
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoBusDown\n"}
+
+  - it: "busDown off removes its rules and no other"
+    set: {watch.busDown.enabled: false}
+    documentSelector: {path: metadata.name, value: px-self-plexo}
+    asserts:
+      - notMatchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoBusDown\n"}
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoPartDown\n"}
+
+  - it: "tieMissing off removes its rules and no other"
+    set: {watch.tieMissing.enabled: false}
+    documentSelector: {path: metadata.name, value: px-self-plexo}
+    asserts:
+      - notMatchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoTieMissing-watcher\n"}
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoPartDown\n"}
+
+  - it: "carrierBehind off removes its rules and no other"
+    set: {watch.carrierBehind.enabled: false}
+    documentSelector: {path: metadata.name, value: px-self-plexo}
+    asserts:
+      - notMatchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoCarrierBehind\n"}
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoPartDown\n"}
+
+  - it: "carrierErrors off removes its rules and no other"
+    set: {watch.carrierErrors.enabled: false}
+    documentSelector: {path: metadata.name, value: px-self-plexo}
+    asserts:
+      - notMatchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoCarrierErrors\n"}
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoPartDown\n"}
+
+  - it: "diskNearLimit off removes its rules and no other"
+    set: {watch.diskNearLimit.enabled: false}
+    documentSelector: {path: metadata.name, value: px-self-plexo}
+    asserts:
+      - notMatchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoBusDiskNearLimit\n"}
+      - notMatchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoStreamNearLimit\n"}
+      - notMatchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoLogsDiskNearLimit\n"}
+      - notMatchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoMetricsDiskNearLimit\n"}
+      - notMatchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoFreeSpaceLow\n"}
+      - notMatchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoHistoryDiskNearLimit\n"}
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoPartDown\n"}
+
+  - it: "seriesNearCeiling off removes its rules and no other"
+    set: {watch.seriesNearCeiling.enabled: false}
+    documentSelector: {path: metadata.name, value: px-self-plexo}
+    asserts:
+      - notMatchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoSeriesNearCeiling\n"}
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoPartDown\n"}
+
+  - it: "the heartbeat on fires always"
+    set: {watch.heartbeat.enabled: true}
+    documentSelector: {path: metadata.name, value: px-self-plexo}
+    asserts:
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "alert: PlexoHeartbeat\n"}
+
+  - it: "the watch off leaves no rule file"
+    set: {watch.enabled: false}
+    documentSelector: {path: metadata.name, value: px-self-plexo}
+    asserts:
+      - notExists: {path: 'data["rules.yaml"]'}
+
+  - it: "the limits come from the values of the stores"
+    set: {logs.maxDisk: 2G, watch.diskNearLimit.percent: 50}
+    documentSelector: {path: metadata.name, value: px-self-plexo}
+    asserts:
+      - matchRegex: {path: 'data["rules.yaml"]', pattern: "sum\\(vl_data_size_bytes\\) > 0.50 \\* 2147483648"}
+
+  - it: "a part that is off has no disk rule"
+    set: {global.plexo.history.enabled: false}
+    documentSelector: {path: metadata.name, value: px-self-plexo}
+    asserts:
+      - notMatchRegex: {path: 'data["rules.yaml"]', pattern: "PlexoHistoryDiskNearLimit"}

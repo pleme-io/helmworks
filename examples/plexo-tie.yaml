@@ -1,0 +1,52 @@
+# A chart that ties into plexo with values only (charts/pleme-roles).
+# helm template watcher charts/pleme-roles -n plexo -f examples/plexo-tie.yaml
+global:
+  plexo:
+    runtime: native
+    stateRoot: /var/lib/plexo
+
+plexo:
+  service: watcher
+  bus:
+    subjectRoot: show
+  streams:
+    SHOW: {subjects: [show.>], retention: limits, storage: file, maxAge: 72h, maxBytes: 64MB}
+  carry:
+    alerts:
+      stream: SHOW
+      timeField: at
+      messageField: title
+      logs:
+        streamFields: [severity]
+      history:
+        columns:
+          severity: {type: LowCardinality(String)}
+          seconds: {type: Float64}
+        orderBy: [severity, time]
+        ttl: 1y
+      metrics:
+        show_alerts_total: {labels: {severity: severity}}
+        show_alert_seconds: {type: histogram, field: seconds}
+  tables:
+    watcher_notes:
+      columns:
+        at: {type: DateTime}
+        note: {type: String}
+      orderBy: [at]
+      timeColumn: at
+      ttl: 1y
+  rules:
+    watcher:
+      rules:
+        ShowAlertsArrive: {expr: "sum(increase(show_alerts_total[5m])) > 0", severity: info, summary: "alerts arrive"}
+  scrape:
+    watcher: {port: 9101}
+  program:
+    closure: /nix/store/00000000000000000000000000000000-watcher-1.0.0
+  roles:
+    collect:
+      args: [collect]
+      ports: {metrics: 9101}
+    answer:
+      args: [answer]
+      env: {ANSWER_LANGUAGE: en}

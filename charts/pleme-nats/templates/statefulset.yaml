@@ -2,6 +2,7 @@
 {{- include "pleme-nats.validate" . }}
 {{- $native := eq .Values.runtime "native" }}
 {{- $file := eq (include "pleme-nats.nativeConfigMode" .) "file" }}
+{{- $written := eq (include "pleme-nats.nativeConfigMode" .) "written" }}
 {{- $configDir := include "pleme-nats.configDir" . }}
 {{- $clustered := include "pleme-nats.clustered" . }}
 {{- $authInclude := and .Values.server.auth.enabled (eq (toString .Values.server.auth.source) "include") }}
@@ -47,6 +48,12 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- if $written }}
+      initContainers:
+        {{- $closure := include "pleme-nats.closure" .Values.image.repository }}
+        {{- $paths := dict "state" (trimSuffix "/" .Values.native.stateDir) "files" $configDir }}
+        {{- include "pleme-lib.plexo.files.init" (dict "native" true "tools" (trimPrefix "nix:" .Values.native.tools) "closure" $closure "paths" $paths "files" (list (dict "path" "nats.conf" "name" (printf "%s-config" (include "pleme-nats.fullname" .)) "key" "nats.conf" "optional" false))) | nindent 8 }}
+      {{- end }}
       containers:
         # ── nats-server ───────────────────────────────────────────
         - name: nats
@@ -56,7 +63,7 @@ spec:
           command:
             - {{ printf "%s/bin/nats-server" (include "pleme-nats.closure" .Values.image.repository) }}
           {{- end }}
-          {{- if and $native (not $file) }}
+          {{- if and $native (not $file) (not $written) }}
           args:
             {{- include "pleme-nats.nativeArgs" . | nindent 12 }}
           {{- else }}
@@ -107,6 +114,9 @@ spec:
             httpGet:
               path: /healthz?js-enabled-only=true
               port: monitoring
+              {{- if $written }}
+              host: {{ ternary "127.0.0.1" .Values.server.host (eq .Values.server.host "0.0.0.0") }}
+              {{- end }}
             initialDelaySeconds: 10
             periodSeconds: 30
             timeoutSeconds: 5
@@ -115,6 +125,9 @@ spec:
             httpGet:
               path: {{ ternary "/healthz" "/healthz?js-server-only=true" (not (empty $clustered)) }}
               port: monitoring
+              {{- if $written }}
+              host: {{ ternary "127.0.0.1" .Values.server.host (eq .Values.server.host "0.0.0.0") }}
+              {{- end }}
             initialDelaySeconds: 5
             periodSeconds: 10
             timeoutSeconds: 3
@@ -126,8 +139,13 @@ spec:
               mountPath: {{ $configDir }}
               readOnly: true
             {{- end }}
+            {{- if $written }}
+            - name: state
+              mountPath: {{ trimSuffix "/" .Values.native.stateDir }}
+            {{- else }}
             - name: jetstream
               mountPath: {{ .Values.server.jetstream.storeDir }}
+            {{- end }}
             {{- else }}
             - name: config
               mountPath: /etc/nats
@@ -183,10 +201,17 @@ spec:
           configMap:
             name: {{ include "pleme-nats.fullname" . }}-config
         {{- end }}
+        {{- if $written }}
+        - name: state
+          hostPath:
+            path: {{ trimSuffix "/" .Values.native.stateDir }}
+            type: DirectoryOrCreate
+        {{- else }}
         - name: jetstream
           hostPath:
             path: {{ .Values.server.jetstream.storeDir }}
             type: DirectoryOrCreate
+        {{- end }}
         {{- else }}
         - name: config
           configMap:

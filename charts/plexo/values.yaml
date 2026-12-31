@@ -1,0 +1,117 @@
+global:
+  # -- The plan: which parts run and where. Every part, and every chart in the release, reads it.
+  plexo:
+    # -- oci runs images on Kubernetes. native runs Nix closures as host processes under engenho.
+    runtime: oci
+    # -- Address each part binds. Empty means 0.0.0.0 when oci, 127.0.0.1 when native.
+    host: ""
+    # -- Native only: the host directory that holds each part's state.
+    stateRoot: ""
+    # -- Native only: the store path of an environment with bash, coreutils, gnugrep, jq and natscli.
+    tools: ""
+    bus:
+      enabled: true
+      port: 4222
+      monitorPort: 8222
+    carrier:
+      enabled: true
+      port: 9598
+    logs:
+      enabled: true
+      port: 9428
+    metrics:
+      enabled: true
+      port: 8428
+    history:
+      enabled: true
+      port: 8123
+    rules:
+      enabled: true
+      port: 8880
+    taps:
+      enabled: false
+    roles:
+      enabled: false
+    # -- Charts outside this release that tie in: service: {enabled, optional, revision}. A new revision rolls the parts that read the tie.
+    ties: {}
+
+# -- What this release itself carries, stores and watches. The same key every tied chart writes.
+plexo:
+  enabled: true
+  # -- Where the bus is. Empty takes the plan (global.plexo).
+  bus:
+    url: ""
+    subjectRoot: ""
+    auth: {}
+  # -- Streams this program owns: NAME: {subjects, retention, storage, maxAge, maxBytes, ...} (pleme-lib.jetstream).
+  streams: {}
+  # -- Durable consumers this program reads: STREAM: {name: {filterSubject, ackWait, ...}}.
+  consumers: {}
+  # -- Subjects to carry to the stores: name: {stream, subject, timeField, messageField, logs, history, metrics, conserve, buffer}.
+  carry: {}
+  # -- Tables of its own in the history store: name: {columns, orderBy, timeColumn, ttl}.
+  tables: {}
+  # -- Rule groups: name: {interval, rules: {Name: {expr, for, severity, summary}}}.
+  rules: {}
+  # -- Scrape jobs: name: {port, targets, path, interval, seriesLimit}.
+  scrape: {}
+
+# -- The rules the stack keeps about itself. Each one has enabled.
+watch:
+  enabled: true
+  interval: 30s
+  # -- A part does not answer.
+  componentDown: {enabled: true, for: 2m, severity: critical}
+  # -- The bus does not answer.
+  busDown: {enabled: true, for: 1m, severity: critical, after: 120}
+  # -- A tied chart is listed and its contract is not loaded.
+  tieMissing: {enabled: true, for: 5m, severity: warning}
+  # -- The carrier does not keep up with a consumer.
+  carrierBehind: {enabled: true, for: 10m, severity: warning, pending: 1000}
+  # -- The carrier reports errors.
+  carrierErrors: {enabled: true, for: 5m, severity: warning}
+  # -- A store is near its size, or a disk is near full.
+  diskNearLimit: {enabled: true, for: 10m, severity: warning, percent: 85}
+  # -- The metric store is near its series ceiling. Past it, new series are dropped.
+  seriesNearCeiling: {enabled: true, for: 5m, severity: warning, percent: 80}
+  # -- An alert that always fires, for a watcher outside the stack to miss.
+  heartbeat: {enabled: false}
+
+# -- The bus (pleme-nats).
+bus:
+  exporter:
+    enabled: false
+  serviceMonitor:
+    enabled: false
+  prometheusRules:
+    enabled: false
+  # -- pleme-nats admits client namespaces by name. Turn it on with allowedClientNamespaces holding this release's namespace.
+  networkPolicy:
+    enabled: false
+
+# -- Vector, which carries subjects to the stores (pleme-carrier).
+carrier: {}
+
+# -- VictoriaLogs (pleme-victoria-logs).
+logs: {}
+
+# -- VictoriaMetrics (pleme-victoria-metrics).
+metrics: {}
+
+# -- ClickHouse (pleme-clickhouse).
+history: {}
+
+# -- vmalert (pleme-vmalert).
+rules: {}
+
+# -- Escuta taps (pleme-escuta-tap).
+taps:
+  items: []
+
+# -- A program of your own in the same release (pleme-roles).
+roles:
+  plexo:
+    enabled: true
+
+# -- Extra Kubernetes objects, by name.
+objects: {}

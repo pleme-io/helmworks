@@ -9,6 +9,12 @@ use std::collections::BTreeMap;
 pub struct PlemeNatsValues {
     pub enabled: bool,
     pub runtime: Runtime,
+    #[serde(default)]
+    #[schemars(
+        regex(pattern = "^$|^(nix:)?/nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+$"),
+        description = "Nix store path of the nats-server closure, read when the runtime is native."
+    )]
+    pub closure: String,
     pub native: Native,
     pub image: Image,
     pub exporter: Exporter,
@@ -74,13 +80,19 @@ pub enum Runtime {
 #[serde(rename_all = "camelCase")]
 pub struct Native {
     #[schemars(
-        description = "file: nats-server -c reads the chart's nats.conf from the ConfigMap where engenho materializes it (every server value applies). flags: the server runs on flags alone and the file store, memory store, payload, pending and connection limits are not applied."
+        description = "file: nats-server -c reads the chart's nats.conf from the ConfigMap where engenho materializes it (every server value applies). written: an init container writes nats.conf under stateDir, so every server value applies on a node whose ConfigMap path is not known at render time. flags: the server runs on flags alone and the file store, memory store, payload, pending and connection limits are not applied."
     )]
     pub config: NativeConfig,
     #[schemars(
         description = "The node's engenho volume area, <engenho dataDir>/volumes. engenho writes a ConfigMap volume to <volumeRoot>/<namespace>_<pod>/<volume>, and a native process reads it at that path."
     )]
     pub volume_root: String,
+    #[serde(default)]
+    #[schemars(description = "Host directory of the written mode: nats.conf is written to <stateDir>/files.")]
+    pub state_dir: String,
+    #[serde(default)]
+    #[schemars(description = "Nix store path with bash and coreutils, for the init container of the written mode.")]
+    pub tools: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -88,6 +100,7 @@ pub struct Native {
 pub enum NativeConfig {
     File,
     Flags,
+    Written,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -664,7 +677,7 @@ mod tests {
     fn the_runtime_native_config_and_auth_source_are_closed_enums() {
         let v = schema();
         assert_eq!(v["definitions"]["Runtime"]["enum"], json!(["oci", "native"]));
-        assert_eq!(v["definitions"]["NativeConfig"]["enum"], json!(["file", "flags"]));
+        assert_eq!(v["definitions"]["NativeConfig"]["enum"], json!(["file", "flags", "written"]));
         assert_eq!(v["definitions"]["AuthSource"]["enum"], json!(["secret", "file", "include"]));
     }
 

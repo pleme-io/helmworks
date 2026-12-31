@@ -1,0 +1,14 @@
+{{- $plan := include "pleme-lib.plexo.plan" . | fromJson }}
+{{- $part := $plan.parts.logs }}
+{{- $paths := include "pleme-lib.plexo.paths" (dict "context" . "name" $part.name) | fromJson }}
+{{- $args := list
+  (printf "-storageDataPath=%s/data" $paths.state)
+  (printf "-httpListenAddr=%s:%d" $plan.host (int $part.port))
+  (printf "-retentionPeriod=%s" .Values.retention)
+  (printf "-retention.maxDiskSpaceUsageBytes=%s" (include "pleme-lib.plexo.quantity" .Values.maxDisk))
+  (printf "-storage.minFreeDiskSpaceBytes=%s" (include "pleme-lib.plexo.quantity" .Values.minFreeDisk))
+  (printf "-memory.allowedBytes=%s" (include "pleme-lib.plexo.quantity" .Values.maxMemory))
+}}
+{{- $role := dict "program" "victoria-logs" "args" (concat $args .Values.extraArgs) "ports" (dict "http" $part.port) "probes" (include "pleme-lib.plexo.probe" (dict "context" . "path" "/health" "port" (int $part.port)) | fromJson) }}
+{{- $program := dict "annotations" .Values.annotations "podAnnotations" .Values.podAnnotations "nodeSelector" .Values.nodeSelector "tolerations" .Values.tolerations "imagePullSecrets" .Values.imagePullSecrets "podSecurityContext" .Values.podSecurityContext "securityContext" .Values.securityContext "image" .Values.image "closure" .Values.closure "state" .Values.state "resources" .Values.resources "env" .Values.env "roles" (dict "logs" $role) }}
+{{ include "pleme-lib.plexo.program" (dict "context" . "name" $part.name "part" "logs" "program" $program) }}

@@ -1,0 +1,46 @@
+# -- Container image, read when the runtime is oci.
+image:
+  repository: victoriametrics/victoria-logs
+  tag: "v1.54.0"
+  pullPolicy: IfNotPresent
+
+# -- Nix store path of the VictoriaLogs closure, read when the runtime is native.
+closure: ""
+
+# -- How long an event is kept (d, w or y; one day at least).
+retention: 14d
+# -- Size of the data. The oldest days are dropped past it.
+maxDisk: 10G
+# -- Free space under which the server stops taking writes.
+minFreeDisk: 1G
+# -- Memory the caches may take.
+maxMemory: 256M
+
+# -- State volume of the oci runtime. An empty size keeps state in an emptyDir. The native runtime keeps it under global.plexo.stateRoot.
+state:
+  size: "20Gi"
+  storageClassName: ""
+  existingClaim: ""
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 256Mi
+
+# -- Extra command-line arguments.
+extraArgs: []
+# -- Extra environment: NAME: value, or NAME: {valueFrom: ...}.
+env: {}
+
+annotations: {}
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+imagePullSecrets: []
+# -- Pod security context of the oci runtime. Empty takes a non-root default.
+podSecurityContext: {}
+# -- Container security context of the oci runtime. Empty drops every capability and mounts the root read-only.
+securityContext: {}
+
+# -- Shared settings. global.plexo holds the plan: runtime, host, stateRoot, tools and each part's port.
+global: {}
