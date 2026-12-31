@@ -39,6 +39,53 @@ tests:
           any: true
         documentIndex: 3
 
+  - it: trusts the authority of its own cluster and keeps the program's own limits
+    set:
+      api:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        tokenSecret:
+          name: api-token
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: BLUE_TLS_ROOTS
+            value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+        documentIndex: 3
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PANGEA_OPERATOR_API_MAX_REQUEST
+          any: true
+        documentIndex: 3
+
+  - it: takes other limits
+    set:
+      api:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        tokenSecret:
+          name: api-token
+        limits:
+          maxRequest: 1048576
+          mostAsked: 5
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PANGEA_OPERATOR_API_MAX_REQUEST
+            value: "1048576"
+        documentIndex: 3
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PANGEA_OPERATOR_API_MOST_ASKED
+            value: "5"
+        documentIndex: 3
+
   - it: may write what is switched on, in one namespace
     set:
       api:

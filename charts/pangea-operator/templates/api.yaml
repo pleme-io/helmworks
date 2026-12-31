@@ -98,6 +98,8 @@ spec:
           env:
             - name: HOME
               value: /tmp
+            - name: BLUE_TLS_ROOTS
+              value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
             - name: PANGEA_OPERATOR_API_LISTEN
               value: {{ printf "0.0.0.0:%d" $port | quote }}
             - name: PANGEA_OPERATOR_API_TOKEN_FILE
@@ -117,6 +119,12 @@ spec:
             {{- with $api.declaredLabels }}
             - name: PANGEA_OPERATOR_API_DECLARED_LABELS
               value: {{ join "," . | quote }}
+            {{- end }}
+            {{- range $key, $setting := dict "mostAsked" "MOST_ASKED" "maxRequest" "MAX_REQUEST" "slowest" "SLOWEST" }}
+            {{- with get ($api.limits | default dict) $key }}
+            - name: PANGEA_OPERATOR_API_{{ $setting }}
+              value: {{ int64 . | quote }}
+            {{- end }}
             {{- end }}
             {{- range $action := list "approve" "retry" "pause" "resume" }}
             {{- with get $may $action }}

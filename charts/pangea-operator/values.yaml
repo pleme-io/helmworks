@@ -56,6 +56,10 @@ api:
     pause: []
     resume: []
   declaredLabels: []
+  limits:
+    mostAsked: 0
+    maxRequest: 0
+    slowest: 0
   networkPolicy:
     from: []
     clusterPorts: [443, 6443]
