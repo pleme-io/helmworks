@@ -203,3 +203,19 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: api.prefix starts with a slash
+
+  - it: lets a balancer ask the API for its health at a path of its own
+    set:
+      api:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        tokenSecret:
+          name: api-token
+        serviceAnnotations:
+          alb.ingress.kubernetes.io/healthcheck-path: /healthz
+    asserts:
+      - equal:
+          path: metadata.annotations["alb.ingress.kubernetes.io/healthcheck-path"]
+          value: /healthz
+        documentIndex: 4

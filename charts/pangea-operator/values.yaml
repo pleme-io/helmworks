@@ -42,6 +42,7 @@ api:
     pullPolicy: IfNotPresent
   port: 8480
   prefix: ""
+  serviceAnnotations: {}
   namespace: ""
   tokenSecret:
     name: ""

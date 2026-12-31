@@ -184,6 +184,10 @@ metadata:
   namespace: {{ include "pleme-lib.namespace" . }}
   labels:
     {{- include "pangea-operator.api.labels" . | nindent 4 }}
+  {{- with $api.serviceAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   type: ClusterIP
   selector:
