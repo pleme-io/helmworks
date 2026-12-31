@@ -119,7 +119,33 @@ tests:
           value: plo
       - equal:
           path: spec.jobTemplate.spec.template.spec.restartPolicy
-          value: OnFailure
+          value: Never
+      - equal:
+          path: spec.jobTemplate.spec.backoffLimit
+          value: 2
+      - notExists:
+          path: spec.jobTemplate.spec.activeDeadlineSeconds
+
+  - it: a scheduled run with a deadline is ended when it is over, so the next one can start
+    set:
+      factory.name: plane
+      programs.factory-judge.enabled: false
+      programs.factory-orchestrate.enabled: false
+      node: plo
+      programs.factory-socket-session:
+        enabled: true
+        schedule: "*/15 * * * *"
+        deadlineSeconds: 1800
+        unit: /nix/store/00000000000000000000000000000000-unit-factory-socket-session.service/factory-socket-session.service
+    documentSelector:
+      path: metadata.name
+      value: factory-socket-session
+    asserts:
+      - isKind:
+          of: CronJob
+      - equal:
+          path: spec.jobTemplate.spec.activeDeadlineSeconds
+          value: 1800
 
   - it: an enabled program without a unit is refused
     set:

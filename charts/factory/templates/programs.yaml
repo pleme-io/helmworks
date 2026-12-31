@@ -18,7 +18,7 @@
 {{- $args := dict "name" $name "namespace" $ns "unit" (required (printf "programs.%s.unit is required when it is enabled" $name) $p.unit) "package" (required "engenho.package is required" $.Values.engenho.package) "user" $p.user "group" $p.group "slice" $p.slice "resources" $p.resources "env" $env }}
 ---
 {{- if $p.schedule }}
-{{ include "engenho-unit.cronjob" (merge $args (dict "schedule" $p.schedule "node" $.Values.node)) }}
+{{ include "engenho-unit.cronjob" (merge $args (dict "schedule" $p.schedule "deadlineSeconds" $p.deadlineSeconds "node" $.Values.node)) }}
 {{- else }}
 {{ include "engenho-unit.daemonset" $args }}
 {{- end }}

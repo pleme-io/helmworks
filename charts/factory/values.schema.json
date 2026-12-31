@@ -879,6 +879,13 @@
     "Program_for_MaintainStages": {
       "additionalProperties": false,
       "properties": {
+        "deadlineSeconds": {
+          "description": "How long one scheduled run may take before it is ended (activeDeadlineSeconds). Unset: no end, and a run that never ends stops every run after it.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1.0,
+          "type": "integer"
+        },
         "enabled": {
           "description": "Run the program. Off renders nothing for it.",
           "type": "boolean"
@@ -933,6 +940,13 @@
     "Program_for_NoStages": {
       "additionalProperties": false,
       "properties": {
+        "deadlineSeconds": {
+          "description": "How long one scheduled run may take before it is ended (activeDeadlineSeconds). Unset: no end, and a run that never ends stops every run after it.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1.0,
+          "type": "integer"
+        },
         "enabled": {
           "description": "Run the program. Off renders nothing for it.",
           "type": "boolean"
@@ -979,6 +993,13 @@
     "Program_for_ResearchStages": {
       "additionalProperties": false,
       "properties": {
+        "deadlineSeconds": {
+          "description": "How long one scheduled run may take before it is ended (activeDeadlineSeconds). Unset: no end, and a run that never ends stops every run after it.",
+          "format": "uint32",
+          "maximum": 4294967295,
+          "minimum": 1.0,
+          "type": "integer"
+        },
         "enabled": {
           "description": "Run the program. Off renders nothing for it.",
           "type": "boolean"

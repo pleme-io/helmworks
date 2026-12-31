@@ -154,6 +154,12 @@ pub struct Program<S> {
     )]
     pub schedule: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(
+        range(min = 1),
+        description = "How long one scheduled run may take before it is ended (activeDeadlineSeconds). Unset: no end, and a run that never ends stops every run after it."
+    )]
+    pub deadline_seconds: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oci: Option<Oci>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(description = "The flow's stage switches, as the node renders them into the program's settings document. Data: the workload is the same object either way.")]

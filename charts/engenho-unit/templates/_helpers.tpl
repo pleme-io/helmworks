@@ -111,9 +111,13 @@ spec:
 {{/*
 engenho-unit.cronjob: one oneshot unit run on a schedule, from a dict
 {name, namespace, unit, package, user, group, slice, resources, schedule,
-node}. The pod is pinned to the node by spec.nodeName, as a DaemonSet's pod
+node, deadlineSeconds}. The pod is pinned to the node by spec.nodeName, as a DaemonSet's pod
 is, so it needs no scheduler; a run that is still going when the next is due
-is not doubled (concurrencyPolicy Forbid).
+is not doubled (concurrencyPolicy Forbid). So a run that never ends stops every
+run after it: deadlineSeconds ends one that takes longer (activeDeadlineSeconds).
+A failed run is a failed pod (restartPolicy Never), so backoffLimit counts it: a
+container restarted in its pod is no failure to engenho, and one crashing session
+mint restarted 3196 times in 11 days while every later run waited (2026-12-31).
 */}}
 {{- define "engenho-unit.cronjob" -}}
 apiVersion: batch/v1
@@ -131,6 +135,9 @@ spec:
   jobTemplate:
     spec:
       backoffLimit: 2
+      {{- with .deadlineSeconds }}
+      activeDeadlineSeconds: {{ int . }}
+      {{- end }}
       template:
         metadata:
           annotations:
@@ -141,7 +148,7 @@ spec:
           labels:
             app.kubernetes.io/name: {{ .name }}
         spec:
-          restartPolicy: OnFailure
+          restartPolicy: Never
           automountServiceAccountToken: false
           {{- with .node }}
           nodeName: {{ . }}

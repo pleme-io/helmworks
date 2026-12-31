@@ -26,7 +26,7 @@
 {{- $health = dict "livenessProbe" ($o.livenessProbe | default $o.readinessProbe) "readinessProbe" ($o.readinessProbe | default $o.livenessProbe) -}}
 {{- end -}}
 {{- $v := dict "nameOverride" .name "fullnameOverride" .name "image" $image "envFrom" $envFrom "ports" $ports "health" $health "automountServiceAccountToken" false "strategy" (dict "type" "Recreate") -}}
-{{- range $k, $val := dict "command" $o.command "args" $o.args "env" .env "resources" $p.resources "schedule" $p.schedule -}}
+{{- range $k, $val := dict "command" $o.command "args" $o.args "env" .env "resources" $p.resources "schedule" $p.schedule "activeDeadlineSeconds" $p.deadlineSeconds -}}
 {{- if $val -}}
 {{- $_ := set $v $k $val -}}
 {{- end -}}

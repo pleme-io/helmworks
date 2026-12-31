@@ -151,6 +151,6 @@ the plane release:
                   image: nix:/nix/store/k2mb6x2p27zv6j1inqcakazcba9p62l3-rust_engenho-0.53.197-x86_64-unknown-linux-musl
                   name: factory-socket-session
               nodeName: plo
-              restartPolicy: OnFailure
+              restartPolicy: Never
       schedule: '*/15 * * * *'
       successfulJobsHistoryLimit: 1
