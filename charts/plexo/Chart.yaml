@@ -2,7 +2,7 @@ apiVersion: v2
 name: plexo
 description: A reactive nervous system as one release. A NATS JetStream bus, a Vector carrier, VictoriaLogs, VictoriaMetrics, ClickHouse, vmalert, RustFS, Qdrant, an embedding server and escuta taps, each one optional, on Kubernetes or as native processes under engenho.
 type: application
-version: 0.2.0
+version: 0.2.1
 appVersion: "1.0.0"
 dependencies:
   - name: pleme-lib
@@ -10,7 +10,7 @@ dependencies:
     repository: "file://../pleme-lib"
   - name: pleme-nats
     alias: bus
-    version: ">=0.10.0"
+    version: ">=0.10.1"
     repository: "file://../pleme-nats"
     condition: global.plexo.bus.enabled
   - name: pleme-carrier
