@@ -9197,11 +9197,11 @@
         "uv2nix": "uv2nix_2"
       },
       "locked": {
-        "lastModified": 1798507093,
-        "narHash": "sha256-6L7/NJYdlf8ANsAQInvD9wYiT5sNXEeFPeGOCh3btsk=",
+        "lastModified": 1798702046,
+        "narHash": "sha256-MtxfZbdL39LO9Aym/F4OWYysRX8sUoelOfeL3wFQpHw=",
         "owner": "pleme-io",
         "repo": "substrate",
-        "rev": "05a7d335f5ffe460ae1053b405fc956d609a24de",
+        "rev": "becbe41b4ffc3a1e571c14f86b22bbdc3f169f1e",
         "type": "github"
       },
       "original": {
