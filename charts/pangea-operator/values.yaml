@@ -50,16 +50,32 @@ api:
   callersSecret:
     name: ""
     key: callers.json
-  may:
-    approve: []
-    retry: []
-    pause: []
-    resume: []
+  serves: []
+  reads: ["*"]
+  may: {}
   declaredLabels: []
   limits:
     mostAsked: 0
     maxRequest: 0
     slowest: 0
+    listFreshMs: 0
+  edge:
+    image:
+      repository: ghcr.io/pleme-io/pangea-operator-edge
+      digest: ""
+      pullPolicy: IfNotPresent
+    healthPort: 8481
+    innerPort: 8479
+    requestBytes: 262144
+    requestSeconds: 20
+    holdBytes: 8388608
+    answerSeconds: 60
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+      limits:
+        memory: 512Mi
   networkPolicy:
     from: []
     clusterPorts: [443, 6443]

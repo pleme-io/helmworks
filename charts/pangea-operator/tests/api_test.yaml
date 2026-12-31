@@ -16,11 +16,14 @@ tests:
         enabled: true
         image:
           digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        edge:
+          image:
+            digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
         tokenSecret:
           name: api-token
     asserts:
       - hasDocuments:
-          count: 6
+          count: 7
       - isKind:
           of: ClusterRole
         documentIndex: 1
@@ -45,6 +48,9 @@ tests:
         enabled: true
         image:
           digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        edge:
+          image:
+            digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
         tokenSecret:
           name: api-token
     asserts:
@@ -67,11 +73,15 @@ tests:
         enabled: true
         image:
           digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        edge:
+          image:
+            digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
         tokenSecret:
           name: api-token
         limits:
           maxRequest: 1048576
           mostAsked: 5
+          listFreshMs: 500
     asserts:
       - contains:
           path: spec.template.spec.containers[0].env
@@ -85,6 +95,12 @@ tests:
             name: PANGEA_OPERATOR_API_MOST_ASKED
             value: "5"
         documentIndex: 3
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PANGEA_OPERATOR_API_LIST_FRESH_MS
+            value: "500"
+        documentIndex: 3
 
   - it: may write what is switched on, in one namespace
     set:
@@ -92,6 +108,9 @@ tests:
         enabled: true
         image:
           digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        edge:
+          image:
+            digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
         tokenSecret:
           name: api-token
         callersSecret:
@@ -110,22 +129,60 @@ tests:
         documentIndex: 1
       - equal:
           path: rules[0].verbs
-          value: [get, list, patch]
+          value: [get, list]
         documentIndex: 1
       - equal:
-          path: rules[1].resources
+          path: rules[1]
+          value:
+            apiGroups: [pangea.pleme.io]
+            resources: [infrastructuretemplates]
+            verbs: [patch]
+        documentIndex: 1
+      - equal:
+          path: rules[2].resources
           value: [infrastructuretemplates/status]
         documentIndex: 1
       - contains:
           path: spec.template.spec.containers[0].env
           content:
-            name: PANGEA_OPERATOR_API_MAY__RETRY
-            value: agent,ana
+            name: PANGEA_OPERATOR_API_MAY
+            value: approve=agent;retry=agent,ana
+        documentIndex: 3
+
+  - it: takes any action of the contract, and an empty one opens nothing
+    set:
+      api:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        edge:
+          image:
+            digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
+        tokenSecret:
+          name: api-token
+        serves: [infrastructure_template, infrastructure_flow]
+        reads: [infrastructuretemplates, infrastructureflows]
+        may:
+          rehearse: []
+    asserts:
+      - lengthEqual:
+          path: rules
+          count: 1
+        documentIndex: 1
+      - equal:
+          path: rules[0].resources
+          value: [infrastructuretemplates, infrastructureflows]
+        documentIndex: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PANGEA_OPERATOR_API_SERVES
+            value: infrastructure_template,infrastructure_flow
         documentIndex: 3
       - notContains:
           path: spec.template.spec.containers[0].env
           content:
-            name: PANGEA_OPERATOR_API_MAY__PAUSE
+            name: PANGEA_OPERATOR_API_MAY
           any: true
         documentIndex: 3
 
@@ -135,6 +192,9 @@ tests:
         enabled: true
         image:
           digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        edge:
+          image:
+            digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
         tokenSecret:
           name: api-token
         callersSecret:
@@ -157,6 +217,9 @@ tests:
         enabled: true
         image:
           digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        edge:
+          image:
+            digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
         tokenSecret:
           name: api-token
     asserts:
@@ -171,6 +234,9 @@ tests:
         enabled: true
         image:
           digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        edge:
+          image:
+            digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
         tokenSecret:
           name: api-token
     asserts:
@@ -189,6 +255,9 @@ tests:
         enabled: true
         image:
           digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        edge:
+          image:
+            digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
     asserts:
       - failedTemplate:
           errorPattern: api.tokenSecret.name is required
@@ -199,6 +268,9 @@ tests:
         enabled: true
         image:
           digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        edge:
+          image:
+            digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
         tokenSecret:
           name: api-token
         may:
@@ -223,6 +295,9 @@ tests:
         enabled: true
         image:
           digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        edge:
+          image:
+            digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
         tokenSecret:
           name: api-token
         prefix: /operator
@@ -234,7 +309,7 @@ tests:
             value: /operator
         documentIndex: 3
       - equal:
-          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          path: spec.template.spec.containers[1].readinessProbe.httpGet.path
           value: /readyz
         documentIndex: 3
 
@@ -244,6 +319,9 @@ tests:
         enabled: true
         image:
           digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        edge:
+          image:
+            digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
         tokenSecret:
           name: api-token
         prefix: operator/
@@ -257,6 +335,9 @@ tests:
         enabled: true
         image:
           digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        edge:
+          image:
+            digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
         tokenSecret:
           name: api-token
         serviceAnnotations:
@@ -266,3 +347,65 @@ tests:
           path: metadata.annotations["alb.ingress.kubernetes.io/healthcheck-path"]
           value: /healthz
         documentIndex: 4
+
+  - it: may read every kind of the operator when nothing narrows it
+    set: &on
+      api:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        edge:
+          image:
+            digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
+        tokenSecret:
+          name: api-token
+    asserts:
+      - equal:
+          path: rules[0].resources
+          value: ["*"]
+        documentIndex: 1
+
+  - it: is reached only through the edge, the program itself listens inside the pod
+    set: *on
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PANGEA_OPERATOR_API_LISTEN
+            value: 127.0.0.1:8479
+        documentIndex: 3
+      - notExists:
+          path: spec.template.spec.containers[0].ports
+        documentIndex: 3
+      - equal:
+          path: spec.template.spec.containers[1].name
+          value: edge
+        documentIndex: 3
+      - equal:
+          path: spec.template.spec.containers[1].ports[0]
+          value: {name: http, containerPort: 8480, protocol: TCP}
+        documentIndex: 3
+      - equal:
+          path: spec.template.spec.containers[1].securityContext.readOnlyRootFilesystem
+          value: true
+        documentIndex: 3
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'upstreams: \["127\.0\.0\.1:8479"\]'
+        documentIndex: 6
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'max_request_bytes: 262144\n +request_body_secs: 20\n +hold_response_bytes: 8388608'
+        documentIndex: 6
+
+  - it: refuses an edge that is not pinned
+    set:
+      api:
+        enabled: true
+        image:
+          digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+        tokenSecret:
+          name: api-token
+    asserts:
+      - failedTemplate:
+          errorMessage: "api.edge.image.digest is required: the image in front of the API is pinned by digest (a nix: closure needs none)"

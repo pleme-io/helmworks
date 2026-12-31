@@ -2,10 +2,18 @@
 {{- if and .Values.controlPlane.enabled $api.enabled }}
 {{- $name := include "pangea-operator.api.name" . }}
 {{- $port := int $api.port }}
+{{- $edge := $api.edge }}
 {{- $np := $api.networkPolicy | default dict }}
 {{- $may := $api.may | default dict }}
-{{- $marks := or $may.retry $may.pause $may.resume }}
-{{- $acts := or $may.approve $marks }}
+{{- $marks := false }}
+{{- $said := list }}
+{{- range $action, $who := $may }}
+{{- if $who }}
+{{- $said = append $said (printf "%s=%s" $action (join "," $who)) }}
+{{- $marks = or $marks (ne $action "approve") }}
+{{- end }}
+{{- end }}
+{{- $acts := gt (len $said) 0 }}
 {{- if not ($api.tokenSecret).name }}
 {{- fail "api.tokenSecret.name is required: the API answers only a caller with a token" }}
 {{- end }}
@@ -35,8 +43,13 @@ metadata:
     {{- include "pangea-operator.api.labels" . | nindent 4 }}
 rules:
   - apiGroups: ["pangea.pleme.io"]
+    resources: {{ $api.reads | toJson }}
+    verbs: ["get", "list"]
+  {{- if $marks }}
+  - apiGroups: ["pangea.pleme.io"]
     resources: ["infrastructuretemplates"]
-    verbs: {{ ternary (list "get" "list" "patch") (list "get" "list") (not (empty $marks)) | toJson }}
+    verbs: ["patch"]
+  {{- end }}
   {{- if $may.approve }}
   - apiGroups: ["pangea.pleme.io"]
     resources: ["infrastructuretemplates/status"]
@@ -77,10 +90,11 @@ spec:
     metadata:
       labels:
         {{- include "pangea-operator.api.selectorLabels" . | nindent 8 }}
-      {{- with $api.podAnnotations }}
       annotations:
+        checksum/edge: {{ include "pangea-operator.api.edgeConfig" . | sha256sum }}
+        {{- with $api.podAnnotations }}
         {{- toYaml . | nindent 8 }}
-      {{- end }}
+        {{- end }}
     spec:
       serviceAccountName: {{ $name }}
       automountServiceAccountToken: true
@@ -101,7 +115,7 @@ spec:
             - name: BLUE_TLS_ROOTS
               value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
             - name: PANGEA_OPERATOR_API_LISTEN
-              value: {{ printf "0.0.0.0:%d" $port | quote }}
+              value: {{ printf "127.0.0.1:%d" (int $edge.innerPort) | quote }}
             - name: PANGEA_OPERATOR_API_TOKEN_FILE
               value: /etc/api-token/{{ $api.tokenSecret.key }}
             {{- if $acts }}
@@ -120,33 +134,25 @@ spec:
             - name: PANGEA_OPERATOR_API_DECLARED_LABELS
               value: {{ join "," . | quote }}
             {{- end }}
-            {{- range $key, $setting := dict "mostAsked" "MOST_ASKED" "maxRequest" "MAX_REQUEST" "slowest" "SLOWEST" }}
+            {{- range $key, $setting := dict "mostAsked" "MOST_ASKED" "maxRequest" "MAX_REQUEST" "slowest" "SLOWEST" "listFreshMs" "LIST_FRESH_MS" }}
             {{- with get ($api.limits | default dict) $key }}
             - name: PANGEA_OPERATOR_API_{{ $setting }}
               value: {{ int64 . | quote }}
             {{- end }}
             {{- end }}
-            {{- range $action := list "approve" "retry" "pause" "resume" }}
-            {{- with get $may $action }}
-            - name: PANGEA_OPERATOR_API_MAY__{{ upper $action }}
+            {{- with $api.serves }}
+            - name: PANGEA_OPERATOR_API_SERVES
               value: {{ join "," . | quote }}
             {{- end }}
+            {{- if $acts }}
+            - name: PANGEA_OPERATOR_API_MAY
+              value: {{ join ";" $said | quote }}
             {{- end }}
-          ports:
-            - name: http
-              containerPort: {{ $port }}
-              protocol: TCP
-          readinessProbe:
-            httpGet:
-              path: /readyz
-              port: http
-            periodSeconds: 15
-            timeoutSeconds: 10
           livenessProbe:
             httpGet:
               path: /healthz
-              port: http
-            initialDelaySeconds: 10
+              port: {{ $port }}
+            initialDelaySeconds: 30
             periodSeconds: 20
             timeoutSeconds: 10
           securityContext:
@@ -164,7 +170,49 @@ spec:
               mountPath: /etc/api-callers
               readOnly: true
             {{- end }}
+        - name: edge
+          image: {{ include "pangea-operator.api.edgeImage" . | quote }}
+          imagePullPolicy: {{ $edge.image.pullPolicy }}
+          env:
+            - name: CONFIG_PATH
+              value: /etc/hanabi/config.yaml
+          ports:
+            - name: http
+              containerPort: {{ $port }}
+              protocol: TCP
+            - name: health
+              containerPort: {{ int $edge.healthPort }}
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: health
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 10
+          securityContext:
+            {{- toYaml $api.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml $edge.resources | nindent 12 }}
+          volumeMounts:
+            - name: edge
+              mountPath: /etc/hanabi
+              readOnly: true
+            - name: edge-tmp
+              mountPath: /tmp
       volumes:
+        - name: edge
+          configMap:
+            name: {{ $name }}-edge
+        - name: edge-tmp
+          emptyDir:
+            sizeLimit: 64Mi
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
@@ -241,4 +289,15 @@ spec:
         - port: {{ int . }}
           protocol: TCP
         {{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-edge
+  namespace: {{ include "pleme-lib.namespace" . }}
+  labels:
+    {{- include "pangea-operator.api.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    {{- include "pangea-operator.api.edgeConfig" . | nindent 4 }}
 {{- end }}

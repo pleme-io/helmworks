@@ -93,3 +93,37 @@ app.kubernetes.io/part-of: pangea-operator
 {{- fail "api.image.digest is required: the API's image is pinned by digest (a nix: closure needs none)" }}
 {{- end }}
 {{- end }}
+{{- define "pangea-operator.api.edgeImage" -}}
+{{- $img := .Values.api.edge.image }}
+{{- if hasPrefix "nix:" $img.repository }}
+{{- $img.repository }}
+{{- else if $img.digest }}
+{{- printf "%s@%s" $img.repository $img.digest }}
+{{- else }}
+{{- fail "api.edge.image.digest is required: the image in front of the API is pinned by digest (a nix: closure needs none)" }}
+{{- end }}
+{{- end }}
+{{- define "pangea-operator.api.edgeConfig" -}}
+{{- $edge := .Values.api.edge -}}
+environment: production
+server:
+  service_name: pangea-operator-edge
+  http_port: {{ int .Values.api.port }}
+  health_port: {{ int $edge.healthPort }}
+  static_dir: /tmp
+  no_static: true
+  request_timeout_secs: {{ add (int $edge.requestSeconds) (int $edge.answerSeconds) 5 }}
+preflight:
+  critical_files: []
+  verify_react_bundle: false
+proxy:
+  enabled: true
+  routes:
+    - path_prefix: /
+      service: pangea-operator-api
+      upstreams: ["127.0.0.1:{{ int $edge.innerPort }}"]
+      timeout_secs: {{ int $edge.answerSeconds }}
+      max_request_bytes: {{ int64 $edge.requestBytes }}
+      request_body_secs: {{ int $edge.requestSeconds }}
+      hold_response_bytes: {{ int64 $edge.holdBytes }}
+{{- end }}
