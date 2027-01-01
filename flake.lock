@@ -12336,11 +12336,11 @@
         "tsunagu": "tsunagu"
       },
       "locked": {
-        "lastModified": 1798788259,
-        "narHash": "sha256-dt+cC7+LBe55y71mEz11S+6uqV5bmBWeApf7Ehryn7k=",
+        "lastModified": 1798813492,
+        "narHash": "sha256-EyouCbJ0LV0SVXW9UYaq1AWdJ4kSVRV0l7E1yVUnnDg=",
         "owner": "pleme-io",
         "repo": "pangea-operator",
-        "rev": "f3b0c3bb63d9cb73676576d79a2762b3a2f074dc",
+        "rev": "67bda1023d280d2cb31899628265d5255c0dd748",
         "type": "github"
       },
       "original": {
@@ -14118,11 +14118,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1798758838,
-        "narHash": "sha256-C8+bRW+xRLrMRAveOzLr/WSaEs8ZA0MqKOkDco0IAws=",
+        "lastModified": 1798802213,
+        "narHash": "sha256-gaNpNykCjYDXvbUCiON4nokyr9kr74pmOhv8Hn/EHiA=",
         "owner": "pleme-io",
         "repo": "substrate",
-        "rev": "63b4105bb3c467cf5eb8f7c37fcf6488bf22eb0b",
+        "rev": "04ebe2f630bfa482b77fcbc69b4148ec87da4d1f",
         "type": "github"
       },
       "original": {
