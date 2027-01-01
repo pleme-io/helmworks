@@ -2,7 +2,12 @@ apiVersion: v2
 name: pleme-lib
 description: Shared library chart for pleme-io internal services
 type: library
-version: 0.74.0
+version: 0.75.0
+# 0.75.0 (2027-01-01) -- serviceRuns.v1: how a service runs (atLeast, atMost,
+# sleepsAfter, because, wakes, every, aside, advice) as one checked declaration
+# for a waker that is a program of the release itself, where no autoscaler is
+# installed; serviceRuns.rights.v1 grants it the scale of the named workloads
+# in one namespace. Additive: no existing define changes.
 # 0.62.0 (2026-12-02) -- pangea.infrastructureTemplate: `cleanProofApplies` and
 # `destroyProtectionPolicyConsent`, each emitted only when set as a bool, false
 # included; unset leaves the operator default (approval.*, both true).

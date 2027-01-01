@@ -1,0 +1,207 @@
+suite: pleme-lib bare-fixture -- pleme-lib.serviceRuns.v1
+templates:
+  - templates/service-runs.yaml
+release:
+  name: t
+  namespace: testns
+
+tests:
+  - it: "a service that sleeps is written in one form"
+    set:
+      serviceRunsFixture.service:
+        runs: {sleepsAfter: 15m}
+        wakes: [change, clock]
+        every: 6h
+        aside: 6h
+    asserts:
+      - equal:
+          path: data["runs.yaml"]
+          value: |
+            aside: 6h
+            atLeast: 0
+            atMost: 1
+            every: 6h
+            name: orders
+            sleepsAfter: 15m
+            wakes:
+            - change
+            - clock
+
+  - it: "what never sleeps keeps its reason"
+    set:
+      serviceRunsFixture.service:
+        runs: {atLeast: 1, because: it leads}
+    asserts:
+      - equal:
+          path: data["runs.yaml"]
+          value: |
+            atLeast: 1
+            atMost: 1
+            because: it leads
+            name: orders
+            wakes: []
+
+  - it: "advice is passed on and changes nothing else"
+    set:
+      serviceRunsFixture.service:
+        runs: {sleepsAfter: 15m}
+        wakes: [line]
+        advice: {made: never, ends: -1}
+    asserts:
+      - equal:
+          path: data["runs.yaml"]
+          value: |
+            advice:
+              ends: -1
+              made: never
+            atLeast: 0
+            atMost: 1
+            name: orders
+            sleepsAfter: 15m
+            wakes:
+            - line
+
+  - it: "above zero without a reason is refused"
+    set:
+      serviceRunsFixture.service:
+        runs: {atLeast: 1}
+    asserts:
+      - failedTemplate: {errorPattern: "what never sleeps says why"}
+
+  - it: "a reason of blanks is none"
+    set:
+      serviceRunsFixture.service:
+        runs: {atLeast: 1, because: "  "}
+    asserts:
+      - failedTemplate: {errorPattern: "what never sleeps says why"}
+
+  - it: "a sleeper that nothing wakes is refused"
+    set:
+      serviceRunsFixture.service:
+        runs: {sleepsAfter: 15m}
+    asserts:
+      - failedTemplate: {errorPattern: "nothing wakes it"}
+
+  - it: "a sleeper says after how long"
+    set:
+      serviceRunsFixture.service:
+        wakes: [line]
+    asserts:
+      - failedTemplate: {errorPattern: "runs.sleepsAfter is"}
+
+  - it: "a duration of zero is refused"
+    set:
+      serviceRunsFixture.service:
+        runs: {sleepsAfter: 0s}
+        wakes: [line]
+    asserts:
+      - failedTemplate: {errorPattern: "a duration above zero"}
+
+  - it: "atMost below atLeast is refused"
+    set:
+      serviceRunsFixture.service:
+        runs: {atLeast: 3, atMost: 2, because: it leads}
+    asserts:
+      - failedTemplate: {errorPattern: "not below atLeast"}
+
+  - it: "atMost of zero is refused and not read as the default"
+    set:
+      serviceRunsFixture.service:
+        runs: {atMost: 0, sleepsAfter: 15m}
+        wakes: [line]
+    asserts:
+      - failedTemplate: {errorPattern: "atMost is 0"}
+
+  - it: "a size that is no whole number is refused"
+    set:
+      serviceRunsFixture.service:
+        runs: {atLeast: many, because: it leads}
+    asserts:
+      - failedTemplate: {errorPattern: "a whole number"}
+
+  - it: "an unknown waker is refused"
+    set:
+      serviceRunsFixture.service:
+        runs: {sleepsAfter: 15m}
+        wakes: [hope]
+    asserts:
+      - failedTemplate: {errorPattern: "woken by request, line, clock or change"}
+
+  - it: "one waker twice is refused"
+    set:
+      serviceRunsFixture.service:
+        runs: {sleepsAfter: 15m}
+        wakes: [line, line]
+    asserts:
+      - failedTemplate: {errorPattern: "twice"}
+
+  - it: "the clock says how often"
+    set:
+      serviceRunsFixture.service:
+        runs: {sleepsAfter: 15m}
+        wakes: [clock]
+    asserts:
+      - failedTemplate: {errorPattern: "go together"}
+
+  - it: "how often without the clock is refused"
+    set:
+      serviceRunsFixture.service:
+        runs: {sleepsAfter: 15m}
+        wakes: [line]
+        every: 6h
+    asserts:
+      - failedTemplate: {errorPattern: "go together"}
+
+  - it: "a misspelled field is refused"
+    set:
+      serviceRunsFixture.service:
+        runs: {sleepAfter: 15m}
+        wakes: [line]
+    asserts:
+      - failedTemplate: {errorPattern: "runs.sleepAfter is not known"}
+
+  - it: "a misspelled word of the service is refused"
+    set:
+      serviceRunsFixture.service:
+        wake: [line]
+    asserts:
+      - failedTemplate: {errorPattern: "orders.wake is not known"}
+
+  - it: "the rights name each workload and stay in one namespace"
+    set:
+      serviceRunsFixture:
+        service: {runs: {sleepsAfter: 15m}, wakes: [line]}
+        namespace: work
+        workloads:
+          - {kind: StatefulSet, name: store}
+          - {kind: Deployment, name: api}
+    asserts:
+      - equal:
+          path: rules
+          value:
+            - {apiGroups: [apps], resources: [deployments/scale], resourceNames: [api], verbs: [get, update]}
+            - {apiGroups: [apps], resources: [statefulsets/scale], resourceNames: [store], verbs: [get, update]}
+        documentIndex: 1
+      - equal: {path: metadata.namespace, value: work}
+        documentIndex: 1
+      - equal:
+          path: subjects
+          value: [{kind: ServiceAccount, name: waker, namespace: home}]
+        documentIndex: 2
+
+  - it: "rights for no workload are refused, an empty list would grant all"
+    set:
+      serviceRunsFixture:
+        service: {runs: {sleepsAfter: 15m}, wakes: [line]}
+        namespace: work
+        workloads: []
+    asserts:
+      - failedTemplate: {errorPattern: "would grant every one"}
+
+  - it: "rights without a namespace are refused"
+    set:
+      serviceRunsFixture:
+        service: {runs: {sleepsAfter: 15m}, wakes: [line]}
+        workloads: [{kind: Deployment, name: api}]
+    asserts:
+      - failedTemplate: {errorPattern: "nothing for the whole cluster"}

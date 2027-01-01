@@ -1,0 +1,13 @@
+{{- with .Values.serviceRunsFixture }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: runs
+data:
+  runs.yaml: |
+    {{- include "pleme-lib.serviceRuns.v1" (dict "name" "orders" "service" .service) | nindent 4 }}
+{{- if hasKey . "workloads" }}
+---
+{{ include "pleme-lib.serviceRuns.rights.v1" (dict "name" "waker" "namespace" .namespace "account" (dict "name" "waker" "namespace" "home") "workloads" .workloads) }}
+{{- end }}
+{{- end }}
