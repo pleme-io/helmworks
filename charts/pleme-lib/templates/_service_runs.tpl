@@ -13,7 +13,9 @@ Args: (dict "name" <service> "service" <declaration>)
     runs:
       atLeast: 0            0 is the default; above 0 needs `because`
       atMost: 1
-      sleepsAfter: 15m      needed when atLeast is 0
+      start: 39s            the measured cold start, optional
+      sleepsAfter: 15m      needed when atLeast is 0; never below start, for a
+                            start costs at least as much as being awake so long
       because: ""
     wakes: [change, clock]  request | line | clock | change; needed when atLeast is 0
     every: 6h               needed with, and only with, the clock
@@ -34,6 +36,14 @@ Args: (dict "name" <service> "service" <declaration>)
 {{- $value -}}
 {{- end -}}
 
+{{- define "pleme-lib.serviceRuns.seconds" -}}
+{{- $sum := 0 -}}
+{{- range regexFindAll "[0-9]+[smh]" . -1 -}}
+{{- $sum = add $sum (mul (int (trimSuffix "s" (trimSuffix "m" (trimSuffix "h" .)))) (ternary 3600 (ternary 60 1 (hasSuffix "m" .)) (hasSuffix "h" .))) -}}
+{{- end -}}
+{{- $sum -}}
+{{- end -}}
+
 {{- define "pleme-lib.serviceRuns.count" -}}
 {{- $where := index . 0 -}}{{- $value := index . 1 -}}
 {{- if not (regexMatch "^[0-9]{1,4}$" (toString $value)) -}}
@@ -52,8 +62,8 @@ Args: (dict "name" <service> "service" <declaration>)
 {{- end -}}
 {{- $r := $s.runs | default dict -}}
 {{- range $k := keys $r | sortAlpha -}}
-{{- if not (has $k (list "atLeast" "atMost" "sleepsAfter" "because")) -}}
-{{- fail (printf "%s.runs.%s is not known: runs says atLeast, atMost, sleepsAfter and because" $name $k) -}}
+{{- if not (has $k (list "atLeast" "atMost" "start" "sleepsAfter" "because")) -}}
+{{- fail (printf "%s.runs.%s is not known: runs says atLeast, atMost, start, sleepsAfter and because" $name $k) -}}
 {{- end -}}
 {{- end -}}
 {{- $least := int (include "pleme-lib.serviceRuns.count" (list (printf "%s.runs.atLeast" $name) (ternary 0 $r.atLeast (kindIs "invalid" $r.atLeast)))) -}}
@@ -81,7 +91,15 @@ Args: (dict "name" <service> "service" <declaration>)
 {{- if not $wakes -}}
 {{- fail (printf "%s sleeps and nothing wakes it: %s.wakes is empty" $name $name) -}}
 {{- end -}}
-{{- $_ := set $out "sleepsAfter" (include "pleme-lib.serviceRuns.duration" (list (printf "%s.runs.sleepsAfter" $name) ($r.sleepsAfter | default ""))) -}}
+{{- $sleeps := include "pleme-lib.serviceRuns.duration" (list (printf "%s.runs.sleepsAfter" $name) ($r.sleepsAfter | default "")) -}}
+{{- with $r.start -}}
+{{- $start := include "pleme-lib.serviceRuns.duration" (list (printf "%s.runs.start" $name) .) -}}
+{{- if lt (int (include "pleme-lib.serviceRuns.seconds" $sleeps)) (int (include "pleme-lib.serviceRuns.seconds" $start)) -}}
+{{- fail (printf "%s.runs.sleepsAfter is %s, shorter than its start of %s: waking would cost more than staying awake" $name $sleeps $start) -}}
+{{- end -}}
+{{- $_ := set $out "start" $start -}}
+{{- end -}}
+{{- $_ := set $out "sleepsAfter" $sleeps -}}
 {{- end -}}
 {{- if ne (has "clock" $wakes) (not (empty $s.every)) -}}
 {{- fail (printf "%s.every and the clock in %s.wakes go together" $name $name) -}}

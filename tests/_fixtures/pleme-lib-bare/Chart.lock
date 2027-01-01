@@ -1,6 +1,6 @@
 dependencies:
 - name: pleme-lib
   repository: file://../../../charts/pleme-lib
-  version: 0.75.0
-digest: sha256:551abb68836a7698f9415d04c7fec99a0cbf824a782266b0524f5372838eb801
-generated: "2027-01-01T17:28:45.753912-03:00"
+  version: 0.75.1
+digest: sha256:751e2cbea38e73a672449b37053e32731f9c37e9049f6caeae039fb2d2514d59
+generated: "2027-01-01T17:34:51.755939-03:00"

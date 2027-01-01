@@ -2,7 +2,9 @@ apiVersion: v2
 name: pleme-lib
 description: Shared library chart for pleme-io internal services
 type: library
-version: 0.75.0
+version: 0.75.1
+# 0.75.1 (2027-01-01) -- serviceRuns.v1 takes runs.start, the measured cold
+# start, and refuses a sleepsAfter below it.
 # 0.75.0 (2027-01-01) -- serviceRuns.v1: how a service runs (atLeast, atMost,
 # sleepsAfter, because, wakes, every, aside, advice) as one checked declaration
 # for a waker that is a program of the release itself, where no autoscaler is

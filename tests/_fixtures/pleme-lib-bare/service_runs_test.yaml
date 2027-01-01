@@ -205,3 +205,19 @@ tests:
         workloads: [{kind: Deployment, name: api}]
     asserts:
       - failedTemplate: {errorPattern: "nothing for the whole cluster"}
+
+  - it: "the measured start is kept, and sleeping after as long is allowed"
+    set:
+      serviceRunsFixture.service:
+        runs: {start: 1m39s, sleepsAfter: 99s}
+        wakes: [line]
+    asserts:
+      - matchRegex: {path: 'data["runs.yaml"]', pattern: "start: 1m39s"}
+
+  - it: "sleeping sooner than a start takes is refused"
+    set:
+      serviceRunsFixture.service:
+        runs: {start: 1h1m, sleepsAfter: 60m59s}
+        wakes: [line]
+    asserts:
+      - failedTemplate: {errorPattern: "waking would cost more"}
