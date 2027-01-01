@@ -29,7 +29,7 @@ spec:
   postgresql:
     parameters:
       shared_buffers: {{ $pg.sharedBuffers | default "32MB" | quote }}
-      max_connections: {{ int ($pg.maxConnections | default 20) | quote }}
+      max_connections: {{ int ($pg.maxConnections | default 40) | quote }}
   bootstrap:
     initdb:
       database: {{ $sd.database | default "pangea_state" | quote }}

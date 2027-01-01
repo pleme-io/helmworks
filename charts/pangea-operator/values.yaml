@@ -174,7 +174,7 @@ stateDatabase:
       memory: 256Mi
   postgresql:
     sharedBuffers: 32MB
-    maxConnections: 20
+    maxConnections: 40
   external:
     host: ""
     port: 5432

@@ -51,7 +51,7 @@ tests:
           path: spec.postgresql.parameters
           value:
             shared_buffers: 32MB
-            max_connections: "20"
+            max_connections: "40"
       - equal:
           path: spec.bootstrap.initdb
           value:
