@@ -457,7 +457,7 @@ backup:
 | `lareira-hedgedoc` | Real-time collaborative markdown | 3000 | pool/data |
 | `lareira-listmonk` | Newsletter / mailing-list | 9000 | pool/data |
 
-Reference cluster: [`pleme-io/k8s/clusters/rio`](../k8s/clusters/rio).
+The reference cluster was rio, stood down on 2026-09-15.
 
 ### Testing
 

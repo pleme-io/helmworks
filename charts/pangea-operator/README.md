@@ -91,7 +91,7 @@ KEDA must be installed in the cluster (the Pleme-IO standard infra).
 
 ## Breathability
 
-The KEDA tofu pools below are `tofuWorkers.*` (legacy, off by default). `workers.*` is the leaf worker Deployment and its HPA (pangea-operator `docs/LEAVES.md` §17), the operator's own `workers.*` settings one to one; chart 0.10.0 renamed both scopes.
+The KEDA tofu pools below are `tofuWorkers.*` (legacy, off by default). `workers.*` is the leaf worker Deployment and its HPA ([LEAVES](https://github.com/pleme-io/pangea-operator/blob/main/docs/LEAVES.md) §17), the operator's own `workers.*` settings one to one; chart 0.10.0 renamed both scopes.
 
 | State | Resident |
 |---|---|

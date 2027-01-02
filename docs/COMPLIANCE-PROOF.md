@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-04-27
+---
+
 # Compliance Proof — helmworks FedRAMP-High Primitives
 
 **Status:** Proof valid against `pleme-lib` ≥ 0.7.0 (Layer 1+2+3 air-gap).

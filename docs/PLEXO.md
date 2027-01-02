@@ -1,3 +1,10 @@
+---
+kind: reference
+watches: charts/plexo/values.yaml, charts/plexo/templates/plexo.yaml, charts/plexo/templates/_watch.tpl
+checked: 2026-12-31
+seal: d3a8d6bdae4c
+---
+
 # plexo: one release that hears, keeps, measures and warns
 
 ```mermaid

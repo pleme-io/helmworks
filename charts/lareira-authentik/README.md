@@ -150,5 +150,5 @@ lines of inline upstream config.
 
 ## See also
 
-- [pangea-architectures CloudflareZeroTrustAccess](../../../pangea-architectures/lib/pangea/architectures/cloudflare_zero_trust_access.rb) — edge SSO architecture (Pangea-rendered, applied by Terraform).
+- The architecture `CloudflareZeroTrustAccess` — edge SSO architecture (Pangea-rendered, applied by Terraform).
 - [Authentik upstream chart](https://artifacthub.io/packages/helm/goauthentik/authentik) — what we wrap.

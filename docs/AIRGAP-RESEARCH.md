@@ -1,3 +1,7 @@
+---
+kind: receipt
+---
+
 # Air-Gap K8s Compliance Research Brief
 
 **For:** `pleme-io/helmworks` `pleme-lib` compliance primitive expansion

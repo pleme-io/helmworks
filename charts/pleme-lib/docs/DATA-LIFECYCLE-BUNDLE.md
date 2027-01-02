@@ -1,3 +1,10 @@
+---
+kind: reference
+watches: charts/pleme-lib/templates/_data_lifecycle_bundle.tpl
+checked: 2027-01-02
+seal: f6f46c7991b0
+---
+
 # The data-lifecycle bundle — abstracting everything shinka does
 
 > Design doc (2026-06-17). The destination is **one typed `.Values` border** that
@@ -18,6 +25,10 @@
 > live `pleme-lib` templates + the shinka CRD/binary. The naïve "pure composition,
 > owns zero logic" framing is **false** until the delegated helpers exist at the
 > claimed surface — most of the work is bringing them up, not the bundle shim.
+>
+> **Shipped since pleme-lib 0.30.0 (2026-06-18):** three legs, each off by default:
+> `dataLifecycle.migration`, `.breathe` and `.secret`. The cluster and the backup are
+> still design: `cnpgCluster` and `cnpgScheduledBackup` are no templates yet.
 
 ---
 

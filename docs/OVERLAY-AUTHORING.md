@@ -1,3 +1,10 @@
+---
+kind: howto
+watches: charts/pleme-lib/templates/_overlay_dispatch.tpl
+checked: 2026-12-03
+seal: 3c7c396893e6
+---
+
 # Authoring a new compliance overlay
 
 > Companion: [`COMPLIANCE-OVERLAYS-DESIGN.md`](./COMPLIANCE-OVERLAYS-DESIGN.md),
@@ -192,7 +199,7 @@ Append to
 
 ### 6. Add a use-case primitive (optional but recommended)
 
-Create `usecases/pci-dss-payment-gateway.yaml`:
+Create `usecases/NAME.yaml`, here `pci-dss-payment-gateway.yaml`:
 
 ```yaml
 compliance:

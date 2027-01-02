@@ -33,4 +33,4 @@ spec:
         controllers: { ... }
 ```
 
-See `values.yaml`'s own commented example for the full shape, and `pleme-lib`'s `templates/_karpenter.tpl` header for the authoritative field reference.
+See `values.yaml`'s own commented example for the full shape, and the header of `charts/pleme-lib/templates/_karpenter.tpl` for the authoritative field reference.

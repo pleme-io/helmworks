@@ -1,3 +1,10 @@
+---
+kind: reference
+watches: charts/pleme-lib/templates/_github_auth.tpl, charts/pleme-lib/schemas/github-auth.schema.json
+checked: 2026-10-09
+seal: 7ec6eeff2ddc
+---
+
 # pleme-lib.githubAuth: one typed GitHub-auth surface
 
 Added in pleme-lib 0.53.0 (2026-10-09). Template: `templates/_github_auth.tpl`.

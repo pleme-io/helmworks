@@ -1,3 +1,9 @@
+---
+kind: reference
+lists: usecases/*.yaml
+checked: 2026-04-27
+---
+
 # Use-case primitives — `/usecases/`
 
 > Companion: [`COMPLIANCE-OVERLAYS-DESIGN.md`](./COMPLIANCE-OVERLAYS-DESIGN.md),
@@ -31,15 +37,15 @@ overlays are individually proven and compose by union.
 
 ## Library layout
 
-```
-usecases/
-  README.md                              # consumer-facing index
-  fedramp-high-microservice.yaml         # civilian regulated SaaS
-  dod-il5-microservice.yaml              # DoD CUI national-security
-  hipaa-microservice.yaml                # ePHI-handling SaaS
-  cmmc-l3-microservice.yaml              # DoD contractor CUI
-  regulated-microservice.yaml            # fedramp-moderate (lightest)
-```
+| File of `usecases/` | For |
+|---|---|
+| `fedramp-high-microservice.yaml` | civilian regulated SaaS |
+| `dod-il5-microservice.yaml` | DoD CUI, national security |
+| `hipaa-microservice.yaml` | SaaS that handles ePHI |
+| `cmmc-l3-microservice.yaml` | CUI at a DoD contractor |
+| `regulated-microservice.yaml` | fedramp-moderate, the lightest |
+
+Its `README.md` is the index a consumer reads.
 
 Each file pairs with a smoke test in
 `tests/usecases/usecases_test.yaml` that asserts:

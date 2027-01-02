@@ -1,3 +1,10 @@
+---
+kind: howto
+watches: charts/lareira-openclaw-stack/values.yaml
+checked: 2027-01-02
+seal: 428fc0ca5caa
+---
+
 # openclaw stack — operator runbook
 
 Common tasks an on-call operator performs against a deployed stack.
@@ -20,6 +27,10 @@ kubectl -n openclaw get compliancepolicy -o jsonpath='{range .items[*]}{.metadat
 A healthy stack shows `Verified` for every SignatureGate and `Compliant`
 for every CompliancePolicy with `controlsSatisfied == controlsAssessed`.
 
+On by default since 0.4.0, each with its own Deployment: the artifact ledger (`registry`,
+the chart `lareira-cartorio`), the gate for OCI pushes (`gate`, `lareira-lacre`) and the
+bundled registry (`backing-registry`, `pleme-zot`). The browser view (`web`) is off.
+
 ## Smoke test (after install or upgrade)
 
 ```bash
@@ -35,9 +46,6 @@ curl -fsS http://localhost:8080/metrics | grep openclaw_
 
 kill %1
 ```
-
-A scripted version is at
-[`scripts/smoke.sh`](../scripts/smoke.sh) (relative to the chart).
 
 ## Provision the org-seed
 

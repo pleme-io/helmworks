@@ -158,4 +158,4 @@ HelmRepository without running until a HelmRelease explicitly flips
 - `pleme-lib` — primitives this chart layers on
 - `pleme-microservice` / `pleme-worker` / `pleme-cronjob` — generalist
   application charts pleme-lareira does *not* replace
-- Reference cluster: [`pleme-io/k8s/clusters/rio`](../../../k8s/clusters/rio)
+- The reference cluster was rio, stood down on 2026-09-15

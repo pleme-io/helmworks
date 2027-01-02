@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-04-27
+---
+
 # Air-Gap Pattern — pleme-io helmworks
 
 Authoritative pattern for deploying an air-gapped K8s cluster from

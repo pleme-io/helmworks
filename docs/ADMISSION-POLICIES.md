@@ -1,3 +1,10 @@
+---
+kind: reference
+watches: charts/pleme-admission-policies/templates/policies.yaml, charts/pleme-admission-policies/values.yaml
+checked: 2027-01-02
+seal: cebade774a0f
+---
+
 # Admission policy emission — symmetric proof
 
 > Companion: [`COMPLIANCE-OVERLAYS-DESIGN.md`](./COMPLIANCE-OVERLAYS-DESIGN.md),
@@ -128,10 +135,15 @@ compliance:
   # Closure pulls in fedramp-moderate. If operator declares dod-il5,
   # the cascade auto-includes fedramp-high + airgap-consumer +
   # supplychain + fips.
+  workload:
+    kind: policy
   supplychain:
     cosign:
       publicKey: ""   # injected via ExternalSecret in production
 ```
+
+`workload.kind: policy` says that the chart owns no pod, so the checks for a workload
+(replicas, service account, security context) leave it alone.
 
 Operators inject the cosign public key for the supplychain overlay's
 `verifyImages` rule via External Secrets Operator / Sealed Secrets /

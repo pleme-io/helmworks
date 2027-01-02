@@ -1,3 +1,7 @@
+---
+kind: receipt
+---
+
 # Test coverage — openclaw helm charts
 
 Re-derive: `helm unittest charts/<chart> -f "../../tests/<chart>/*_test.yaml"`.

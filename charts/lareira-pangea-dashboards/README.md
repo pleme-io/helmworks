@@ -9,7 +9,7 @@ A dashboard becomes **one entry in a values list** — no hand-authored dashboar
 JSON, no `kubectl apply` of a ConfigMap, no Grafana UI clicking. The same
 operator that manages cloud infrastructure manages observability.
 
-Full design: [`pangea-operator/docs/DASHBOARD-AS-CODE.md`](../../../pangea-operator/docs/DASHBOARD-AS-CODE.md).
+Full design: [DASHBOARD-AS-CODE](https://github.com/pleme-io/pangea-operator/blob/main/docs/DASHBOARD-AS-CODE.md).
 Component vocabulary: `pangea-dashboards/docs/COMPONENT-LIBRARY.md`.
 
 ## The pipeline this chart sits at the top of
@@ -114,7 +114,7 @@ call (a CR, not a rendered dashboard — the operator does the Ruby eval).
 > commit — **it is not applied here.**
 
 The rio dashboards kustomization path already exists at
-[`k8s/clusters/rio/apps/dashboards/`](../../../k8s/clusters/rio/apps/dashboards/)
+`apps/dashboards/` of the cluster repository
 (wired into Flux by `flux-kustomizations/apps-dashboards.yaml`, which
 `dependsOn: infrastructure-pangea` so the `PangeaDashboard` CRD is served
 first). Today that directory holds the hand-authored `tend-operator.yaml`

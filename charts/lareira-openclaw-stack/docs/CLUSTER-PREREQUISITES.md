@@ -1,3 +1,10 @@
+---
+kind: howto
+watches: charts/lareira-openclaw-stack/values.yaml, charts/lareira-openclaw-store/values.yaml
+checked: 2027-01-02
+seal: 9abced695321
+---
+
 # openclaw stack — cluster prerequisites
 
 Checklist for the cluster operator before installing
@@ -15,6 +22,7 @@ this; the chart consumes it).
 |---|---|
 | VPC + subnets + flow logs + KMS + GuardDuty + Config | `pangea-architectures/lib/pangea/architectures/generated/compliance/fedramp_high.rb` |
 | Encrypted-at-rest StorageClass named `encrypted-default` | cluster operator (or `lareira-openclaw-store/values.yaml` overrides `persistence.sqlite.storageClass`) |
+| StorageClass named `encrypted`, 200 GiB, for the bundled registry | cluster operator, or `backing-registry.enabled: false`, or another `backing-registry.persistence.storageClass` |
 
 ### 2. Tameshi admission gate
 **Verified by:** sekiban CRDs accepted at install.
@@ -143,12 +151,7 @@ by AU-2 / AU-12 / AU-11 (365-day retention via
 
 ## Verifying the cluster is ready
 
-The smoke script:
-```bash
-./scripts/cluster-prereq-check.sh openclaw
-```
-Exits 0 with a green checklist when ready. (Script lives alongside the
-chart; it shells the kubectl checks listed above.)
+Run the `kubectl` check of each section above. No script does it for you.
 
 ## Verifying after install
 

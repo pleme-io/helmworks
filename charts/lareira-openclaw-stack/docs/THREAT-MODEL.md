@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-06-24
+---
+
 # openclaw stack — threat model
 
 ## Trust assumptions

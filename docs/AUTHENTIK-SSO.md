@@ -1,3 +1,10 @@
+---
+kind: howto
+watches: charts/pleme-lib/templates/_authentik_oidc.tpl
+checked: 2027-01-02
+seal: 0c6ee302a342
+---
+
 # Authentik SSO — the maintained pattern
 
 How to put any app behind the fleet **Authentik** IdP, correct-by-construction.

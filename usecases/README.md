@@ -31,11 +31,8 @@ ingress hosts. The use-case file does the heavy compliance lifting.
 
 ## Compounding
 
-Adding a new use-case is **one file**:
-- `usecases/iso27001-saas-platform.yaml`
-- `usecases/pci-dss-payment-gateway.yaml`
-- `usecases/nis2-eu-sovereign-microservice.yaml`
-- `usecases/cmmc-l3-classified-bid-portal.yaml`
+Adding a new use-case is **one file**, `usecases/NAME.yaml`. An ISO 27001, a PCI DSS or a NIS2
+one needs its overlay first ([how to write one](../docs/OVERLAY-AUTHORING.md)); none exists yet.
 
 Each file is provably correct because it just composes proven overlays
 from `pleme-lib`'s overlay registry. No per-use-case proof work needed —

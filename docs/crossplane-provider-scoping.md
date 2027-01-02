@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-06-07
+---
+
 # Crossplane provider scope-by-default
 
 A large Upbound/Crossplane provider install can destabilize a Kubernetes

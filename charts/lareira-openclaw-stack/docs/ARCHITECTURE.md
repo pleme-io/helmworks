@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-05-02
+---
+
 # openclaw stack — architecture
 
 ## Frame

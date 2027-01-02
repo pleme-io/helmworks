@@ -1,3 +1,10 @@
+---
+kind: howto
+watches: charts/lareira-openclaw-stack/Chart.yaml
+checked: 2027-01-02
+seal: c869ed513cfe
+---
+
 # openclaw stack — release flow
 
 How a deployable openclaw release is produced from source.
@@ -152,8 +159,13 @@ sekiban:
 
 ### 6. Operator deploy
 
+The chart is installed from a checkout of this repository. Since 2026-06-02 it is not
+published to the OCI registry (`pleme.io/oci-auto-release: "false"` in `Chart.yaml`): its
+images are pinned to an all-zero digest that only the release values replace.
+
 ```bash
-helm install openclaw oci://ghcr.io/pleme-io/charts/lareira-openclaw-stack \
+helm dependency build charts/lareira-openclaw-stack
+helm install openclaw charts/lareira-openclaw-stack \
   --namespace openclaw \
   --create-namespace \
   -f release-values.openclaw-pki.yaml \

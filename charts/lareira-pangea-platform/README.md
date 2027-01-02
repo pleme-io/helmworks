@@ -16,7 +16,7 @@ A workspace **kind** is the unit of extension: a cloud-IaC kind, a DNS kind, a
 secrets kind, and a dashboard kind all share this chart's shape and the
 operator's CRD vocabulary — a new kind is a new values entry, never a new
 control plane. See
-[`pangea-operator/docs/DASHBOARD-AS-CODE.md`](../../../pangea-operator/docs/DASHBOARD-AS-CODE.md)
+[DASHBOARD-AS-CODE](https://github.com/pleme-io/pangea-operator/blob/main/docs/DASHBOARD-AS-CODE.md)
 for the dashboard pipeline.
 
 ## Dependencies

@@ -1,3 +1,8 @@
+---
+kind: explanation
+checked: 2026-04-27
+---
+
 # Compliance Overlays — Design
 
 **Status:** Design proposal. Implementation TBD; this document is the
