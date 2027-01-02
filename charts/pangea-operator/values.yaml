@@ -834,6 +834,7 @@ observability:
             annotations:
               summary: Magma apply partially failing for {{ $labels.template }}
               description: "{{ $value }} resources failed in the last magma apply for {{ $labels.template }} ({{ $labels.target_namespace }}) for 10m."
+              runbook_url: "https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#pangeamagmaapplyfailing"
           - alert: PangeaOperatorDown
             expr: up{job="pangea-operator"} == 0
             for: 5m
@@ -842,6 +843,7 @@ observability:
             annotations:
               summary: pangea-operator is down
               description: The pangea-operator metrics endpoint has been unreachable for 5m.
+              runbook_url: "https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#pangeaoperatordown"
           - alert: PangeaReconcileRateHigh
             expr: sum by (controller) (rate(pangea_controller_reconciliations_total[1m])) > 1
             for: 5m
@@ -850,6 +852,7 @@ observability:
             annotations:
               summary: Reconcile rate high for {{ $labels.controller }}
               description: Controller {{ $labels.controller }} is reconciling >1/s for 5m — likely a self-trigger status-write loop.
+              runbook_url: "https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#reconcile-rate-anomaly"
           - alert: PangeaOperatorErrorRate
             expr: rate(pangea_controller_reconciliations_total{result="error"}[5m]) > 0.5
             for: 5m
@@ -858,6 +861,7 @@ observability:
             annotations:
               summary: pangea-operator reconcile error rate elevated
               description: Reconcile errors >0.5/s for 5m. Check operator logs + template status.
+              runbook_url: "https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#operator-error-rate-high"
           - alert: PangeaTemplateNotSettled
             expr: pangea_settled == 0
             for: 15m
@@ -866,6 +870,7 @@ observability:
             annotations:
               summary: Template not settled for {{ $labels.template }}
               description: Template {{ $labels.template }} ({{ $labels.target_namespace }}) has Settled=False for 15m.
+              runbook_url: "https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#pangeatemplatenotsettled"
           - alert: PangeaSettlingEscalation
             expr: increase(pangea_settling_failures_total[5m]) > 0
             for: 5m
@@ -874,6 +879,7 @@ observability:
             annotations:
               summary: Settling escalation for {{ $labels.template }}
               description: A settling-failure escalation fired ({{ $labels.reason }}) for {{ $labels.template }} ({{ $labels.target_namespace }}).
+              runbook_url: "https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#pangeasettlingescalation"
           - alert: PangeaTemplateStuckCompiling
             expr: pangea_template_consecutive_compile_failures >= 3
             for: 5m
@@ -882,6 +888,7 @@ observability:
             annotations:
               summary: 'Template stuck compiling: {{ $labels.name }}'
               description: "{{ $value }} consecutive compile failures for {{ $labels.target_namespace }}/{{ $labels.name }}."
+              runbook_url: "https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#pangeatemplatestuckcompiling"
           - alert: PangeaCompileQueueBacklog
             expr: pangea_compile_queue_depth > 10
             for: 10m
@@ -890,6 +897,7 @@ observability:
             annotations:
               summary: Compile dispatcher queue backlog
               description: The magnus compile dispatcher queue has held >10 pending requests for 10m — compile is the serialization bottleneck.
+              runbook_url: "https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#pangeacompilequeuebacklog"
   dashboard:
     enabled: true
     name: pangea-operator

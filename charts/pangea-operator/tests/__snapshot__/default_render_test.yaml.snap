@@ -219,6 +219,7 @@ the defaults render the 0.11.9 objects:
             - alert: PangeaMagmaApplyFailing
               annotations:
                 description: '{{ $value }} resources failed in the last magma apply for {{ $labels.template }} ({{ $labels.target_namespace }}) for 10m.'
+                runbook_url: https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#pangeamagmaapplyfailing
                 summary: Magma apply partially failing for {{ $labels.template }}
               expr: max by (template, target_namespace) (pangea_magma_resources_failed) > 0
               for: 10m
@@ -227,6 +228,7 @@ the defaults render the 0.11.9 objects:
             - alert: PangeaOperatorDown
               annotations:
                 description: The pangea-operator metrics endpoint has been unreachable for 5m.
+                runbook_url: https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#pangeaoperatordown
                 summary: pangea-operator is down
               expr: up{job="pangea-operator"} == 0
               for: 5m
@@ -235,6 +237,7 @@ the defaults render the 0.11.9 objects:
             - alert: PangeaReconcileRateHigh
               annotations:
                 description: Controller {{ $labels.controller }} is reconciling >1/s for 5m — likely a self-trigger status-write loop.
+                runbook_url: https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#reconcile-rate-anomaly
                 summary: Reconcile rate high for {{ $labels.controller }}
               expr: sum by (controller) (rate(pangea_controller_reconciliations_total[1m])) > 1
               for: 5m
@@ -243,6 +246,7 @@ the defaults render the 0.11.9 objects:
             - alert: PangeaOperatorErrorRate
               annotations:
                 description: Reconcile errors >0.5/s for 5m. Check operator logs + template status.
+                runbook_url: https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#operator-error-rate-high
                 summary: pangea-operator reconcile error rate elevated
               expr: rate(pangea_controller_reconciliations_total{result="error"}[5m]) > 0.5
               for: 5m
@@ -251,6 +255,7 @@ the defaults render the 0.11.9 objects:
             - alert: PangeaTemplateNotSettled
               annotations:
                 description: Template {{ $labels.template }} ({{ $labels.target_namespace }}) has Settled=False for 15m.
+                runbook_url: https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#pangeatemplatenotsettled
                 summary: Template not settled for {{ $labels.template }}
               expr: pangea_settled == 0
               for: 15m
@@ -259,6 +264,7 @@ the defaults render the 0.11.9 objects:
             - alert: PangeaSettlingEscalation
               annotations:
                 description: A settling-failure escalation fired ({{ $labels.reason }}) for {{ $labels.template }} ({{ $labels.target_namespace }}).
+                runbook_url: https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#pangeasettlingescalation
                 summary: Settling escalation for {{ $labels.template }}
               expr: increase(pangea_settling_failures_total[5m]) > 0
               for: 5m
@@ -267,6 +273,7 @@ the defaults render the 0.11.9 objects:
             - alert: PangeaTemplateStuckCompiling
               annotations:
                 description: '{{ $value }} consecutive compile failures for {{ $labels.target_namespace }}/{{ $labels.name }}.'
+                runbook_url: https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#pangeatemplatestuckcompiling
                 summary: 'Template stuck compiling: {{ $labels.name }}'
               expr: pangea_template_consecutive_compile_failures >= 3
               for: 5m
@@ -275,6 +282,7 @@ the defaults render the 0.11.9 objects:
             - alert: PangeaCompileQueueBacklog
               annotations:
                 description: The magnus compile dispatcher queue has held >10 pending requests for 10m — compile is the serialization bottleneck.
+                runbook_url: https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#pangeacompilequeuebacklog
                 summary: Compile dispatcher queue backlog
               expr: pangea_compile_queue_depth > 10
               for: 10m

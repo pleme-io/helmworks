@@ -44,6 +44,36 @@ tests:
           path: spec.groups[0].rules[0].expr
           pattern: "target_namespace"
 
+  - it: "leads from every alert to its own section of the runbook"
+    documentSelector:
+      path: kind
+      value: VMRule
+    asserts:
+      - equal:
+          path: spec.groups[0].rules[0].annotations.runbook_url
+          value: https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#pangeamagmaapplyfailing
+      - equal:
+          path: spec.groups[0].rules[1].annotations.runbook_url
+          value: https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#pangeaoperatordown
+      - equal:
+          path: spec.groups[0].rules[2].annotations.runbook_url
+          value: https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#reconcile-rate-anomaly
+      - equal:
+          path: spec.groups[0].rules[3].annotations.runbook_url
+          value: https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#operator-error-rate-high
+      - equal:
+          path: spec.groups[0].rules[4].annotations.runbook_url
+          value: https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#pangeatemplatenotsettled
+      - equal:
+          path: spec.groups[0].rules[5].annotations.runbook_url
+          value: https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#pangeasettlingescalation
+      - equal:
+          path: spec.groups[0].rules[6].annotations.runbook_url
+          value: https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#pangeatemplatestuckcompiling
+      - equal:
+          path: spec.groups[0].rules[7].annotations.runbook_url
+          value: https://github.com/pleme-io/pangea-operator/blob/main/docs/RUNBOOKS.md#pangeacompilequeuebacklog
+
   - it: "renders the dashboard ConfigMap (grafana sidecar label) from the generated JSON file"
     documentSelector:
       path: kind
