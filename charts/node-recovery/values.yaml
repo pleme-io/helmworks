@@ -1,0 +1,46 @@
+# node-recovery - how a node brings itself back, as Helm values.
+#
+# null means "as the node's system says". The node keeps the last values it
+# accepted on its own disk, so they hold through a boot with no cluster, and
+# `helm rollback` puts the earlier ones back. Settings of the system that are
+# not here cannot be changed by a release.
+
+# The rendered unit that takes the values (`shindan accept --stay`), and the
+# engenho that runs it. Store paths; the node's system gives both.
+unit: ""
+engenho:
+  package: ""
+
+# false sends no values at all: the node goes back to its system's settings.
+enabled: true
+
+recovery:
+  # Right after a boot.
+  boot:
+    requires: null # gateway | resolver | internet | tailnet | managed
+    grace: null # 30-900 s before the first judgement
+    hold: null # 6-120 s the network must hold
+    patience: null # 60-3600 s to wait for a network that is late
+    tries: null # 1-5 ways back before the node stays and calls a person
+    heal: null # [wpa-supplicant, dhcp-lease, network-manager, tailscaled]
+  # While the node runs.
+  guard:
+    requires: null
+    interval: null # 5-300 s between two looks
+    grace: null # 120-7200 s below `requires` before it heals
+    settle: null # 30-1800 s after a remedy
+    rebootsPerDay: null # 0-4; 0 never restarts a running node
+    proveAt: null
+    prove: null # 300-86400 s healthy before a system is a way back
+    heal: null
+  # A system that dies while it starts; the bootloader counts.
+  crash:
+    tries: null # 2-10 starts that a new system gets, from the next install
+    timeoutSeconds: null # 120-3600 s to become healthy
+    intervalSeconds: null # 5-120
+    # `restart` restarts a node that is up but not healthy. Do not use it on a
+    # machine that can hang on a warm restart.
+    onMiss: null # stay | restart
+  # A machine that hangs. 0 turns it off until the next boot.
+  watchdog:
+    seconds: null # 0, or 30-600

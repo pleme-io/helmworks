@@ -1,0 +1,16 @@
+apiVersion: v2
+name: node-recovery
+description: How a node on engenho brings itself back - when shindan judges a boot, heals the network, restarts, counts crashes, and how long its hardware watchdog waits. The values lie over the node's own settings; each has limits, and a refused one leaves the node's setting in place
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+dependencies:
+  - name: engenho-unit
+    version: ">=0.5.0"
+    repository: "file://../engenho-unit"
+keywords:
+  - pleme-io
+  - engenho
+  - recovery
+annotations:
+  org.opencontainers.image.source: https://github.com/pleme-io/helmworks

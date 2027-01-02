@@ -1,0 +1,44 @@
+suite: node-recovery
+templates:
+  - templates/daemonset.yaml
+release:
+  name: node-recovery
+  namespace: node-system
+set:
+  unit: /nix/store/00000000000000000000000000000000-unit-x.service/x.service
+  engenho:
+    package: /nix/store/00000000000000000000000000000000-engenho
+tests:
+  - it: sends a value as it is written
+    set:
+      recovery.guard.rebootsPerDay: 0
+      recovery.watchdog.seconds: 120
+    asserts:
+      - isKind:
+          of: DaemonSet
+      - matchRegex:
+          path: spec.template.spec.containers[0].env[0].value
+          pattern: '"rebootsPerDay":0,'
+      - matchRegex:
+          path: spec.template.spec.containers[0].env[0].value
+          pattern: '"watchdog":\{"seconds":120\}'
+  - it: sends nothing when it is off
+    set:
+      enabled: false
+      recovery.watchdog.seconds: 120
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[0]
+          value:
+            name: SHINDAN_VALUES
+            value: "{}"
+  - it: refuses a watchdog that is a hair trigger
+    set:
+      recovery.watchdog.seconds: 5
+    asserts:
+      - failedTemplate: {}
+  - it: refuses a setting that does not exist
+    set:
+      recovery.guard.colour: red
+    asserts:
+      - failedTemplate: {}

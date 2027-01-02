@@ -1,0 +1,244 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "node-recovery",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "unit",
+    "engenho"
+  ],
+  "properties": {
+    "global": {
+      "type": "object"
+    },
+    "engenho-unit": {
+      "type": "object"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "unit": {
+      "type": "string",
+      "pattern": "^/nix/store/.+\\.service$"
+    },
+    "engenho": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "package"
+      ],
+      "properties": {
+        "package": {
+          "type": "string",
+          "pattern": "^/nix/store/.+"
+        }
+      }
+    },
+    "recovery": {
+      "additionalProperties": false,
+      "properties": {
+        "boot": {
+          "additionalProperties": false,
+          "properties": {
+            "grace": {
+              "maximum": 900,
+              "minimum": 30,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "heal": {
+              "items": {
+                "enum": [
+                  "wpa-supplicant",
+                  "dhcp-lease",
+                  "network-manager",
+                  "tailscaled"
+                ]
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "hold": {
+              "maximum": 120,
+              "minimum": 6,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "patience": {
+              "maximum": 3600,
+              "minimum": 60,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "requires": {
+              "enum": [
+                "gateway",
+                "resolver",
+                "internet",
+                "tailnet",
+                "managed",
+                null
+              ]
+            },
+            "tries": {
+              "maximum": 5,
+              "minimum": 1,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "crash": {
+          "additionalProperties": false,
+          "properties": {
+            "intervalSeconds": {
+              "maximum": 120,
+              "minimum": 5,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "onMiss": {
+              "enum": [
+                "restart",
+                "stay",
+                null
+              ]
+            },
+            "timeoutSeconds": {
+              "maximum": 3600,
+              "minimum": 120,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "tries": {
+              "maximum": 10,
+              "minimum": 2,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "guard": {
+          "additionalProperties": false,
+          "properties": {
+            "grace": {
+              "maximum": 7200,
+              "minimum": 120,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "heal": {
+              "items": {
+                "enum": [
+                  "wpa-supplicant",
+                  "dhcp-lease",
+                  "network-manager",
+                  "tailscaled"
+                ]
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "interval": {
+              "maximum": 300,
+              "minimum": 5,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "prove": {
+              "maximum": 86400,
+              "minimum": 300,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "proveAt": {
+              "enum": [
+                "gateway",
+                "resolver",
+                "internet",
+                "tailnet",
+                "managed",
+                null
+              ]
+            },
+            "rebootsPerDay": {
+              "maximum": 4,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "requires": {
+              "enum": [
+                "gateway",
+                "resolver",
+                "internet",
+                "tailnet",
+                "managed",
+                null
+              ]
+            },
+            "settle": {
+              "maximum": 1800,
+              "minimum": 30,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "watchdog": {
+          "additionalProperties": false,
+          "properties": {
+            "seconds": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "const": 0
+                },
+                {
+                  "maximum": 600,
+                  "minimum": 30,
+                  "type": "integer"
+                }
+              ]
+            }
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    }
+  }
+}
