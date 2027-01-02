@@ -1014,7 +1014,11 @@
               ${valuesSchema}/bin/helmworks-values-schema --check --charts ${./charts}
               touch $out
             '';
-          } // pangeaOperatorChart.checks;
+          } // pangeaOperatorChart.checks
+          // (import "${substrate}/lib/build/blue/spec-check.nix" { }).checksFor {
+            inherit pkgs system;
+            src = inputs.self;
+          };
 
           devShells.default = pkgs.mkShell {
             packages = [
